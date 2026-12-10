@@ -19,7 +19,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 10. MCP foundation | Complete | Official PHP SDK and Symfony Bundle expose a tested Streamable HTTP endpoint. |
 | 11. MCP observation tools | Complete | Bounded state, inventory, building, event, history, and deterministic forecast tools. |
 | 12. MCP action tools | Complete | Bearer-protected, versioned, idempotent turn actions work through MCP. |
-| 13. MCP resources and prompts | Not started | Publish mechanics, resources, and reusable agent prompts. |
+| 13. MCP resources and prompts | Complete | Publish the implemented rulebook, colony status template, and five reusable role prompts. |
 | 14. Scenarios and console | Not started | Add reproducible scenarios and mission-control commands. |
 | 15. n8n | Not started | Add an optional credential-free workflow export and verify import/execution where possible. |
 | 16. CI and hardening | Not started | Add automated quality checks, security review, and CI configuration. |
@@ -366,6 +366,18 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 ### Acceptance criteria
 
 - Resources and prompts are discoverable and reflect implemented mechanics.
+
+### Progress and evidence
+
+- Status: complete.
+- Added the read-only `colony://rulebook` resource, served from `docs/game-design.md` so MCP clients receive the same units, turn order, buildings, and current feature limits documented for developers.
+- Added the `colony_status` resource template for reading live persisted state by world and colony key as JSON.
+- Added `colony_commander`, `colony_engineer`, `colony_resource_manager`, `colony_crisis_manager`, and `colony_evaluator` prompts. Each accepts a world and colony key and explains a role-specific, evidence-based workflow using the registered MCP tools.
+- `make test-mcp`: passed; 1 protocol test and 71 assertions, including resource/template discovery and reads, all five prompt invocations, and read-only behavior.
+- `docker compose exec -T php php bin/phpunit`: passed; 37 tests and 277 assertions.
+- Implementation commit: `4d65633 feat: add MCP rulebook and role prompts`.
+- Blockers: none for Phase 13.
+- Next: Phase 14, add deterministic crisis scenarios and corresponding Console commands.
 
 ## Phase 14 — Scenarios and console
 

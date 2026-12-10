@@ -17,13 +17,19 @@ Colony Zero exposes a Model Context Protocol (MCP) server over Streamable HTTP a
 The first client invocation discovers the tool through the MCP protocol, then calls it:
 
 1. Initialize the connection and negotiate a supported protocol revision.
-2. List tools and inspect their input schemas.
-3. Call `list_worlds`, then `list_colonies` with the selected world key.
-4. Call `get_colony_status`, and optionally inspect events or history.
-5. Call `forecast_colony_turn` with a proposed food allocation to preview one hour under current building settings.
-6. Call `advance_colony_turn` with the current version, a new idempotency key, food allocation, and optional building commands.
+2. Read the `colony://rulebook` resource and, when role guidance is useful, list prompts.
+3. List tools and inspect their input schemas.
+4. Call `list_worlds`, then `list_colonies` with the selected world key.
+5. Call `get_colony_status`, and optionally inspect events or history.
+6. Alternatively, read `colony://worlds/{world_key}/colonies/{colony_key}/status` for the current state of a known colony.
+7. Call `forecast_colony_turn` with a proposed food allocation to preview one hour under current building settings.
+8. Call `advance_colony_turn` with the current version, a new idempotency key, food allocation, and optional building commands.
 
-Run the local MCP protocol check with `make test-mcp`. It initializes a client session, discovers all tools, rejects invalid schemas, proves reads and forecasts leave the world tick unchanged, rejects an unauthenticated action, advances one authorized turn, and proves an identical retry does not advance twice. `php bin/console debug:mcp` lists the registered capabilities.
+Run the local MCP protocol check with `make test-mcp`. It initializes a client session; discovers tools, resources, a resource template, and prompts; reads the rulebook and colony status; rejects invalid schemas and an unauthenticated action; proves observations and forecasts leave the world tick unchanged; advances one authorized turn; and proves an identical retry does not advance twice. `php bin/console debug:mcp` lists the registered capabilities.
+
+## Rulebook and role prompts
+
+The read-only `colony://rulebook` resource serves the project's implemented mechanics from `docs/game-design.md`. The `colony_status` resource template returns the current persisted state as JSON at `colony://worlds/{world_key}/colonies/{colony_key}/status`. Five prompts are available: `colony_commander`, `colony_engineer`, `colony_resource_manager`, `colony_crisis_manager`, and `colony_evaluator`. Each takes `world_key` and `colony_key` and gives the selected role a bounded task and the relevant MCP workflow. Prompts guide the agent; they do not call tools or change state.
 
 ## Configuration
 
