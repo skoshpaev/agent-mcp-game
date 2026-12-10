@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+/vendor/
+/var/
+/.phpunit.cache/
+/.php-cs-fixer.cache
+/.phpunit.result.cache
+/coverage/
+/docker-compose.override.yaml
+.DS_Store
