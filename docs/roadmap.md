@@ -23,7 +23,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 14. Scenarios and console | Complete | Seed five isolated scenarios, replay fixed plans idempotently, evaluate forecasts, and show persisted mission status. |
 | 15. n8n | Complete | Optional PostgreSQL-backed profile imports and runs a credential-free, read-only colony status workflow. |
 | 16. CI and hardening | Complete | PHPStan, PSR-12 style checks, Composer audit, Symfony and Compose lint, and PostgreSQL-backed GitHub Actions are configured. |
-| 17. Documentation and demonstration | Not started | Finish reproducible setup, API/MCP instructions, diagrams, and full verification. |
+| 17. Documentation and demonstration | Complete | Reproducible setup, API/MCP instructions, diagrams, adaptive crisis demonstration, and final end-to-end verification. |
 
 ## Phase 0 — Repository foundation
 
@@ -456,11 +456,26 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 
 ### Work
 
-- Finish reproducible setup, architecture and tick diagrams, API/MCP examples, scenario replay, n8n instructions, limitations, and full verification.
+- Added a clean-checkout dependency-install target and documented the setup, architecture and turn diagrams, REST and MCP interfaces, optional n8n workflow, security limits, and agent connection flow.
+- Added an executable MCP crisis walkthrough: a client observes the colony, forecasts the next turn, sheds optional loads, builds generation capacity, and restores normal production.
+- Confirmed the PHP MCP integration uses the official `mcp/sdk` through Symfony MCP Bundle; no custom MCP protocol implementation was introduced.
 
 ### Acceptance criteria
 
-- A new developer can reproduce the verified application, and a compatible MCP client can inspect and manage a colony through actual game state.
+- `make install`: passed; Composer installed the locked dependencies in the application container without starting PostgreSQL.
+- `HTTP_PORT=8181 POSTGRES_PORT=55433 make COMPOSE='docker compose -p colony-zero-final --env-file .env.example' smoke`: passed in a new, isolated Compose project with healthy Nginx, PHP-FPM, and PostgreSQL containers. Its database volume was separate from the existing development stack.
+- The same isolated project ran `make seed`; the host requests to `/health/ready` and the seeded colony route returned `ready` and the expected tick-0 state with 12 colonists.
+- A bearer-authorized REST turn returned tick/version 1. Repeating the exact payload with the same idempotency key returned the same tick/version 1 result.
+- A real Streamable HTTP MCP session initialized at protocol version `2025-11-25`; `notifications/initialized` returned 202, and `tools/list`, `resources/list`, and `prompts/list` returned seven tools, the rulebook resource, and all five role prompts.
+- The MCP agent completed the documented energy-crisis recovery in the isolated database. After the three-turn baseline forecast failed with 36 energy units unmet, the agent disabled optional loads and reprioritized generation, built a solar array, then restored greenhouse and mining production. At tick 6, all nine buildings were powered, morale was 61, food production was restored, and there were no shortage events. The next-turn forecast passed all five objectives with morale 62.
+- `docker compose -p colony-zero-final --env-file .env.example exec -T php php bin/console doctrine:database:create --if-not-exists --env=test` and `doctrine:migrations:migrate --no-interaction --env=test`: created a fresh test database and applied all three migrations.
+- `docker compose -p colony-zero-final --env-file .env.example exec -T php php bin/phpunit`: passed; 44 tests and 364 assertions.
+- `composer analyse`: PHPStan level 6 passed with no errors. `composer style:check`: passed; 0 of 88 files needed changes.
+- `composer audit --locked`: no security vulnerability advisories found. Symfony container lint passed.
+- The n8n profile and workflow were exercised in Phase 15: the imported, manually published read-only workflow returned the persisted colony state over HTTP 200. Redis remains out of scope by the user's explicit choice; PostgreSQL is the sole database.
+- Limitations: the example token is shared across agents; there are no per-agent identities or rate limits. The MCP host allowlist and local port bindings are for local use, not public exposure. Readiness checks application boot and does not probe PostgreSQL. No software license has been selected. Remote GitHub Actions CI has not run because no push or pull request was made.
+- Commits: the dependency-startup fix and Phase 17 documentation were committed locally; no push was performed.
+- Blockers: none for the documented local MVP.
 
 ## Phase completion record
 

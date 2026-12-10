@@ -37,6 +37,8 @@ docker compose exec -T php php bin/console app:mission:status energy-crisis-agen
 
 Scenario seeding never overwrites an existing world. Replay commands use fixed plans and idempotency keys; rerunning with the same scenario and run key returns prior results. Use a new run key to create an independent replay. The replay limit is 24 turns.
 
+For a complete MCP-managed recovery from a replayed energy crisis, see the [agent demonstration](agent-demo.md).
+
 ## Optional n8n observer
 
 n8n is not required by the simulator or MCP server. Its optional Compose profile uses the existing PostgreSQL server in a separate `n8n` schema and keeps instance data and encryption keys in the `n8n_data` volume. No Redis service is used.

@@ -32,6 +32,31 @@ REST and MCP commands share the same `TurnPlanFactory` and transactional `Advanc
 
 An agent-driven action advances one tick per accepted request. Bounded multi-tick console runs are an operator convenience and must use an explicit documented policy or replay the same validated plan; they are not the default MCP interaction.
 
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Agent
+    participant MCP as MCP server
+    participant Auth as Command token verifier
+    participant App as AdvanceTurn service
+    participant DB as PostgreSQL
+    participant Sim as Deterministic simulator
+    Agent->>MCP: advance_colony_turn(plan, version, key)
+    MCP->>Auth: verify bearer token
+    Auth-->>MCP: authorized
+    MCP->>App: submit validated intent
+    App->>DB: begin transaction; lock world; load state
+    DB-->>App: current state and version
+    App->>App: validate version, plan, and resources
+    App->>Sim: resolve one fictional hour
+    Sim-->>App: authoritative outcome and events
+    App->>DB: persist stocks, snapshot, events, and result
+    App->>DB: commit transaction
+    DB-->>App: committed state
+    App-->>MCP: resolved result and new version
+    MCP-->>Agent: result
+```
+
 ## Module responsibilities
 
 - **Transport:** HTTP controllers, MCP tools/resources/prompts, and Console commands parse bounded inputs and format outputs.

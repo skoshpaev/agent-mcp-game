@@ -73,7 +73,21 @@ The command prints the server-calculated state, events, and resource flows. Use 
 
 The MVP is a modular PHP/Symfony application with PostgreSQL as its sole durable state store, a REST API, an MCP server, console commands, deterministic scenarios, and an optional n8n integration. It requires no external language model or paid service.
 
+## Example agent requests
+
+These are illustrative instructions an agent could receive; they are not recorded simulator responses:
+
+- What is the current status of Outpost 7?
+- Investigate the energy deficit and identify which buildings are operating below capacity.
+- Estimate which resource will be depleted first if current production and consumption continue.
+- Develop a recovery plan using the available resources and building management actions.
+
+## Connect an MCP client
+
+Use Streamable HTTP at `http://127.0.0.1:8080/mcp`. Read-only tools work without a token; set `COLONY_COMMAND_TOKEN` from `.env` in the client's `Authorization: Bearer <token>` header when it submits a turn. See the [MCP guide](docs/mcp.md) for tool, resource, and prompt details.
+
 See [the roadmap](docs/roadmap.md), [game design](docs/game-design.md), and [architecture](docs/architecture.md).
 
 REST observations, turn commands, and pagination are documented in [the API guide](docs/api.md). MCP observation, forecast, authorization, and action tools are documented in [the MCP guide](docs/mcp.md).
+Follow the [agent-managed energy crisis demonstration](docs/agent-demo.md) to see an MCP client recover a scenario and restore normal production.
 The optional read-only n8n status workflow is documented in [the development guide](docs/development.md#optional-n8n-observer).

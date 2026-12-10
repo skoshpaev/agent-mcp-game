@@ -97,6 +97,25 @@ One database transaction resolves the following sequence:
 
 If any validation, rule, or persistence step fails, the entire turn rolls back. Identical state, seed, scheduled events, and command sequence produce identical output.
 
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Transport as REST, MCP, or Console
+    participant Turn as Turn application service
+    participant DB as PostgreSQL
+    participant Engine as Simulation engine
+    Transport->>Turn: submit one bounded plan
+    Turn->>DB: begin transaction and lock world
+    DB-->>Turn: persisted state and expected version
+    Turn->>Turn: validate plan and charge construction cost
+    Turn->>Engine: resolve energy, production, consumption, and morale
+    Engine-->>Turn: bounded stocks, events, and flows
+    Turn->>DB: save result, event history, and snapshot
+    Turn->>DB: increment tick and version; commit
+    DB-->>Turn: committed state
+    Turn-->>Transport: result for the agent's next observation
+```
+
 ## Morale, status, and alerts
 
 Morale is an integer from 0 to 100. If oxygen, water, and food demand are all met, morale recovers one point. An oxygen shortage costs 15 points, while a water or food shortage costs 5 each; penalties stack and morale is clamped to its bounds. These values and the matching `CRITICAL` oxygen and `WARNING` water/food events are covered by simulation tests.
