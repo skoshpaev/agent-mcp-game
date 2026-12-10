@@ -11,7 +11,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 2. Symfony bootstrap | Complete | Symfony 7.4 kernel, mission-control route, JSON health endpoints, console, and functional tests pass locally. |
 | 3. PostgreSQL and Doctrine | Complete | Doctrine ORM and versioned migrations persist worlds, colonies, resources, and buildings with database-enforced bounds. |
 | 4. Seeds and initial world | Complete | A fixed Peaceful Start world seeds 12 colonists, five bounded stocks, and all eight building types without overwriting existing state. |
-| 5. Core simulation rules | Not started | Implement resource arithmetic, allocation, production, consumption, and invariants. |
+| 5. Core simulation rules | Complete | Pure integer-based rules resolve building recipes, power, life-support, canteen food, shortages, overflow, and morale. |
 | 6. Simulation engine | Not started | Resolve transactional deterministic turns, events, history, and execution modes. |
 | 7. Redis | Not started | Add rebuildable projections, cache invalidation, counters, locks, and event streams. |
 | 8. REST observation API | Not started | Expose real world state, history, analytics, and forecasts. |
@@ -178,6 +178,24 @@ Implemented in small changes: pinned PHP 8.4-FPM image, Nginx smoke route, Compo
 ### Acceptance criteria
 
 - Rules execute independently of HTTP; resources never go below zero or above capacity; identical inputs yield identical results.
+
+### Progress and evidence
+
+- Status: complete.
+- Added immutable simulation inputs and outcomes plus a pure `DeterministicTurnSimulator`; it does not read Doctrine entities, HTTP state, or external services.
+- Pinned per-level recipes: solar generation 120 energy; oxygen generation 20 for 15 energy; water generation 40 deciliters for 15 energy; greenhouse output 150 food points for 30 energy and 20 deciliters of turn-start water; mining output 10 kg for 20 energy; habitat 15 energy; maintenance workshop 10 energy; battery charge/discharge 100 energy.
+- Implemented integer condition and level scaling, deterministic power order (priority then stable key), battery limits, recipe input ordering, capacity overflow, food-to-canteen validation, population oxygen/water/food demand, shortage events, and morale changes.
+- Morale recovers by 1 when essential demands are met; shortages subtract 15 for oxygen and 5 each for water and food, clamped to 0–100.
+- Same-turn water extraction is unavailable to the greenhouse; an under-supplied recipe records an event and produces nothing. Canteen allocation above available post-production food is rejected.
+- `make test-simulation`: passed; 7 tests and 34 assertions.
+- `php bin/phpunit`: passed; 18 tests and 88 assertions.
+- PHP syntax checks for all source, test, and migration files: passed.
+- `php bin/console lint:container`, `php bin/console lint:yaml config`, and Doctrine schema validation in both `dev` and `test`: passed.
+- `docker compose config --quiet`: passed; all four services reported healthy.
+- Commit: `c48f4f7` `feat: resolve deterministic colony resource rules`.
+- Limitations: the resolver is not yet connected to PostgreSQL or advancing a world tick; no command action or history is persisted yet.
+- Blockers: none for Phase 5.
+- Next: apply one validated plan in a single locked, transactional world tick and persist its result in Phase 6.
 
 ## Phase 6 — Simulation engine
 
