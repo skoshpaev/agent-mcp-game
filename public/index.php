@@ -1,10 +1,9 @@
 <?php
 
-declare(strict_types=1);
+use App\Kernel;
 
-header('Content-Type: application/json');
+require_once dirname(__DIR__).'/vendor/autoload_runtime.php';
 
-echo json_encode([
-    'service' => 'colony-zero',
-    'status' => 'infrastructure-ready',
-], JSON_THROW_ON_ERROR), "\n";
+return static function (array $context) {
+    return new Kernel($context['APP_ENV'], (bool) $context['APP_DEBUG']);
+};

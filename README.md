@@ -19,7 +19,7 @@ Observation requests never advance the game. The simulation, rather than the age
 
 ## Project status
 
-Repository foundation and Docker infrastructure are complete and pass local smoke checks. Symfony and colony gameplay are the next phases.
+Repository foundation, Docker infrastructure, and Symfony 7.4 health endpoints are implemented and verified. Persistent colony data and the turn-based simulation come next.
 
 ## Quick start
 
@@ -35,13 +35,19 @@ With the default local port, verify the PHP-FPM response through Nginx:
 curl --fail --silent --show-error http://127.0.0.1:8080/
 ```
 
-The current response is an infrastructure smoke response, not a game API:
+The root route displays the mission-control uplink message:
 
 ```json
-{"service":"colony-zero","status":"infrastructure-ready"}
+{"service":"colony-zero","message":"MISSION CONTROL UPLINK INITIALIZED"}
 ```
 
-Local services bind to loopback. The generated `.env` contains development-only values and is ignored by Git.
+The JSON health routes are `GET /health/live` and `GET /health/ready`. Readiness currently confirms that Symfony can boot; database and Redis checks will be added as those integrations enter the application. Local services bind to loopback. The generated `.env` contains development-only values and is ignored by Git.
+
+Run the verified HTTP functional tests with:
+
+```sh
+make test-functional
+```
 
 ## Scope
 
