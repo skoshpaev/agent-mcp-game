@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Integration;
+
+use App\Application\Scenario\ScenarioEvaluator;
+use App\Application\Scenario\ScenarioReplayService;
+use App\Application\Scenario\ScenarioSeeder;
+use App\Command\EvaluateColonyCommand;
+use App\Command\ListScenariosCommand;
+use App\Command\MissionControlStatusCommand;
+use App\Command\ReplayScenarioCommand;
+use App\Command\SeedScenarioCommand;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Console\Tester\CommandTester;
+
+final class ScenarioWorkflowTest extends KernelTestCase
+{
+    private Connection $connection;
+
+    protected function setUp(): void
+    {
+        self::bootKernel();
+        $this->connection = self::getContainer()->get(EntityManagerInterface::class)->getConnection();
+        $this->connection->beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->connection->isTransactionActive()) {
+            $this->connection->rollBack();
+        }
+
+        parent::tearDown();
+    }
+
+    public function testReplayProducesDeterministicPersistedTurnsAndIsIdempotent(): void
+    {
+        $replays = self::getContainer()->get(ScenarioReplayService::class);
+        $first = $replays->replay('peaceful-start', 'replay-one', 3);
+        $second = $replays->replay('peaceful-start', 'replay-two', 3);
+
+        self::assertSame(3, $first['state']['world']['tick']);
+        self::assertSame(3, $second['state']['world']['tick']);
+        $firstTurns = $first['turns'];
+        $secondTurns = $second['turns'];
+        foreach ($firstTurns as &$turn) {
+            unset($turn['world']['key']);
+        }
+        unset($turn);
+        foreach ($secondTurns as &$turn) {
+            unset($turn['world']['key']);
+        }
+        unset($turn);
+        self::assertSame($firstTurns, $secondTurns);
+        unset($first['state']['world']['key'], $second['state']['world']['key']);
+        self::assertSame($first['state'], $second['state']);
+
+        $retry = $replays->replay('peaceful-start', 'replay-one', 3);
+        self::assertFalse($retry['seeded']);
+        self::assertSame(3, $retry['state']['world']['tick']);
+        foreach ($retry['turns'] as &$turn) {
+            unset($turn['world']['key']);
+        }
+        unset($turn);
+        self::assertSame($firstTurns, $retry['turns']);
+    }
+
+    public function testEvaluationForecastsCrisisWithoutChangingPersistedTick(): void
+    {
+        $seed = self::getContainer()->get(ScenarioSeeder::class)->seed('oxygen-shortage', 'evaluate');
+        $evaluation = self::getContainer()->get(ScenarioEvaluator::class)->evaluate($seed->worldKey, $seed->colonyKey);
+
+        self::assertFalse($evaluation['passed']);
+        self::assertSame(0, $evaluation['world']['tick']);
+        self::assertFalse($evaluation['criteria'][0]['passed']);
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT current_tick FROM worlds WHERE world_key = :key', ['key' => $seed->worldKey]));
+    }
+
+    public function testConsoleCommandsShowPersistedMissionStateAndReplayResults(): void
+    {
+        $seed = self::getContainer()->get(ScenarioSeeder::class)->seed('peaceful-start', 'console');
+
+        $statusCommand = new CommandTester(self::getContainer()->get(MissionControlStatusCommand::class));
+        self::assertSame(0, $statusCommand->execute(['world-key' => $seed->worldKey, 'colony-key' => $seed->colonyKey]));
+        self::assertStringContainsString('MISSION CONTROL', strtoupper($statusCommand->getDisplay()));
+        self::assertStringContainsString('peaceful-start-console', $statusCommand->getDisplay());
+        self::assertStringContainsString('1800', $statusCommand->getDisplay());
+
+        $replayCommand = new CommandTester(self::getContainer()->get(ReplayScenarioCommand::class));
+        self::assertSame(0, $replayCommand->execute([
+            'scenario' => 'energy-crisis',
+            'run-key' => 'command',
+            '--turns' => '2',
+        ]));
+        $replayResult = json_decode($replayCommand->getDisplay(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(2, $replayResult['state']['world']['tick']);
+        self::assertSame('energy-crisis-command', $replayResult['world_key']);
+
+        $evaluateCommand = new CommandTester(self::getContainer()->get(EvaluateColonyCommand::class));
+        self::assertSame(0, $evaluateCommand->execute([
+            'world-key' => $seed->worldKey,
+            'colony-key' => $seed->colonyKey,
+        ]));
+        self::assertStringContainsString('PASSED', $evaluateCommand->getDisplay());
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT current_tick FROM worlds WHERE world_key = :key', ['key' => $seed->worldKey]));
+
+        $listCommand = new CommandTester(self::getContainer()->get(ListScenariosCommand::class));
+        self::assertSame(0, $listCommand->execute([]));
+        self::assertStringContainsString('solar-storm', $listCommand->getDisplay());
+
+        $seedCommand = new CommandTester(self::getContainer()->get(SeedScenarioCommand::class));
+        self::assertSame(0, $seedCommand->execute([
+            'scenario' => 'oxygen-shortage',
+            '--run-key' => 'command',
+        ]));
+        self::assertStringContainsString('oxygen-shortage-command', $seedCommand->getDisplay());
+    }
+}
