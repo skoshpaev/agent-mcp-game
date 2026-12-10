@@ -90,6 +90,8 @@ Population and morale never become negative, and MVP shortages do not simulate i
 
 Seeded scenarios use fixed identifiers and seeds: `peaceful-start`, `energy-crisis`, `oxygen-shortage`, `solar-storm`, and `infrastructure-breakdown`. Each scenario defines its initial tick, population, stocks, buildings, scheduled events, objective, and optional evaluation criteria. Creating a scenario never silently overwrites an existing world.
 
+The implemented `peaceful-start` seed creates world `peaceful-start` and colony `outpost-7` at tick 0, with 12 colonists and morale 75. Initial stocks are oxygen 1,800/5,000 units, water 3,000/10,000 deciliters, food 8,000/15,000 points, energy 1,000/3,000 units, and metals 600/5,000 kilograms (quantity/capacity). It creates one enabled, full-condition instance of each building type. Stable building keys and initial priorities are defined in `InitialColonySeeder`; lower numbers receive power first. Re-running the seed command leaves an existing world's state untouched. Production recipes and event schedules are introduced in later simulation phases.
+
 ## Agent trust boundary
 
 Agents may inspect state and submit bounded intentions. They cannot directly set stock balances, claim production, edit population, execute SQL, invoke Redis commands, or bypass action validation. The simulation returns both the accepted plan and the actual calculated outcome.

@@ -19,7 +19,7 @@ Observation requests never advance the game. The simulation, rather than the age
 
 ## Project status
 
-Repository foundation, Docker infrastructure, Symfony 7.4, and the initial PostgreSQL schema are implemented and verified. Seeding a playable colony and resolving agent turns come next.
+Repository foundation, Docker infrastructure, Symfony 7.4, Doctrine persistence, and a reproducible starting colony are implemented and verified. Resolving agent turns comes next.
 
 ## Quick start
 
@@ -28,6 +28,7 @@ Run the verified infrastructure setup and smoke check:
 ```sh
 make smoke
 make migrate
+make seed
 ```
 
 With the default local port, verify the PHP-FPM response through Nginx:
@@ -53,6 +54,8 @@ make test-integration
 ```
 
 The integration target creates and migrates the isolated `colony_zero_test` database before running repository and database-constraint checks. The main database is not reset.
+
+`make seed` creates the fixed `peaceful-start` world and `outpost-7` colony when absent. Re-running it reports that the world exists and leaves its state unchanged.
 
 ## Scope
 

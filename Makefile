@@ -1,6 +1,6 @@
 COMPOSE := docker compose
 
-.PHONY: help init config build up down status logs smoke migrate test-unit test-functional test-integration
+.PHONY: help init config build up down status logs smoke migrate seed test-unit test-functional test-integration
 
 help:
 	@printf '%s\n' \
@@ -13,6 +13,7 @@ help:
 		'logs         Follow service logs' \
 		'smoke        Start services and verify PHP, Nginx, PostgreSQL, and Redis' \
 		'migrate      Apply pending PostgreSQL schema migrations' \
+		'seed         Create the deterministic Peaceful Start world when it is absent' \
 		'test-unit  Run domain invariant tests' \
 		'test-functional  Run Symfony HTTP functional tests' \
 		'test-integration  Run Doctrine persistence tests against the isolated test database'
@@ -47,6 +48,9 @@ smoke: up
 
 migrate: up
 	$(COMPOSE) exec -T php php bin/console doctrine:migrations:migrate --no-interaction
+
+seed: migrate
+	$(COMPOSE) exec -T php php bin/console app:world:seed
 
 test-unit: up
 	$(COMPOSE) exec -T php php bin/phpunit --testsuite Unit

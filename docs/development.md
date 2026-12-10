@@ -14,7 +14,7 @@ The project targets PHP 8.4 and Symfony 7.4 LTS in Docker. PostgreSQL is authori
 
 `make smoke` creates `.env` from `.env.example` if it is missing, builds and starts the services, and checks PHP extensions, Composer, PostgreSQL readiness, Redis `PING`, and the Nginx routes. It passed on Docker Desktop on 2026-12-10. The root route and JSON health endpoints are served by Symfony.
 
-The verified host routes are `curl --fail --silent --show-error http://127.0.0.1:8080/`, `/health/live`, and `/health/ready`. Readiness currently confirms the Symfony kernel is available; it does not yet probe PostgreSQL or Redis. Apply schema changes with `make migrate`. Run domain checks with `make test-unit`, HTTP checks with `make test-functional`, and persistence checks with `make test-integration`, which uses the separate `colony_zero_test` database. There is not yet a seeded colony or game command to run.
+The verified host routes are `curl --fail --silent --show-error http://127.0.0.1:8080/`, `/health/live`, and `/health/ready`. Readiness currently confirms the Symfony kernel is available; it does not yet probe PostgreSQL or Redis. Apply schema changes with `make migrate`, then create the initial world with `make seed`. The seed command never overwrites an existing world. Run domain checks with `make test-unit`, HTTP checks with `make test-functional`, and persistence checks with `make test-integration`, which uses the separate `colony_zero_test` database. The seed exists, but no turn-resolution command exists yet.
 
 ## Dependencies
 
