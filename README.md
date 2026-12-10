@@ -19,7 +19,29 @@ Observation requests never advance the game. The simulation, rather than the age
 
 ## Project status
 
-Repository foundation and Docker infrastructure are being implemented in dependency order. Runtime setup commands will be documented here after they have been implemented and verified.
+Repository foundation and Docker infrastructure are complete and pass local smoke checks. Symfony and colony gameplay are the next phases.
+
+## Quick start
+
+Run the verified infrastructure setup and smoke check:
+
+```sh
+make smoke
+```
+
+With the default local port, verify the PHP-FPM response through Nginx:
+
+```sh
+curl --fail --silent --show-error http://127.0.0.1:8080/
+```
+
+The current response is an infrastructure smoke response, not a game API:
+
+```json
+{"service":"colony-zero","status":"infrastructure-ready"}
+```
+
+Local services bind to loopback. The generated `.env` contains development-only values and is ignored by Git.
 
 ## Scope
 

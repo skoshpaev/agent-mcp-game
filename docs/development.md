@@ -10,9 +10,11 @@
 
 ## Local environment
 
-The project targets PHP 8.4 and Symfony 7.4 LTS in Docker. PostgreSQL is authoritative; Redis is rebuildable infrastructure. Local service ports must bind to loopback. Copy the committed environment template only after the infrastructure phase provides one; never commit `.env` or real credentials.
+The project targets PHP 8.4 and Symfony 7.4 LTS in Docker. PostgreSQL is authoritative; Redis is rebuildable infrastructure. Local service ports must bind to loopback. An example file supplies local-only values, and `make smoke` copies it to `.env` when needed. Never commit `.env` or real credentials.
 
-Runtime commands are listed only after they exist and have been verified. At this foundation stage there is no Symfony application or game command to run.
+`make smoke` creates `.env` from `.env.example` if it is missing, builds and starts the services, and checks PHP extensions, Composer, PostgreSQL readiness, Redis `PING`, and the Nginx routes. It passed on Docker Desktop on 2026-12-10. The PHP-FPM root response is an infrastructure stub until Symfony is added.
+
+The verified host request is `curl --fail --silent --show-error http://127.0.0.1:8080/`. There is not yet a Symfony application or game command to run.
 
 ## Dependencies
 

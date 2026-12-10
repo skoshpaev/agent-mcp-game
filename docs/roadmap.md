@@ -7,7 +7,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | Phase | Status | Summary |
 | --- | --- | --- |
 | 0. Repository foundation | Complete | Project instructions, scope, game loop, architecture, and roadmap are committed. |
-| 1. Infrastructure | Not started | Build PHP-FPM, Nginx, PostgreSQL, and Redis with health checks and smoke commands. |
+| 1. Infrastructure | Complete | Pinned services build, start healthy, and pass host and container smoke checks. |
 | 2. Symfony bootstrap | Not started | Add Symfony kernel, configuration, health routes, and initial tests. |
 | 3. PostgreSQL and Doctrine | Not started | Add persistence, entities, migrations, constraints, and repository checks. |
 | 4. Seeds and initial world | Not started | Create reproducible world, colony, stocks, buildings, and scenarios. |
@@ -49,7 +49,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 
 ## Phase 1 — Infrastructure
 
-Implement the services in small changes: pinned PHP 8.4-FPM image, Nginx smoke route, Compose with PostgreSQL and Redis, health checks, local environment template, Make targets, then smoke checks.
+Implemented in small changes: pinned PHP 8.4-FPM image, Nginx smoke route, Compose with PostgreSQL and Redis, health checks, local environment template, Make targets, and smoke checks.
 
 ### Acceptance criteria
 
@@ -62,8 +62,23 @@ Implement the services in small changes: pinned PHP 8.4-FPM image, Nginx smoke r
 
 ### Progress and evidence
 
-- Status: not started.
-- Do not begin Symfony business functionality until the infrastructure checks pass or an unavoidable execution blocker is recorded.
+- Status: complete.
+- PHP image: `php:8.4.28-fpm-alpine3.25`, Composer `2.11.3`; extensions `intl`, `opcache`, `pcntl`, `pdo_pgsql`, and `zip` built successfully.
+- Services: Nginx `1.30.9-alpine3.24`, PostgreSQL `17.12-alpine3.25`, and Redis `8.12.2-alpine3.23`; ports are bound to loopback. Redis persistence is disabled; PostgreSQL uses a named volume.
+- `docker compose config --quiet`: passed.
+- `docker compose --env-file .env.example config --quiet`: passed.
+- `docker compose build`: passed; PHP runtime image built.
+- `make help` and `make -n smoke`: passed.
+- `make smoke`: passed. PostgreSQL accepted connections; Redis returned `PONG`; PHP reported 8.4.28 and Composer 2.11.3; PHP-FPM health check passed; Nginx health check passed.
+- `docker compose ps`: all four services reported healthy.
+- `curl --fail --silent --show-error http://127.0.0.1:8080/healthz` and `/`: passed; returned `ok` and the JSON infrastructure response.
+- PDO connection from PHP to PostgreSQL: passed; query returned `colony_zero connected`.
+- `git check-ignore -v .env`: confirmed the generated local environment file is ignored.
+- The first smoke attempt exposed an incorrect OPcache predicate (`extension_loaded("opcache")`); it was corrected to check `opcache_get_status`, and the complete smoke run passed.
+- Infrastructure commits: `4c4d4e7` `build: add pinned PHP 8.4 runtime image`; `2794962` `build: configure nginx and PHP smoke endpoint`; `f69b51a` `build: add local Docker Compose services`; `55fa88c` `build: add local environment and smoke targets`; `1b633a3` `fix: detect OPcache in PHP health checks`.
+- Limitations: no Symfony kernel, REST application, or simulation code exists yet; local defaults are development-only.
+- Blockers: none for Phase 1.
+- Next: Phase 2, Symfony bootstrap.
 
 ## Phase 2 — Symfony bootstrap
 
