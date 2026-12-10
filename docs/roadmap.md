@@ -24,6 +24,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 15. n8n | Complete | Optional PostgreSQL-backed profile imports and runs a credential-free, read-only colony status workflow. |
 | 16. CI and hardening | Complete | PHPStan, PSR-12 style checks, Composer audit, Symfony and Compose lint, and PostgreSQL-backed GitHub Actions are configured. |
 | 17. Documentation and demonstration | Complete | Reproducible setup, API/MCP instructions, diagrams, adaptive crisis demonstration, and final end-to-end verification. |
+| 18. Building maintenance | In progress | Powered-building wear is implemented and persisted; validated repair actions remain. |
 
 ## Phase 0 — Repository foundation
 
@@ -476,6 +477,32 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 - Limitations: the example token is shared across agents; there are no per-agent identities or rate limits. The MCP host allowlist and local port bindings are for local use, not public exposure. Readiness checks application boot and does not probe PostgreSQL. No software license has been selected. Remote GitHub Actions CI has not run because no push or pull request was made.
 - Commits: `f96d7d9 build: install locked PHP dependencies before startup`; `2e66500 docs: document MCP agent crisis recovery`. Both are local; no push was performed.
 - Blockers: none for the documented local MVP.
+
+## Phase 18 — Building maintenance
+
+### Work
+
+- Apply deterministic condition wear to powered buildings and persist it in the live state, turn result, and history.
+- Add authorized repairs with bounded targets, fixed metal costs, and transactional rollback on invalid or unaffordable actions.
+
+### Acceptance criteria
+
+- Each powered building loses one condition point after its operating turn; disabled and unpowered buildings do not wear.
+- Repair actions restore condition using server-calculated integer costs and cannot spend unavailable metals.
+- REST, MCP, Console, snapshots, forecasts, and retries remain consistent with the shared simulation rules.
+
+### Progress and evidence
+
+- Status: in progress.
+- Implemented one-point wear after each powered turn. Updated condition is returned by the simulation, applied to persisted building state, included in the turn result, and saved in the historical snapshot.
+- `php bin/phpunit --testsuite Simulation`: passed; 7 tests and 38 assertions on host PHP 8.5.10.
+- `docker compose exec -T php php bin/phpunit tests/Integration/AdvanceTurnTest.php`: passed; 6 tests and 41 assertions on PHP 8.4.28.
+- `docker compose exec -T php composer analyse`: PHPStan level 6 passed with no errors.
+- `composer style:check`: passed; 0 of 88 files needed changes.
+- `git diff --check`: passed.
+- Limitations: repairs are not implemented yet; the phase remains incomplete.
+- Blockers: none.
+- Next: add validated repair commands and verify REST, MCP, simulation, persistence, and rollback behavior.
 
 ## Phase completion record
 

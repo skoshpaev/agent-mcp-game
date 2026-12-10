@@ -58,7 +58,7 @@ The initial catalogue contains eight types:
 
 Building definitions hold recipes and limits; building instances hold colony, condition, state, priority, and level. Disabled buildings produce nothing. A building is powered only when the engine can supply its full requirement. Power is assigned by ascending numeric priority (1 is highest), then stable building identifier, so ties resolve deterministically. If generation is short, the battery discharges within its stored energy and per-turn limit before lower-priority buildings are denied power. Surplus generation charges batteries within capacity and charge limits.
 
-For an operating building, output is `floor(base_output × condition / 100)`, after any scheduled event modifier. Condition is an integer from 0 to 100. A building at zero condition is non-operational. Wear and repair actions are not implemented yet; condition remains fixed unless changed by a future scenario or mechanic.
+For an operating building, output is `floor(base_output × condition / 100)`, after any scheduled event modifier. Condition is an integer from 0 to 100. A building at zero condition is non-operational. Each powered building loses one condition point after its turn; disabled and unpowered buildings do not wear. A continuously powered building therefore needs maintenance after 100 operating turns. Repair actions are not implemented yet.
 
 An agent can set an existing building's `enabled` value and/or `priority` (integer 1–100) in a turn. Lower priority numbers receive power first, with building key as the deterministic tie-breaker. A plan can contain at most 16 unique building keys. It can construct at most one building in a turn by providing a new key, catalogue `type`, and level from 1 to 5. Construction costs 100 kg of metals per level, is paid before production, and the new building participates in that same turn's power allocation and recipes. A colony may contain at most 32 buildings. The snapshot records the resulting building configuration.
 
@@ -91,7 +91,7 @@ One database transaction resolves the following sequence:
 6. Calculate powered building output using current condition and event modifiers.
 7. Add output within storage capacities and record overflow.
 8. Calculate and consume greenhouse inputs, population oxygen/water demand, and the agent's canteen allocation. A greenhouse cannot use a resource it produces in that same turn unless a recipe explicitly defines that ordering.
-9. Apply morale and any implemented colony status and alert rules. Wear and repair rules are not currently implemented.
+9. Apply morale and colony status rules, then reduce the condition of each powered building by one point. Repair rules are not implemented yet.
 10. Persist stocks, building state, command result, events, and the historical snapshot; increment tick and world version once.
 11. Commit the resulting state, events, command record, and historical snapshot in PostgreSQL.
 
@@ -138,7 +138,7 @@ Available deterministic starting scenarios are:
 
 Every scenario begins at tick 0 with 12 colonists and the same eight building keys, except for the listed condition or enablement changes. `peaceful-start` begins with morale 75 and stocks of oxygen 1,800/5,000 units, water 3,000/10,000 deciliters, food 8,000/15,000 points, energy 1,000/3,000 units, and metals 600/5,000 kilograms (quantity/capacity). Scenario stocks and building overrides are defined in `ScenarioCatalog`; `ScenarioSeeder` writes them to PostgreSQL.
 
-The solar-storm scenario represents storm damage as a fixed starting condition on the solar array. It does not schedule or simulate a changing weather event. Building wear and repairs remain unimplemented. The scenario seed commands create a world only when its key is absent; they never reset or overwrite an existing world. Supplying a run key creates a separate world whose key is `<scenario>-<run-key>`.
+The solar-storm scenario represents storm damage as a fixed starting condition on the solar array. It does not schedule or simulate a changing weather event. Powered-building wear is implemented; repair actions remain unimplemented. The scenario seed commands create a world only when its key is absent; they never reset or overwrite an existing world. Supplying a run key creates a separate world whose key is `<scenario>-<run-key>`.
 
 `app:scenario:replay` runs a fixed, reproducible baseline plan: allocate up to 10 food points per colonist each turn and leave building settings unchanged. It accepts a total target of 1–24 turns and uses stable idempotency keys. Repeating the same scenario and run key returns the recorded turn results without applying a turn twice. Use a different run key for an independent replay.
 

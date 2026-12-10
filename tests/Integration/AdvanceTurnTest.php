@@ -85,6 +85,8 @@ final class AdvanceTurnTest extends KernelTestCase
         self::assertNotNull($snapshot);
         self::assertSame(1, $snapshot->getWorldVersion());
         self::assertSame(7880, $snapshot->getResources()['food']['quantity']);
+        self::assertSame(99, $snapshot->getBuildings()[0]['condition']);
+        self::assertSame(99, $result->toArray()['buildings']['condition']['oxygen-generator-alpha']);
 
         $events = self::getContainer()->get(SimulationEventRecordRepository::class)->findByColonyAndTick($colony, 1);
         self::assertCount(1, $events);

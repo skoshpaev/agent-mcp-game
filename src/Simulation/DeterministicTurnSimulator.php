@@ -263,6 +263,14 @@ final class DeterministicTurnSimulator
             $energyStock->capacity,
         );
         $consumption[ResourceType::ENERGY->value] = $poweredEnergyUse;
+        $buildingConditions = [];
+
+        foreach ($buildings as $building) {
+            $buildingConditions[$building->key] = isset($poweredBuildingSet[$building->key])
+                ? max(0, $building->condition - 1)
+                : $building->condition;
+        }
+        ksort($buildingConditions, SORT_STRING);
 
         return new SimulationOutcome(
             max(0, min(100, $state->morale + $moraleChange)),
@@ -272,6 +280,7 @@ final class DeterministicTurnSimulator
             $overflow,
             $poweredBuildingKeys,
             $unpoweredBuildingKeys,
+            $buildingConditions,
             $foodDemand,
             $foodServed,
             $events,

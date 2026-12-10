@@ -110,6 +110,16 @@ final class AdvanceTurn
                     $plan,
                 );
 
+                foreach ($outcome->buildingConditions as $key => $condition) {
+                    $building = $buildingMap[$key];
+                    $building->setOperations(
+                        $building->isEnabled(),
+                        $condition,
+                        $building->getPriority(),
+                        $building->getLevel(),
+                    );
+                }
+
                 $world->advanceOneTurn();
                 $colony->setMorale($outcome->morale);
                 $tick = $world->getCurrentTick();
@@ -160,6 +170,7 @@ final class AdvanceTurn
                     'buildings' => [
                         'powered' => $outcome->poweredBuildingKeys,
                         'unpowered' => $outcome->unpoweredBuildingKeys,
+                        'condition' => $outcome->buildingConditions,
                     ],
                     'events' => array_map(static fn (SimulationEvent $event): array => [
                         'type' => $event->type->value,

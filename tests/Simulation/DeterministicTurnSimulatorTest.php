@@ -32,6 +32,16 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(120, $outcome->foodServed);
         self::assertSame(['habitat-alpha', 'oxygen-generator-alpha', 'water-extractor-alpha', 'greenhouse-alpha', 'battery-alpha', 'maintenance-workshop-alpha', 'mining-facility-alpha', 'solar-array-alpha'], $outcome->poweredBuildingKeys);
         self::assertSame([], $outcome->unpoweredBuildingKeys);
+        self::assertSame(array_fill_keys([
+            'battery-alpha',
+            'greenhouse-alpha',
+            'habitat-alpha',
+            'maintenance-workshop-alpha',
+            'mining-facility-alpha',
+            'oxygen-generator-alpha',
+            'solar-array-alpha',
+            'water-extractor-alpha',
+        ], 99), $outcome->buildingConditions);
         self::assertSame(1015, $outcome->resource(ResourceType::ENERGY)->quantity);
         self::assertSame(1808, $outcome->resource(ResourceType::OXYGEN)->quantity);
         self::assertSame(3008, $outcome->resource(ResourceType::WATER)->quantity);
@@ -50,6 +60,9 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(915, $outcome->resource(ResourceType::ENERGY)->quantity);
         self::assertSame(85, $outcome->consumed(ResourceType::ENERGY));
         self::assertSame(['mining-facility-alpha', 'solar-array-alpha'], $outcome->unpoweredBuildingKeys);
+        self::assertSame(100, $outcome->buildingConditions['mining-facility-alpha']);
+        self::assertSame(100, $outcome->buildingConditions['solar-array-alpha']);
+        self::assertSame(99, $outcome->buildingConditions['habitat-alpha']);
         self::assertTrue($this->hasEvent($outcome, SimulationEventType::POWER_SHORTAGE, 5));
     }
 

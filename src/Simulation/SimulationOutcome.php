@@ -15,6 +15,7 @@ final readonly class SimulationOutcome
      * @param array<string, int> $overflow
      * @param list<string> $poweredBuildingKeys
      * @param list<string> $unpoweredBuildingKeys
+     * @param array<string, int> $buildingConditions
      * @param list<SimulationEvent> $events
      */
     public function __construct(
@@ -25,6 +26,7 @@ final readonly class SimulationOutcome
         public array $overflow,
         public array $poweredBuildingKeys,
         public array $unpoweredBuildingKeys,
+        public array $buildingConditions,
         public int $foodDemand,
         public int $foodServed,
         public array $events,
