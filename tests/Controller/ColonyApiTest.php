@@ -186,6 +186,18 @@ final class ColonyApiTest extends WebTestCase
         self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
     }
 
+    public function testTurnCommandRejectsOversizedRequestBodies(): void
+    {
+        $this->client->request('POST', '/api/v1/worlds/peaceful-start/colonies/outpost-7/turns', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_AUTHORIZATION' => 'Bearer '.(getenv('COLONY_COMMAND_TOKEN') ?: 'test-agent-token'),
+        ], str_repeat(' ', 65537));
+
+        self::assertResponseStatusCodeSame(413);
+        self::assertSame('request_too_large', $this->responseData()['error']['code']);
+        self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+    }
+
     public function testAuthenticatedTurnUpdatesBuildingAndReturnsRepeatableResult(): void
     {
         $payload = [
