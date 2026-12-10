@@ -9,7 +9,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 0. Repository foundation | Complete | Project instructions, scope, game loop, architecture, and roadmap are committed. |
 | 1. Infrastructure | Complete | Pinned services build, start healthy, and pass host and container smoke checks. |
 | 2. Symfony bootstrap | Complete | Symfony 7.4 kernel, mission-control route, JSON health endpoints, console, and functional tests pass locally. |
-| 3. PostgreSQL and Doctrine | Not started | Add persistence, entities, migrations, constraints, and repository checks. |
+| 3. PostgreSQL and Doctrine | Complete | Doctrine ORM and versioned migrations persist worlds, colonies, resources, and buildings with database-enforced bounds. |
 | 4. Seeds and initial world | Not started | Create reproducible world, colony, stocks, buildings, and scenarios. |
 | 5. Core simulation rules | Not started | Implement resource arithmetic, allocation, production, consumption, and invariants. |
 | 6. Simulation engine | Not started | Resolve transactional deterministic turns, events, history, and execution modes. |
@@ -119,6 +119,26 @@ Implemented in small changes: pinned PHP 8.4-FPM image, Nginx smoke route, Compo
 ### Acceptance criteria
 
 - Migrations apply to an empty database, schema validation succeeds, and persistence tests pass.
+
+### Progress and evidence
+
+- Status: complete.
+- Added Doctrine ORM 3.8.0, DoctrineBundle 3.4.2, Doctrine Migrations Bundle 4.0.1, and DBAL 4.6.0 for the PHP 8.4 / Symfony 7.4 stack. The PHP image now includes `mbstring`, required by DoctrineBundle.
+- Added `World`, `Colony`, `ResourceStock`, and `Building` entities, enums for world state, five resource types, and eight building types, plus repositories with stable lookup and operating-order methods.
+- Added one PostgreSQL migration with foreign keys, unique keys, and database checks for resource bounds, population, morale, building state, world tick/version, and allowed enum values.
+- Added `make migrate`, `make test-unit`, `make test-functional`, and `make test-integration`. Integration tests create and migrate the isolated `colony_zero_test` database; test rows roll back after each test.
+- `make migrate`: applied `Version20261210153228` to the main `colony_zero` database.
+- `make test-integration`: passed; 2 tests and 15 assertions, including a real PostgreSQL rejection of a negative resource quantity.
+- `make test-unit`: passed; 4 tests and 4 assertions.
+- `make test-functional`: passed; 3 tests and 15 assertions.
+- `php bin/phpunit`: passed; 9 tests and 34 assertions.
+- `doctrine:schema:validate` in both `dev` and `test`: mapping and database schema are in sync.
+- `docker compose config --quiet`, `make smoke`, `php bin/console lint:container`, and `php bin/console lint:yaml config`: passed. All four services reported healthy.
+- `composer validate --no-check-publish`: valid with the existing warning that the project has not selected a license. `composer audit`: no security advisories found.
+- Commit: `b1021e1` `feat: add Doctrine colony persistence`.
+- Limitations: no world or colony seed data, resource production, or turn resolution exists yet. Health readiness still probes only the application.
+- Blockers: none for Phase 3.
+- Next: seed a deterministic initial world, colony, stocks, and buildings in Phase 4.
 
 ## Phase 4 — Seeds and initial world
 
