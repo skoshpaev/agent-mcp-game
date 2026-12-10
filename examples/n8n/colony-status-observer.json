@@ -1,0 +1,53 @@
+{
+  "name": "Colony Zero - Observe Colony Status",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "colony-zero-status",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "41b0c5f5-3f14-4a9c-bf45-80a553d386b6",
+      "name": "Receive Colony Request",
+      "webhookId": "colony-zero-status"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'http://nginx/api/v1/worlds/' + encodeURIComponent($json.body.world_key) + '/colonies/' + encodeURIComponent($json.body.colony_key) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        0
+      ],
+      "id": "3b42614a-cbee-4075-a8f9-c9b40fadd3cb",
+      "name": "Read Persisted Colony State"
+    }
+  ],
+  "connections": {
+    "Receive Colony Request": {
+      "main": [
+        [
+          {
+            "node": "Read Persisted Colony State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
