@@ -6,7 +6,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 
 | Phase | Status | Summary |
 | --- | --- | --- |
-| 0. Repository foundation | In progress | Establish project instructions, scope, design, and roadmap. |
+| 0. Repository foundation | Complete | Project instructions, scope, game loop, architecture, and roadmap are committed. |
 | 1. Infrastructure | Not started | Build PHP-FPM, Nginx, PostgreSQL, and Redis with health checks and smoke commands. |
 | 2. Symfony bootstrap | Not started | Add Symfony kernel, configuration, health routes, and initial tests. |
 | 3. PostgreSQL and Doctrine | Not started | Add persistence, entities, migrations, constraints, and repository checks. |
@@ -37,10 +37,15 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 
 ### Progress and evidence
 
-- Status: in progress.
+- Status: complete.
 - Initial inspection: the workspace was empty and was not yet a Git repository; no user files or changes were present.
-- Git identity was available from `/Users/koshpaevsv/.gitconfig`.
-- Verification, commits, and remaining limitations will be recorded after the documentation is reviewed and committed.
+- Git identity was available from `/Users/koshpaevsv/.gitconfig` and was not modified.
+- `python3 -c` required-file and relative-Markdown-link check: passed for seven project Markdown files; no required files or local links were missing.
+- `git diff --cached --check`: passed for each staged documentation change.
+- Commits: `5dbe2d9` `docs: define Colony Zero scope and roadmap`; `14e59c4` `docs: document agent turns and simulation architecture`; `9daa4b7` `chore: establish project conventions and ignore rules`.
+- Limitations: no license has been selected; the project contains no application code yet.
+- Blockers: none for Phase 0.
+- Next: implement and validate Phase 1 infrastructure.
 
 ## Phase 1 — Infrastructure
 
