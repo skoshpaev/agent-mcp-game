@@ -15,6 +15,7 @@ final class ColonyEventsTool
     {
     }
 
+    /** @return array<string, mixed> */
     #[McpTool(
         name: 'get_colony_events',
         title: 'Get colony events',

@@ -13,7 +13,7 @@ final readonly class TurnPlan
     /** @var list<TurnBuildingCommand> */
     public array $buildingCommands;
 
-    /** @param list<TurnBuildingCommand> $buildingCommands */
+    /** @param list<mixed> $buildingCommands */
     public function __construct(int $foodToCanteen, array $buildingCommands = [])
     {
         if ($foodToCanteen < 0) {
@@ -24,16 +24,21 @@ final readonly class TurnPlan
             throw new InvalidArgumentException('A turn plan can contain at most 16 building commands.');
         }
 
+        /** @var list<TurnBuildingCommand> $validatedCommands */
+        $validatedCommands = [];
+
         foreach ($buildingCommands as $command) {
             if (!$command instanceof TurnBuildingCommand) {
                 throw new InvalidArgumentException('Every building command must be a TurnBuildingCommand.');
             }
+
+            $validatedCommands[] = $command;
         }
 
-        usort($buildingCommands, static fn (TurnBuildingCommand $left, TurnBuildingCommand $right): int => strcmp($left->key, $right->key));
+        usort($validatedCommands, static fn (TurnBuildingCommand $left, TurnBuildingCommand $right): int => strcmp($left->key, $right->key));
         $buildingKeys = [];
 
-        foreach ($buildingCommands as $command) {
+        foreach ($validatedCommands as $command) {
             if (isset($buildingKeys[$command->key])) {
                 throw new InvalidArgumentException(sprintf('Building key "%s" appears more than once in the turn plan.', $command->key));
             }
@@ -42,7 +47,7 @@ final readonly class TurnPlan
         }
 
         $this->foodToCanteen = $foodToCanteen;
-        $this->buildingCommands = array_values($buildingCommands);
+        $this->buildingCommands = $validatedCommands;
     }
 
     public function constructionMetalCost(): int

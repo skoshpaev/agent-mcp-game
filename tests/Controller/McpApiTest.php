@@ -232,8 +232,7 @@ final class McpApiTest extends WebTestCase
         array $arguments,
         ?string $authorization = null,
         bool $expectSuccess = true,
-    ): array
-    {
+    ): array {
         $response = $this->postMessage([
             'jsonrpc' => '2.0',
             'id' => $id,
@@ -272,8 +271,7 @@ final class McpApiTest extends WebTestCase
         ?string $sessionId = null,
         string $protocolVersion = '2025-11-25',
         ?string $authorization = null,
-    ): array
-    {
+    ): array {
         $server = [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json, text/event-stream',

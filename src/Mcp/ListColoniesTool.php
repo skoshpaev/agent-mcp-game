@@ -15,6 +15,7 @@ final class ListColoniesTool
     {
     }
 
+    /** @return array<string, mixed> */
     #[McpTool(
         name: 'list_colonies',
         title: 'List colonies',

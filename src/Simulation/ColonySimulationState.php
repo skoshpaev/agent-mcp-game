@@ -16,8 +16,8 @@ final readonly class ColonySimulationState
     private array $buildings;
 
     /**
-     * @param list<ResourceState> $resources
-     * @param list<BuildingState> $buildings
+     * @param list<mixed> $resources
+     * @param list<mixed> $buildings
      */
     public function __construct(
         public int $population,
@@ -53,11 +53,9 @@ final readonly class ColonySimulationState
             }
         }
 
-        if (count($resourceMap) !== count(ResourceType::cases())) {
-            throw new InvalidArgumentException('The simulation state contains an unsupported resource.');
-        }
-
         $buildingKeys = [];
+        /** @var list<BuildingState> $validatedBuildings */
+        $validatedBuildings = [];
 
         foreach ($buildings as $building) {
             if (!$building instanceof BuildingState) {
@@ -69,10 +67,11 @@ final readonly class ColonySimulationState
             }
 
             $buildingKeys[$building->key] = true;
+            $validatedBuildings[] = $building;
         }
 
         $this->resources = $resourceMap;
-        $this->buildings = array_values($buildings);
+        $this->buildings = $validatedBuildings;
     }
 
     public function resource(ResourceType $type): ResourceState

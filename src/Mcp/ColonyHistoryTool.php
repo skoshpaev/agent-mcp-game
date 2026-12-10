@@ -15,6 +15,7 @@ final class ColonyHistoryTool
     {
     }
 
+    /** @return array<string, mixed> */
     #[McpTool(
         name: 'get_colony_history',
         title: 'Get colony history',

@@ -19,6 +19,7 @@ final class ColonyForecastTool
     {
     }
 
+    /** @return array<string, mixed> */
     #[McpTool(
         name: 'forecast_colony_turn',
         title: 'Forecast next colony turn',

@@ -15,6 +15,7 @@ final class ColonyStatusTool
     {
     }
 
+    /** @return array<string, mixed> */
     #[McpTool(
         name: 'get_colony_status',
         title: 'Get colony status',

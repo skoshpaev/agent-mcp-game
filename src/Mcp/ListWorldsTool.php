@@ -15,6 +15,7 @@ final class ListWorldsTool
     {
     }
 
+    /** @return array<string, mixed> */
     #[McpTool(
         name: 'list_worlds',
         title: 'List worlds',

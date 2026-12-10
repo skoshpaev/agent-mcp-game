@@ -22,6 +22,8 @@
         "symfony/yaml": "7.4.*"
     },
     "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "phpstan/phpstan": "^2.4",
         "phpunit/phpunit": "^13.5",
         "symfony/browser-kit": "7.4.*",
         "symfony/css-selector": "7.4.*"
@@ -60,6 +62,8 @@
             "cache:clear": "symfony-cmd",
             "assets:install %PUBLIC_DIR%": "symfony-cmd"
         },
+        "analyse": "phpstan analyse --no-progress --debug",
+        "style:check": "php-cs-fixer fix --dry-run --diff --using-cache=no --sequential",
         "post-install-cmd": [
             "@auto-scripts"
         ],

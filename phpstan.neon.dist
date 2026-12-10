@@ -1,0 +1,14 @@
+parameters:
+    level: 6
+    paths:
+        - src
+        - tests
+    tmpDir: var/phpstan
+    bootstrapFiles:
+        - vendor/autoload.php
+    ignoreErrors:
+        # Doctrine assigns generated identifiers during persistence and hydration.
+        - message: '#::\$id \(int\|null\) is never assigned int#'
+          identifier: property.unusedType
+          path: src/Entity/*
+          count: 7

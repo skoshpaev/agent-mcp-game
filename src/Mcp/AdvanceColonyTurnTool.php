@@ -28,6 +28,11 @@ final class AdvanceColonyTurnTool
     ) {
     }
 
+    /**
+     * @param list<array<string, mixed>> $buildings
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'advance_colony_turn',
         title: 'Advance colony by one turn',

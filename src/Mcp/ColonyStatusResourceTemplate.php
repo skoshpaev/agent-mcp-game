@@ -13,6 +13,7 @@ final class ColonyStatusResourceTemplate
     {
     }
 
+    /** @return array<string, mixed> */
     #[McpResourceTemplate(
         uriTemplate: 'colony://worlds/{world_key}/colonies/{colony_key}/status',
         name: 'colony_status',
