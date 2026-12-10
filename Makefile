@@ -1,6 +1,6 @@
 COMPOSE := docker compose
 
-.PHONY: help init config build up down status logs smoke migrate seed tick test-unit test-functional test-integration test-simulation
+.PHONY: help init config build up down status logs smoke migrate seed tick test-unit test-functional test-integration test-simulation test-mcp
 
 help:
 	@printf '%s\n' \
@@ -18,7 +18,8 @@ help:
 		'test-unit  Run domain invariant tests' \
 		'test-functional  Run Symfony HTTP functional tests' \
 		'test-integration  Run Doctrine persistence tests against the isolated test database' \
-		'test-simulation  Run deterministic colony rule tests'
+		'test-simulation  Run deterministic colony rule tests' \
+		'test-mcp  Run MCP initialization, discovery, and invocation tests'
 
 init:
 	@if [ ! -f .env ]; then cp .env.example .env; fi
@@ -70,3 +71,8 @@ test-integration: up
 
 test-simulation: up
 	$(COMPOSE) exec -T php php bin/phpunit --testsuite Simulation
+
+test-mcp: up
+	$(COMPOSE) exec -T php php bin/console doctrine:database:create --if-not-exists --env=test
+	$(COMPOSE) exec -T php php bin/console doctrine:migrations:migrate --no-interaction --env=test
+	$(COMPOSE) exec -T php php bin/phpunit tests/Controller/McpApiTest.php

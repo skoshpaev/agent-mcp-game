@@ -1,0 +1,14 @@
+mcp:
+    servers:
+        default:
+            name: 'Colony Zero'
+            version: '1.0.0'
+            instructions: 'Inspect the colony before planning. Submit one versioned action per fictional hour.'
+            transports:
+                http: true
+                stdio: false
+            registry: ['App\Mcp\']
+
+            http:
+                path: /mcp
+                allowed_hosts: ['localhost', '127.0.0.1']

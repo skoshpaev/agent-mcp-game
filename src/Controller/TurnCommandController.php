@@ -11,9 +11,9 @@ use App\Application\Turn\TurnException\WorldNotFound;
 use App\Application\Turn\TurnException\WorldNotRunning;
 use App\Application\Turn\TurnException\WorldVersionConflict;
 use App\Application\Turn\TurnPlanFactory;
+use App\Security\CommandTokenVerifier;
 use InvalidArgumentException;
 use JsonException;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
@@ -22,15 +22,14 @@ final class TurnCommandController
 {
     public function __construct(
         private readonly AdvanceTurn $turns,
-        #[Autowire('%env(COLONY_COMMAND_TOKEN)%')]
-        private readonly string $commandToken,
+        private readonly CommandTokenVerifier $commandTokens,
     ) {
     }
 
     #[Route('/api/v1/worlds/{worldKey}/colonies/{colonyKey}/turns', name: 'api_colony_turn', methods: ['POST'])]
     public function advance(Request $request, string $worldKey, string $colonyKey): JsonResponse
     {
-        if (!$this->isAuthorized($request)) {
+        if (!$this->commandTokens->isAuthorized($request->headers->get('Authorization'))) {
             $response = ApiErrorResponse::create('unauthorized', 'A valid bearer token is required.', 401);
             $response->headers->set('WWW-Authenticate', 'Bearer');
 
@@ -92,12 +91,4 @@ final class TurnCommandController
         }
     }
 
-    private function isAuthorized(Request $request): bool
-    {
-        $authorization = $request->headers->get('Authorization', '');
-
-        return $this->commandToken !== ''
-            && preg_match('/\ABearer\s+(\S+)\z/i', $authorization, $matches) === 1
-            && hash_equals($this->commandToken, $matches[1]);
-    }
 }

@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Mcp;
+
+use App\Application\Turn\AdvanceTurn;
+use App\Application\Turn\TurnException\ColonyNotFound;
+use App\Application\Turn\TurnException\IdempotencyConflict;
+use App\Application\Turn\TurnException\WorldNotFound;
+use App\Application\Turn\TurnException\WorldNotRunning;
+use App\Application\Turn\TurnException\WorldVersionConflict;
+use App\Application\Turn\TurnPlanFactory;
+use App\Security\CommandTokenVerifier;
+use InvalidArgumentException;
+use Mcp\Capability\Attribute\McpTool;
+use Mcp\Capability\Attribute\Schema;
+use Mcp\Exception\ToolCallException;
+use Mcp\Schema\ToolAnnotations;
+use Symfony\Component\HttpFoundation\RequestStack;
+
+final class AdvanceColonyTurnTool
+{
+    public function __construct(
+        private readonly AdvanceTurn $turns,
+        private readonly CommandTokenVerifier $commandTokens,
+        private readonly RequestStack $requests,
+    ) {
+    }
+
+    #[McpTool(
+        name: 'advance_colony_turn',
+        title: 'Advance colony by one turn',
+        description: 'Apply an authorized, versioned management plan and resolve exactly one fictional hour.',
+        annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false),
+    )]
+    #[Schema(additionalProperties: false)]
+    public function __invoke(
+        #[Schema(description: 'Stable world key, for example peaceful-start.', minLength: 1, maxLength: 64)]
+        string $world_key,
+        #[Schema(description: 'Stable colony key, for example outpost-7.', minLength: 1, maxLength: 64)]
+        string $colony_key,
+        #[Schema(description: 'Current world version returned by get_colony_status.', minimum: 0)]
+        int $expected_version,
+        #[Schema(description: 'Unique safe ASCII key for this intended action; reuse it only to retry the exact same plan.', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9._:-]{1,64}$')]
+        string $idempotency_key,
+        #[Schema(description: 'Integer food points allocated to the canteen for this turn.', minimum: 0)]
+        int $food_to_canteen,
+        #[Schema(definition: [
+            'type' => 'array',
+            'maxItems' => 16,
+            'items' => [
+                'type' => 'object',
+                'properties' => [
+                    'key' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 64],
+                    'enabled' => ['type' => 'boolean'],
+                    'priority' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+                    'type' => ['type' => 'string', 'enum' => [
+                        'habitat',
+                        'solar_array',
+                        'battery_storage',
+                        'oxygen_generator',
+                        'water_extractor',
+                        'greenhouse',
+                        'mining_facility',
+                        'maintenance_workshop',
+                    ]],
+                    'level' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 5],
+                ],
+                'required' => ['key'],
+                'additionalProperties' => false,
+            ],
+        ])]
+        array $buildings = [],
+    ): array {
+        $authorization = $this->requests->getCurrentRequest()?->headers->get('Authorization');
+
+        if (!$this->commandTokens->isAuthorized($authorization)) {
+            throw new ToolCallException('A valid bearer token is required to advance a colony turn.');
+        }
+
+        try {
+            $plan = TurnPlanFactory::fromArray([
+                'food_to_canteen' => $food_to_canteen,
+                'buildings' => $buildings,
+            ]);
+
+            return $this->turns
+                ->advance($world_key, $colony_key, $expected_version, $idempotency_key, $plan)
+                ->toArray();
+        } catch (InvalidArgumentException|ColonyNotFound|IdempotencyConflict|WorldNotFound|WorldNotRunning|WorldVersionConflict $exception) {
+            throw new ToolCallException($exception->getMessage(), previous: $exception);
+        }
+    }
+}

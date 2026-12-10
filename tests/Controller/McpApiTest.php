@@ -1,0 +1,239 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Controller;
+
+use App\Application\Scenario\InitialColonySeeder;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+final class McpApiTest extends WebTestCase
+{
+    private KernelBrowser $client;
+    private Connection $connection;
+
+    protected function setUp(): void
+    {
+        $this->client = static::createClient();
+        $this->client->disableReboot();
+        $this->connection = static::getContainer()->get(EntityManagerInterface::class)->getConnection();
+        $this->connection->beginTransaction();
+        static::getContainer()->get(InitialColonySeeder::class)->seed();
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->connection->isTransactionActive()) {
+            $this->connection->rollBack();
+        }
+
+        parent::tearDown();
+    }
+
+    public function testClientCanInitializeDiscoverAndInvokeColonyStatusTool(): void
+    {
+        $initialize = $this->postMessage([
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'initialize',
+            'params' => [
+                'protocolVersion' => '2025-11-25',
+                'capabilities' => new \stdClass(),
+                'clientInfo' => ['name' => 'colony-zero-functional-test', 'version' => '1.0.0'],
+            ],
+        ]);
+        self::assertContains($initialize['message']['result']['protocolVersion'], ['2025-11-25', '2026-07-28']);
+        self::assertSame('Colony Zero', $initialize['message']['result']['serverInfo']['name']);
+
+        $this->postMessage([
+            'jsonrpc' => '2.0',
+            'method' => 'notifications/initialized',
+        ], $initialize['session_id'], $initialize['protocol_version']);
+
+        $tools = $this->postMessage([
+            'jsonrpc' => '2.0',
+            'id' => 2,
+            'method' => 'tools/list',
+            'params' => new \stdClass(),
+        ], $initialize['session_id'], $initialize['protocol_version']);
+        $toolDefinitions = $tools['message']['result']['tools'];
+        $toolNames = array_column($toolDefinitions, 'name');
+        self::assertEqualsCanonicalizing([
+            'advance_colony_turn',
+            'get_colony_status',
+            'list_worlds',
+            'list_colonies',
+            'get_colony_events',
+            'get_colony_history',
+            'forecast_colony_turn',
+        ], $toolNames);
+        $statusTool = array_values(array_filter($toolDefinitions, static fn (array $tool): bool => $tool['name'] === 'get_colony_status'))[0];
+        self::assertSame(['world_key', 'colony_key'], array_keys($statusTool['inputSchema']['properties']));
+        self::assertTrue($statusTool['annotations']['readOnlyHint']);
+        $advanceTool = array_values(array_filter($toolDefinitions, static fn (array $tool): bool => $tool['name'] === 'advance_colony_turn'))[0];
+        self::assertSame(16, $advanceTool['inputSchema']['properties']['buildings']['maxItems']);
+        self::assertTrue($advanceTool['annotations']['idempotentHint']);
+
+        $worlds = $this->toolData($this->callTool($initialize, 3, 'list_worlds', []));
+        self::assertSame('peaceful-start', $worlds['items'][0]['key']);
+
+        $colonies = $this->toolData($this->callTool($initialize, 4, 'list_colonies', ['world_key' => 'peaceful-start']));
+        self::assertSame('outpost-7', $colonies['items'][0]['key']);
+
+        $status = $this->callTool($initialize, 5, 'get_colony_status', [
+            'world_key' => 'peaceful-start',
+            'colony_key' => 'outpost-7',
+        ]);
+        self::assertSame(0, $this->toolData($status)['world']['tick']);
+
+        $forecast = $this->toolData($this->callTool($initialize, 12, 'forecast_colony_turn', [
+            'world_key' => 'peaceful-start',
+            'colony_key' => 'outpost-7',
+            'food_to_canteen' => 120,
+        ]));
+        self::assertSame(1, $forecast['forecast']['tick']);
+        self::assertSame(120, $forecast['forecast']['food']['served']);
+        self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+
+        $invalid = $this->postMessage([
+            'jsonrpc' => '2.0',
+            'id' => 6,
+            'method' => 'tools/call',
+            'params' => ['name' => 'list_worlds', 'arguments' => ['limit' => 101]],
+        ], $initialize['session_id'], $initialize['protocol_version']);
+        self::assertSame(-32602, $invalid['message']['error']['code']);
+
+        $plan = [
+            'world_key' => 'peaceful-start',
+            'colony_key' => 'outpost-7',
+            'expected_version' => 0,
+            'idempotency_key' => 'mcp-turn-1',
+            'food_to_canteen' => 0,
+            'buildings' => [['key' => 'greenhouse-alpha', 'priority' => 1]],
+        ];
+        $unauthorized = $this->callTool($initialize, 7, 'advance_colony_turn', $plan, expectSuccess: false);
+        self::assertTrue($unauthorized['isError']);
+        self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+
+        $token = $_SERVER['COLONY_COMMAND_TOKEN'] ?? $_ENV['COLONY_COMMAND_TOKEN'] ?? getenv('COLONY_COMMAND_TOKEN');
+        self::assertIsString($token);
+        self::assertNotSame('', $token);
+
+        $advanced = $this->callTool($initialize, 8, 'advance_colony_turn', $plan, $token);
+        $advanceData = $this->toolData($advanced);
+        self::assertSame(1, $advanceData['world']['tick']);
+        self::assertSame(1, $advanceData['world']['version']);
+
+        $replayed = $this->callTool($initialize, 9, 'advance_colony_turn', $plan, $token);
+        self::assertSame($advanceData, $this->toolData($replayed));
+
+        $events = $this->toolData($this->callTool($initialize, 10, 'get_colony_events', [
+            'world_key' => 'peaceful-start',
+            'colony_key' => 'outpost-7',
+            'limit' => 5,
+        ]));
+        self::assertNotEmpty($events['items']);
+
+        $history = $this->toolData($this->callTool($initialize, 11, 'get_colony_history', [
+            'world_key' => 'peaceful-start',
+            'colony_key' => 'outpost-7',
+            'limit' => 5,
+        ]));
+        self::assertSame(1, $history['items'][0]['tick']);
+        self::assertSame(1, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+    }
+
+    /**
+     * @param array{session_id: ?string, protocol_version: string} $session
+     * @param array<string, mixed> $arguments
+     * @return array<string, mixed>
+     */
+    private function callTool(
+        array $session,
+        int $id,
+        string $name,
+        array $arguments,
+        ?string $authorization = null,
+        bool $expectSuccess = true,
+    ): array
+    {
+        $response = $this->postMessage([
+            'jsonrpc' => '2.0',
+            'id' => $id,
+            'method' => 'tools/call',
+            'params' => [
+                'name' => $name,
+                'arguments' => $arguments,
+            ],
+        ], $session['session_id'], $session['protocol_version'], $authorization);
+
+        if (!$expectSuccess) {
+            self::assertArrayHasKey('result', $response['message']);
+
+            return $response['message']['result'];
+        }
+
+        self::assertFalse($response['message']['result']['isError'] ?? false);
+
+        return $response['message']['result'];
+    }
+
+    /** @param array<string, mixed> $result
+     * @return array<string, mixed>
+     */
+    private function toolData(array $result): array
+    {
+        return json_decode(implode("\n", array_column($result['content'], 'text')), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @param array<string, mixed> $message
+     * @return array{message: array<string, mixed>, session_id: ?string, protocol_version: string}
+     */
+    private function postMessage(
+        array $message,
+        ?string $sessionId = null,
+        string $protocolVersion = '2025-11-25',
+        ?string $authorization = null,
+    ): array
+    {
+        $server = [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json, text/event-stream',
+            'HTTP_HOST' => 'localhost',
+        ];
+
+        if ($sessionId !== null) {
+            $server['HTTP_MCP_SESSION_ID'] = $sessionId;
+            $server['HTTP_MCP_PROTOCOL_VERSION'] = $protocolVersion;
+        }
+
+        if ($authorization !== null) {
+            $server['HTTP_AUTHORIZATION'] = 'Bearer '.$authorization;
+        }
+
+        $this->client->request('POST', '/mcp', [], [], $server, json_encode($message, JSON_THROW_ON_ERROR));
+        $response = $this->client->getResponse();
+        self::assertTrue($response->isSuccessful() || $response->getStatusCode() === Response::HTTP_ACCEPTED);
+        $body = (string) $response->getContent();
+
+        if (str_contains(strtolower($response->headers->get('Content-Type', '')), 'text/event-stream')) {
+            preg_match('/^data:\s*(\{.*\})\s*$/m', $body, $matches);
+            self::assertArrayHasKey(1, $matches, $body);
+            $body = $matches[1];
+        }
+
+        $decoded = $body === '' ? [] : json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+        $sessionId = $response->headers->get('Mcp-Session-Id') ?? $sessionId;
+
+        return [
+            'message' => $decoded,
+            'session_id' => $sessionId,
+            'protocol_version' => $decoded['result']['protocolVersion'] ?? $protocolVersion,
+        ];
+    }
+}
