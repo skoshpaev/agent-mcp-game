@@ -24,7 +24,8 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 15. n8n | Complete | Optional PostgreSQL-backed profile imports and runs a credential-free, read-only colony status workflow. |
 | 16. CI and hardening | Complete | PHPStan, PSR-12 style checks, Composer audit, Symfony and Compose lint, and PostgreSQL-backed GitHub Actions are configured. |
 | 17. Documentation and demonstration | Complete | Reproducible setup, API/MCP instructions, diagrams, adaptive crisis demonstration, and final end-to-end verification. |
-| 18. Building maintenance | In progress | Powered-building wear and validated repair actions are implemented; the phase completion record remains. |
+| 18. Building maintenance | Complete | Deterministic wear and resource-costed repairs persist through turns and are available to REST, MCP, and Console clients. |
+| 19. Scheduled events and transition alerts | Planned | Deterministic scheduled effects and threshold-crossing alerts remain unimplemented. |
 
 ## Phase 0 — Repository foundation
 
@@ -493,10 +494,11 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 
 ### Progress and evidence
 
-- Status: implementation complete; phase boundary record pending the repair feature commit.
+- Status: complete.
 - Implemented one-point wear after each powered turn. Updated condition is returned by the simulation, applied to persisted building state, included in the turn result, and saved in the historical snapshot.
 - Added repairs through REST and MCP turn plans and the Console command. Repairs restore condition to 100 at `(100 - condition) × level` kg of metals; the simulator validates combined repair/construction costs, skips wear for repaired buildings that turn, and rolls back unaffordable actions.
 - Added resulting building condition to turn results and read-only forecasts, included repair state in new idempotency payloads while preserving the old serialization for existing non-repair requests, and persisted repair results in PostgreSQL and snapshots.
+- No migration was needed because building condition and historical building snapshots already persist in PostgreSQL.
 - `php bin/phpunit --testsuite Simulation`: passed; 12 tests and 51 assertions on host PHP 8.5.10.
 - `docker compose exec -T php php bin/phpunit`: passed; 54 tests and 433 assertions on PHP 8.4.28, including REST, MCP, Console, persistence, idempotency, and rollback.
 - `docker compose exec -T php composer analyse`: PHPStan level 6 passed with no errors.
@@ -504,9 +506,31 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 - `docker compose exec -T php php bin/console app:turn:advance --help`: listed the repeatable `--repair=REPAIR` option.
 - `make -n tick WORLD=peaceful-start COLONY=outpost-7 VERSION=0 KEY=repair-check FOOD=120 REPAIRS="oxygen-generator-alpha water-extractor-alpha"`: passed; emitted two bounded `--repair` options.
 - `git diff --check`: passed.
+- Commits: `cdf23dc` `feat: apply building wear each turn`; `d1c8f20` `feat: add resource-costed building repairs`. Both are local; no push was performed.
+- Updated the MCP demonstration to rely on live forecasts because wear changes crisis outcomes turn by turn; its previous numeric values remain historical Phase 17 evidence.
 - Limitation: the maintenance workshop does not reduce wear or repair costs. Scheduled events and threshold-based alerts remain unimplemented.
 - Blockers: none.
-- Next: record the verified repair commit, complete Phase 18, then plan deterministic scheduled events and transition-based alerts.
+- Next: Phase 19, implement deterministic scheduled effects and transition-based alerts.
+
+## Phase 19 — Scheduled events and transition alerts
+
+### Work
+
+- Define deterministic scheduled events that modify the documented turn rules at a specified tick.
+- Add threshold-crossing alerts that persist once per transition and remain visible through REST and MCP observations.
+
+### Acceptance criteria
+
+- The event schedule and seed are authoritative, bounded, and replay identically for the same world and accepted command sequence.
+- Event effects resolve in the documented turn order and roll back with a failed turn.
+- Alerts are emitted on defined state transitions or threshold crossings, not repeated while state remains unchanged.
+- Unit, persistence, REST, MCP, and replay tests cover scheduled effects and alert history.
+
+### Progress and evidence
+
+- Status: planned; implementation has not started.
+- Blockers: none.
+- Next: define versioned event data and alert thresholds before implementing simulation changes.
 
 ## Phase completion record
 
