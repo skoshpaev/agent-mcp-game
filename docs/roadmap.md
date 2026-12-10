@@ -15,7 +15,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 6. Simulation engine | Complete | Resolve a validated turn atomically, persist events and snapshots, and expose one-shot Console execution. |
 | 7. Redis | Out of scope | PostgreSQL covers durable state, idempotency, event history, and read projections for this MVP. |
 | 8. REST observation API | Complete | Expose PostgreSQL-backed world and colony state, events, and snapshots with bounded pagination. |
-| 9. Game commands | Not started | Add validated repair, priority, enablement, construction, authorization, and idempotency. |
+| 9. Game commands | Complete | Authenticated, versioned, idempotent turn commands control building priority and enablement, and construct buildings using metals. |
 | 10. MCP foundation | Not started | Verify and configure the official compatible SDK and transport. |
 | 11. MCP observation tools | Not started | Expose tested read-only colony observations. |
 | 12. MCP action tools | Not started | Expose authorized, validated game commands. |
@@ -262,11 +262,30 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 
 ### Work
 
-- Add repair, priority, enable/disable, simplified construction, authenticated commands, history, and idempotency.
+- Add authenticated, versioned turn commands for building priority and enablement, plus simplified construction.
+- Persist resulting building configuration in turn snapshots.
+- Defer repairs until the simulation has an implemented wear mechanic and defined costs.
 
 ### Acceptance criteria
 
 - Valid actions change state, invalid or unauthorized actions are rejected, and all invariants remain true.
+
+### Progress and evidence
+
+- Status: complete.
+- Added `POST /api/v1/worlds/{worldKey}/colonies/{colonyKey}/turns` with bearer-token authorization from `COLONY_COMMAND_TOKEN`, strict JSON validation, expected-version checks, and safe idempotency keys. It calls the existing transaction-backed `AdvanceTurn` service.
+- Agents may enable/disable a building and set priority from 1–100. Each plan accepts at most 16 unique building commands, one new building per turn, and 32 buildings per colony. Construction costs 100 kg of metals per level and participates in the same turn's simulation.
+- Snapshots now persist resulting building configuration. Added a backward-compatible migration that gives existing snapshots an empty building list.
+- `make test-integration`: passed; 10 tests and 74 assertions, including application of the new migration.
+- `make test-functional`: passed; 15 tests and 94 assertions, covering authorization, malformed requests, building changes, construction cost, snapshot history, retry behavior, stale versions, and rollback when construction metals are insufficient.
+- `docker compose exec -T php php bin/phpunit`: passed; 36 tests and 206 assertions.
+- `make migrate`: applied `Version20261210183000` to the development database. `doctrine:schema:validate` passed in both `dev` and `test`.
+- `lint:container`, `lint:yaml config` (8 files), PHP syntax checks for `src`, `tests`, and `migrations`, `docker compose config --quiet`, and `git diff --check`: passed.
+- `docker compose ps`: Nginx, PHP-FPM, and PostgreSQL all reported healthy; no Redis service is configured.
+- Commit: `07f6d20` `feat: add authenticated building turn commands`.
+- Repairs remain deferred because building wear is not yet implemented.
+- Blockers: none for Phase 9.
+- Next: Phase 10, verify and add the official MCP SDK and transport.
 
 ## Phase 10 — MCP foundation
 

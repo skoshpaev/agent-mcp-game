@@ -11,7 +11,7 @@ The first playable slice focuses on one world and one colony. Additional colonie
 The world advances in discrete turns. One turn is one fictional hour.
 
 1. **Observe:** inspect stocks, production and consumption rates, power budget, buildings, morale, alerts, and history. Observation does not advance time.
-2. **Plan:** choose an allocation for the next turn. The implemented action currently accepts how many available food points go from storage to the canteen. Building priority and enablement changes are planned; the starting scenario's building settings remain fixed for now.
+2. **Plan:** choose food for the canteen and optionally change up to 16 building settings or construct one building. Building settings let the agent enable or disable an existing building and set its power priority.
 3. **Resolve:** submit one turn action. The server validates the plan, performs the power allocation, produces and consumes resources, updates condition and morale, records events and a snapshot, then advances the clock once.
 4. **Reassess:** inspect the committed result and make the next decision from the new state.
 
@@ -27,7 +27,7 @@ Authoritative amounts use integers. Fixed-point quantities name their scale expl
 | Water | Deciliter (0.1 L) | 1 deciliter per colonist per turn | Greenhouse recipes |
 | Food | Food point (0.01 ration) | 10 points per colonist per turn | Sent from storage to the canteen |
 | Energy | Energy unit | None directly | Buildings draw their full per-turn requirement |
-| Metals | Kilogram | None | Repairs and construction |
+| Metals | Kilogram | None | Construction; repair costs are not implemented yet |
 
 These are simplified game units, not claims of scientific accuracy. The food scale corresponds to 0.1 ration per colonist-hour; the water scale is stored as an integer deciliter so hourly calculations remain exact.
 
@@ -39,7 +39,7 @@ The agent submits `food_to_canteen` as an integer number of food points for the 
 
 The action selects a destination and an upper bound; it does not assert that people were fed. The server calculates the actual amount served and resulting morale. Water and oxygen demand are also derived from population and resolved by the server. Shortages never create negative stocks.
 
-The implemented turn service applies the food plan, resolves all current recipes and population needs, updates the world version and tick, and persists the resulting stocks, morale, events, snapshot, and idempotency response in one transaction. Scheduled events, wear, repairs, and threshold-based alerts are future mechanics.
+The turn service applies the food plan and building commands, resolves current recipes and population needs, updates the world version and tick, and persists the resulting stocks, building settings, morale, events, snapshot, and idempotency response in one transaction. Scheduled events, building wear, repairs, and threshold-based alerts are future mechanics.
 
 ## Buildings and power
 
@@ -58,7 +58,9 @@ The initial catalogue contains eight types:
 
 Building definitions hold recipes and limits; building instances hold colony, condition, state, priority, and level. Disabled buildings produce nothing. A building is powered only when the engine can supply its full requirement. Power is assigned by ascending numeric priority (1 is highest), then stable building identifier, so ties resolve deterministically. If generation is short, the battery discharges within its stored energy and per-turn limit before lower-priority buildings are denied power. Surplus generation charges batteries within capacity and charge limits.
 
-For an operating building, output is `floor(base_output × condition / 100)`, after any scheduled event modifier. Condition is an integer from 0 to 100. A building at zero condition is non-operational. Active buildings accumulate wear at the documented maintenance interval; powered workshops reduce wear but do not silently create repair materials.
+For an operating building, output is `floor(base_output × condition / 100)`, after any scheduled event modifier. Condition is an integer from 0 to 100. A building at zero condition is non-operational. Wear and repair actions are not implemented yet; condition remains fixed unless changed by a future scenario or mechanic.
+
+An agent can set an existing building's `enabled` value and/or `priority` (integer 1–100) in a turn. Lower priority numbers receive power first, with building key as the deterministic tie-breaker. A plan can contain at most 16 unique building keys. It can construct at most one building in a turn by providing a new key, catalogue `type`, and level from 1 to 5. Construction costs 100 kg of metals per level, is paid before production, and the new building participates in that same turn's power allocation and recipes. A colony may contain at most 32 buildings. The snapshot records the resulting building configuration.
 
 The initial balance values are integer amounts per level per turn:
 
@@ -82,14 +84,14 @@ Recipe inputs are checked against stock from the start of the turn, before any b
 One database transaction resolves the following sequence:
 
 1. Lock and load the current world, verify it is running, and compare the expected version.
-2. Validate the agent's command and plan; apply accepted priority/enablement changes.
-3. Apply scheduled events for the next tick.
+2. Validate the agent's command and plan; apply priority/enablement changes and charge construction metals.
+3. Apply any scheduled events for the next tick (none are currently configured).
 4. Calculate generation and available battery discharge.
 5. Allocate energy in deterministic priority order.
 6. Calculate powered building output using current condition and event modifiers.
 7. Add output within storage capacities and record overflow.
 8. Calculate and consume greenhouse inputs, population oxygen/water demand, and the agent's canteen allocation. A greenhouse cannot use a resource it produces in that same turn unless a recipe explicitly defines that ordering.
-9. Apply building wear, maintenance effects, morale, colony operational status, and threshold-based alerts.
+9. Apply morale and any implemented colony status and alert rules. Wear and repair rules are not currently implemented.
 10. Persist stocks, building state, command result, events, and the historical snapshot; increment tick and world version once.
 11. Commit the resulting state, events, command record, and historical snapshot in PostgreSQL.
 

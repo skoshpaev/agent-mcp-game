@@ -1,6 +1,6 @@
-# REST observation API
+# REST API
 
-The read-only API is rooted at `/api/v1`. It reads current state, events, and snapshots directly from PostgreSQL. Observation calls do not advance the world.
+The API is rooted at `/api/v1`. Observation calls read current state, events, and snapshots directly from PostgreSQL and do not advance the world. An accepted turn command applies one management plan and advances the world once.
 
 ## Endpoints
 
@@ -11,6 +11,7 @@ The read-only API is rooted at `/api/v1`. It reads current state, events, and sn
 | `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}` | Read the current world, colony, inventory, and buildings. |
 | `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/events` | Read recent simulation events. |
 | `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/snapshots` | Read historical colony snapshots. |
+| `POST /api/v1/worlds/{worldKey}/colonies/{colonyKey}/turns` | Submit one authorized management plan and resolve one turn. |
 
 Example:
 
@@ -31,6 +32,30 @@ All list and history endpoints accept `limit`, defaulting to 25 and capped at 10
 
 Continue while `has_more` is true, passing the returned `next_cursor` to the same endpoint. Cursors are exclusive, so pages do not repeat the last item.
 
+## Submit a turn
+
+Set `COLONY_COMMAND_TOKEN` in the local environment. The example value in `.env.example` is for local development only. Send it as a bearer token. Use the current `world.version` from a state observation and a new `idempotency_key` for each intended action:
+
+```sh
+curl --fail --silent --show-error \
+  -H "Authorization: Bearer ${COLONY_COMMAND_TOKEN}" \
+  -H 'Content-Type: application/json' \
+  --data '{
+    "expected_version": 0,
+    "idempotency_key": "agent-turn-1",
+    "food_to_canteen": 120,
+    "buildings": [
+      {"key": "greenhouse-alpha", "priority": 1, "enabled": true},
+      {"key": "solar-array-beta", "type": "solar_array", "level": 1}
+    ]
+  }' \
+  http://127.0.0.1:8080/api/v1/worlds/peaceful-start/colonies/outpost-7/turns
+```
+
+`expected_version` is a non-negative integer. `idempotency_key` is 1–64 safe ASCII characters. `food_to_canteen` is required and is measured in food points. `buildings` is optional and accepts at most 16 unique building commands. For an existing building, set `enabled`, `priority` (1–100, lower numbers receive power first), or both. For construction, provide a new `key`, supported `type`, and optional `level` (1–5). Construction costs 100 kg of metals per level; at most one building may be constructed per turn, and a colony may contain at most 32 buildings. New buildings can operate during the turn in which they are built.
+
+The whole plan is validated and resolved in one PostgreSQL transaction. An accepted action stores its resulting state, event list, building-inclusive snapshot, and response. Repeating the same payload with the same world-scoped key returns the saved response without another turn. Reusing that key for another payload is rejected.
+
 ## Errors
 
 Errors use a stable JSON shape:
@@ -44,4 +69,4 @@ Errors use a stable JSON shape:
 }
 ```
 
-Unknown worlds and colonies return `404`. Invalid or out-of-range query parameters return `400` with code `invalid_query_parameter`. A page limit must be an integer from 1 to 100.
+Unknown worlds and colonies return `404`. Invalid or out-of-range query parameters return `400` with code `invalid_query_parameter`. A page limit must be an integer from 1 to 100. Turn requests return `401` without a valid bearer token, `400` for malformed JSON, `409` for stale versions or conflicting idempotency keys, and `422` for invalid plans or insufficient construction resources. Unsupported content types return `415`; request bodies over 65,536 bytes return `413`.

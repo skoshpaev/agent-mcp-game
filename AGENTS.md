@@ -8,7 +8,7 @@ Build a reproducible, open-source, headless space-colony simulation that any com
 
 - Keep one modular monolith with transport, application, simulation, persistence, and infrastructure responsibilities.
 - REST, MCP, and console handlers call the same application services.
-- PostgreSQL is the durable source of truth. Redis stores rebuildable projections and coordination data only.
+- PostgreSQL is the only state store for the current MVP. Do not add Redis unless the user explicitly changes this requirement.
 - Observation calls are read-only. A submitted management action is validated and resolves one explicit game turn.
 - A game turn represents one fictional hour. The engine, never an agent, calculates authoritative production, consumption, shortages, morale, and alerts.
 - Use maintained libraries and verify official documentation and compatibility before adding dependencies. Do not invent MCP SDK APIs.
@@ -22,7 +22,7 @@ Build a reproducible, open-source, headless space-colony simulation that any com
 - Disabled or unpowered buildings do not produce. Building condition, population, and morale stay within documented bounds.
 - Repairs and other actions cannot spend unavailable resources. Retried mutations use idempotency where required.
 - Identical starting state, seed, and accepted command sequence produce identical results.
-- Loss of Redis cannot destroy or make durable game progress unrecoverable.
+- PostgreSQL transactions and row locks provide durable game progress and per-world concurrency protection.
 - Human and AI clients can observe state, but only validated game commands can mutate it.
 
 ## Coding conventions

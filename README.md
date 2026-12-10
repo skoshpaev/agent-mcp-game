@@ -10,7 +10,7 @@ Colony Zero is a fictional, turn-based colony management simulation. It is desig
 ## Agent turn loop
 
 1. Read the colony state, inventories, buildings, alerts, and history.
-2. Choose how much food to allocate to the canteen. Building priorities are currently fixed by the scenario.
+2. Choose how much food to allocate to the canteen and whether to change building priorities, enablement, or construct one building.
 3. Submit one validated turn action.
 4. The simulation applies the plan and advances one fictional hour in a database transaction.
 5. Read the resulting state and decide what to do next.
@@ -19,7 +19,7 @@ Observation requests never advance the game. The simulation, rather than the age
 
 ## Project status
 
-Repository foundation, Docker infrastructure, Symfony 7.4, Doctrine persistence, a reproducible starting colony, transactional turn resolution, and read-only REST observations are implemented and verified. MCP agent tools and action endpoints are next.
+Repository foundation, Docker infrastructure, Symfony 7.4, Doctrine persistence, a reproducible starting colony, transactional turn resolution, REST observations, and authenticated REST turn commands are implemented and verified. MCP agent tools are next.
 
 ## Quick start
 
@@ -64,7 +64,7 @@ Advance one turn from the console with an observed world version and a unique re
 make tick WORLD=peaceful-start COLONY=outpost-7 VERSION=0 KEY=operator-1 FOOD=120
 ```
 
-The command prints the server-calculated state, events, and resource flows. Use the returned version and a new key for the next turn. Repeating the exact request with the same key returns the saved result without advancing time twice. The application rejects stale versions and rolls back invalid allocations. The current submitted action controls canteen food; broader building controls are planned.
+The command prints the server-calculated state, events, and resource flows. Use the returned version and a new key for the next turn. Repeating the exact request with the same key returns the saved result without advancing time twice. The application rejects stale versions and rolls back invalid actions. HTTP turn commands require the `COLONY_COMMAND_TOKEN` bearer token; the example value is for local development and must be replaced before sharing a deployment. Agents can change building priority or enablement, and construct one building per turn for 100 kg of metals per level.
 
 ## Scope
 
@@ -72,4 +72,4 @@ The MVP is a modular PHP/Symfony application with PostgreSQL as its sole durable
 
 See [the roadmap](docs/roadmap.md), [game design](docs/game-design.md), and [architecture](docs/architecture.md).
 
-Read-only REST routes and pagination are documented in [the API guide](docs/api.md).
+REST observations, turn commands, and pagination are documented in [the API guide](docs/api.md).
