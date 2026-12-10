@@ -36,4 +36,4 @@ The final verification plan is maintained in the supplied project specification 
 - Verify transaction rollback, concurrency, idempotency, and history where relevant.
 - Confirm REST, MCP, and Console call the same application service.
 
-The turn application service and one-shot Console command are implemented. REST observations, MCP transport, and broader building-management actions remain future phases.
+The turn application service and one-shot Console command are implemented. Read-only REST observations are documented in `docs/api.md`; MCP transport and broader building-management actions remain future phases.

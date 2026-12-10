@@ -14,7 +14,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 5. Core simulation rules | Complete | Pure integer-based rules resolve building recipes, power, life-support, canteen food, shortages, overflow, and morale. |
 | 6. Simulation engine | Complete | Resolve a validated turn atomically, persist events and snapshots, and expose one-shot Console execution. |
 | 7. Redis | Out of scope | PostgreSQL covers durable state, idempotency, event history, and read projections for this MVP. |
-| 8. REST observation API | Not started | Expose real world state, history, analytics, and forecasts. |
+| 8. REST observation API | Complete | Expose PostgreSQL-backed world and colony state, events, and snapshots with bounded pagination. |
 | 9. Game commands | Not started | Add validated repair, priority, enablement, construction, authorization, and idempotency. |
 | 10. MCP foundation | Not started | Verify and configure the official compatible SDK and transport. |
 | 11. MCP observation tools | Not started | Expose tested read-only colony observations. |
@@ -222,7 +222,7 @@ Implemented in small changes: pinned PHP 8.4-FPM image, Nginx smoke route, Compo
 - `doctrine:schema:validate` in both `dev` and `test`: passed; `lint:container`, `lint:yaml config` (8 files), and `docker compose config --quiet`: passed.
 - Console smoke on the isolated `colony_zero_test` database: seeded the scenario, advanced version 0 to tick/version 1, and repeated the identical request; both invocations returned the same result. The temporary test scenario was deleted afterward.
 - The new migration was applied to both development and isolated test databases. All services were healthy during verification; the current PostgreSQL-only stack has three containers.
-- Limitations: observation routes and MCP tools are not implemented yet; use the Console command to advance a turn.
+- Limitations at the end of this phase: turns could be advanced only through Console; REST observation routes were added in Phase 8, while MCP tools remain future work.
 - Blockers: none for Phase 6.
 - Next: Phase 8, expose PostgreSQL-backed colony observations through REST.
 
@@ -234,11 +234,29 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 
 ### Work
 
-- Expose worlds, colonies, inventories, buildings, alerts, events, snapshots, energy balance, and bounded forecasts under `/api/v1`.
+- Expose pageable world and colony lists, current state, events, and snapshots under `/api/v1`.
+- Keep observations read-only, bound result sizes, and return consistent JSON errors.
+- Document the request and pagination contract for agent clients.
 
 ### Acceptance criteria
 
 - Responses contain persisted simulated state, validate input, bound results, and use consistent errors and API documentation.
+
+### Progress and evidence
+
+- Status: complete.
+- Added `GET /api/v1/worlds`, `GET /api/v1/worlds/{worldKey}/colonies`, and `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}` for versioned state, all five resource stocks and flows, and stable building details.
+- Added bounded event and snapshot history routes. Pages default to 25 items, cap at 100, and use exclusive key, event ID, or tick cursors.
+- State is returned by one PostgreSQL statement so tick/version, colony values, stocks, and buildings come from one database snapshot. Read requests never advance time.
+- Unknown world/colony and invalid query parameters return structured JSON errors with `404` or `400` status codes.
+- Added `docs/api.md` with endpoints, sample requests, pagination, and error shapes.
+- `php bin/phpunit --testsuite Functional`: passed; 8 tests and 55 assertions, including stable pagination, state contents, history pages, and error responses.
+- `php bin/phpunit`: passed; 29 tests and 167 assertions. PHP syntax checks, schema validation in `dev` and `test`, container/YAML lint, and Compose validation also passed.
+- `docker compose ps`: the PostgreSQL-only stack has three healthy services (PHP-FPM, Nginx, and PostgreSQL).
+- `curl --fail --silent --show-error http://127.0.0.1:8080/api/v1/worlds` and the seeded colony state route: passed through Nginx; returned `peaceful-start`, tick/version 0, 12 colonists, and all five initial stocks.
+- Limitations: alerts, energy analytics, and forecasts are not exposed; current reads cover persisted game state and history.
+- Blockers: none for Phase 8.
+- Next: Phase 9, add validated building and construction management commands.
 
 ## Phase 9 — Game commands
 

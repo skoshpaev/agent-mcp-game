@@ -19,7 +19,7 @@ Observation requests never advance the game. The simulation, rather than the age
 
 ## Project status
 
-Repository foundation, Docker infrastructure, Symfony 7.4, Doctrine persistence, a reproducible starting colony, and transactional turn resolution are implemented and verified. REST observation and MCP agent interfaces are next.
+Repository foundation, Docker infrastructure, Symfony 7.4, Doctrine persistence, a reproducible starting colony, transactional turn resolution, and read-only REST observations are implemented and verified. MCP agent tools and action endpoints are next.
 
 ## Quick start
 
@@ -71,3 +71,5 @@ The command prints the server-calculated state, events, and resource flows. Use 
 The MVP is a modular PHP/Symfony application with PostgreSQL as its sole durable state store, a REST API, an MCP server, console commands, deterministic scenarios, and an optional n8n integration. It requires no external language model or paid service.
 
 See [the roadmap](docs/roadmap.md), [game design](docs/game-design.md), and [architecture](docs/architecture.md).
+
+Read-only REST routes and pagination are documented in [the API guide](docs/api.md).
