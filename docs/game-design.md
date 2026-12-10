@@ -58,7 +58,22 @@ Building definitions hold recipes and limits; building instances hold colony, co
 
 For an operating building, output is `floor(base_output × condition / 100)`, after any scheduled event modifier. Condition is an integer from 0 to 100. A building at zero condition is non-operational. Active buildings accumulate wear at the documented maintenance interval; powered workshops reduce wear but do not silently create repair materials.
 
-The exact recipe constants are balance data and will be pinned with simulation tests when Phase 5 is implemented. The rules above define ordering and invariants so balance changes cannot change semantics accidentally.
+The initial balance values are integer amounts per level per turn:
+
+| Building | Energy required | Input | Output | Battery transfer limit |
+| --- | ---: | --- | --- | ---: |
+| Habitat | 15 | — | — | — |
+| Solar Array | 0 | — | 120 energy units | — |
+| Battery Storage | 0 | — | — | 100 energy units |
+| Oxygen Generator | 15 | — | 20 oxygen units | — |
+| Water Extractor | 15 | — | 40 deciliters | — |
+| Greenhouse | 30 | 20 deciliters of water | 150 food points | — |
+| Mining Facility | 20 | — | 10 kilograms of metals | — |
+| Maintenance Workshop | 10 | — | — | — |
+
+Outputs are `floor(base output × level × condition / 100)`. Enabled buildings with condition above zero draw their full energy requirement multiplied by level; damaged condition reduces output but not the draw. The server first adds available solar generation and up to the battery's discharge limit, then considers loads in ascending priority and stable key order. A building runs only if its full energy requirement is available. Surplus solar energy charges storage up to the battery's charge limit and the energy stock capacity; remaining excess is discarded and reported.
+
+Recipe inputs are checked against stock from the start of the turn, before any building output is added. A greenhouse cannot consume water extracted during that same turn. A powered recipe without enough input produces nothing and records an input-shortage event; its allocated energy is still consumed. These constants are balance data and are pinned by deterministic simulation tests.
 
 ## Turn resolution order
 
@@ -80,7 +95,7 @@ If any validation, rule, or persistence step fails, the entire turn rolls back. 
 
 ## Morale, status, and alerts
 
-Morale is an integer from 0 to 100. A fully supplied turn can recover one morale point; a shortage applies a documented penalty, with oxygen shortage more severe than food or water shortage. Penalties, recovery, and event thresholds are constants covered by simulation tests.
+Morale is an integer from 0 to 100. If oxygen, water, and food demand are all met, morale recovers one point. An oxygen shortage costs 15 points, while a water or food shortage costs 5 each; penalties stack and morale is clamped to its bounds. These values and the matching `CRITICAL` oxygen and `WARNING` water/food events are covered by simulation tests.
 
 Alerts are created from state transitions or threshold crossings, not repeated unchanged every hour. Severity is `INFO`, `WARNING`, or `CRITICAL`. Oxygen shortfall, loss of habitat support, and repeated essential-resource failure are critical; a temporary deficit or capacity overflow is a warning; recovery and scheduled event transitions are informational. Exact thresholds are versioned balance rules, not model-generated judgments.
 
@@ -90,7 +105,7 @@ Population and morale never become negative, and MVP shortages do not simulate i
 
 Seeded scenarios use fixed identifiers and seeds: `peaceful-start`, `energy-crisis`, `oxygen-shortage`, `solar-storm`, and `infrastructure-breakdown`. Each scenario defines its initial tick, population, stocks, buildings, scheduled events, objective, and optional evaluation criteria. Creating a scenario never silently overwrites an existing world.
 
-The implemented `peaceful-start` seed creates world `peaceful-start` and colony `outpost-7` at tick 0, with 12 colonists and morale 75. Initial stocks are oxygen 1,800/5,000 units, water 3,000/10,000 deciliters, food 8,000/15,000 points, energy 1,000/3,000 units, and metals 600/5,000 kilograms (quantity/capacity). It creates one enabled, full-condition instance of each building type. Stable building keys and initial priorities are defined in `InitialColonySeeder`; lower numbers receive power first. Re-running the seed command leaves an existing world's state untouched. Production recipes and event schedules are introduced in later simulation phases.
+The implemented `peaceful-start` seed creates world `peaceful-start` and colony `outpost-7` at tick 0, with 12 colonists and morale 75. Initial stocks are oxygen 1,800/5,000 units, water 3,000/10,000 deciliters, food 8,000/15,000 points, energy 1,000/3,000 units, and metals 600/5,000 kilograms (quantity/capacity). It creates one enabled, full-condition instance of each building type. Stable building keys and initial priorities are defined in `InitialColonySeeder`; lower numbers receive power first. Re-running the seed command leaves an existing world's state untouched. Production recipes are implemented; scheduled events will be added with the persisted turn engine.
 
 ## Agent trust boundary
 

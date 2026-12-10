@@ -1,6 +1,6 @@
 COMPOSE := docker compose
 
-.PHONY: help init config build up down status logs smoke migrate seed test-unit test-functional test-integration
+.PHONY: help init config build up down status logs smoke migrate seed test-unit test-functional test-integration test-simulation
 
 help:
 	@printf '%s\n' \
@@ -16,7 +16,8 @@ help:
 		'seed         Create the deterministic Peaceful Start world when it is absent' \
 		'test-unit  Run domain invariant tests' \
 		'test-functional  Run Symfony HTTP functional tests' \
-		'test-integration  Run Doctrine persistence tests against the isolated test database'
+		'test-integration  Run Doctrine persistence tests against the isolated test database' \
+		'test-simulation  Run deterministic colony rule tests'
 
 init:
 	@if [ ! -f .env ]; then cp .env.example .env; fi
@@ -62,3 +63,6 @@ test-integration: up
 	$(COMPOSE) exec -T php php bin/console doctrine:database:create --if-not-exists --env=test
 	$(COMPOSE) exec -T php php bin/console doctrine:migrations:migrate --no-interaction --env=test
 	$(COMPOSE) exec -T php php bin/phpunit --testsuite Integration
+
+test-simulation: up
+	$(COMPOSE) exec -T php php bin/phpunit --testsuite Simulation

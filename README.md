@@ -51,6 +51,7 @@ Run the verified HTTP functional tests with:
 make test-functional
 make test-unit
 make test-integration
+make test-simulation
 ```
 
 The integration target creates and migrates the isolated `colony_zero_test` database before running repository and database-constraint checks. The main database is not reset.

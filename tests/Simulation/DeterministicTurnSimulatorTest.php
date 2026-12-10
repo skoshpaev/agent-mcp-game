@@ -1,0 +1,190 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Simulation;
+
+use App\Enum\BuildingType;
+use App\Enum\ResourceType;
+use App\Simulation\BuildingRecipeBook;
+use App\Simulation\BuildingState;
+use App\Simulation\ColonySimulationState;
+use App\Simulation\DeterministicTurnSimulator;
+use App\Simulation\ResourceState;
+use App\Simulation\SimulationEventType;
+use App\Simulation\SimulationOutcome;
+use App\Simulation\TurnPlan;
+use InvalidArgumentException;
+use PHPUnit\Framework\TestCase;
+
+final class DeterministicTurnSimulatorTest extends TestCase
+{
+    public function testBalancedTurnResolvesAllProductionAndPopulationNeeds(): void
+    {
+        $state = $this->state();
+        $plan = new TurnPlan(foodToCanteen: 120);
+        $simulator = $this->simulator();
+
+        $outcome = $simulator->resolve($state, $plan);
+
+        self::assertSame(76, $outcome->morale);
+        self::assertSame(120, $outcome->foodDemand);
+        self::assertSame(120, $outcome->foodServed);
+        self::assertSame(['habitat-alpha', 'oxygen-generator-alpha', 'water-extractor-alpha', 'greenhouse-alpha', 'battery-alpha', 'maintenance-workshop-alpha', 'mining-facility-alpha', 'solar-array-alpha'], $outcome->poweredBuildingKeys);
+        self::assertSame([], $outcome->unpoweredBuildingKeys);
+        self::assertSame(1015, $outcome->resource(ResourceType::ENERGY)->quantity);
+        self::assertSame(1808, $outcome->resource(ResourceType::OXYGEN)->quantity);
+        self::assertSame(3008, $outcome->resource(ResourceType::WATER)->quantity);
+        self::assertSame(8030, $outcome->resource(ResourceType::FOOD)->quantity);
+        self::assertSame(610, $outcome->resource(ResourceType::METALS)->quantity);
+        self::assertSame(120, $outcome->produced(ResourceType::ENERGY));
+        self::assertSame(105, $outcome->consumed(ResourceType::ENERGY));
+        self::assertEquals($outcome, $simulator->resolve($state, $plan));
+    }
+
+    public function testBatteryDischargePreservesHigherPriorityLoads(): void
+    {
+        $state = $this->state(enabledOverrides: ['solar-array-alpha' => false]);
+        $outcome = $this->simulator()->resolve($state, new TurnPlan(foodToCanteen: 120));
+
+        self::assertSame(915, $outcome->resource(ResourceType::ENERGY)->quantity);
+        self::assertSame(85, $outcome->consumed(ResourceType::ENERGY));
+        self::assertSame(['mining-facility-alpha', 'solar-array-alpha'], $outcome->unpoweredBuildingKeys);
+        self::assertTrue($this->hasEvent($outcome, SimulationEventType::POWER_SHORTAGE, 5));
+    }
+
+    public function testGreenhouseCannotUseWaterProducedInTheSameTurn(): void
+    {
+        $state = $this->state(
+            quantityOverrides: ['water' => 0],
+        );
+        $outcome = $this->simulator()->resolve($state, new TurnPlan(foodToCanteen: 120));
+
+        self::assertSame(0, $outcome->produced(ResourceType::FOOD));
+        self::assertSame(40, $outcome->produced(ResourceType::WATER));
+        self::assertSame(28, $outcome->resource(ResourceType::WATER)->quantity);
+        self::assertTrue($this->hasEvent($outcome, SimulationEventType::BUILDING_INPUT_SHORTAGE, 20));
+    }
+
+    public function testProductionOverflowIsDiscardedAtStorageCapacity(): void
+    {
+        $state = $this->state(quantityOverrides: ['food' => 15000]);
+        $outcome = $this->simulator()->resolve($state, new TurnPlan(foodToCanteen: 120));
+
+        self::assertSame(150, $outcome->overflowed(ResourceType::FOOD));
+        self::assertSame(14880, $outcome->resource(ResourceType::FOOD)->quantity);
+        self::assertTrue($this->hasEvent($outcome, SimulationEventType::STORAGE_OVERFLOW, 150));
+    }
+
+    public function testBuildingConditionAndLevelScaleOutputUsingIntegerArithmetic(): void
+    {
+        $state = $this->state(
+            conditionOverrides: ['greenhouse-alpha' => 99],
+            levelOverrides: ['greenhouse-alpha' => 2],
+        );
+        $outcome = $this->simulator()->resolve($state, new TurnPlan(foodToCanteen: 120));
+
+        self::assertSame(297, $outcome->produced(ResourceType::FOOD));
+        self::assertSame(8177, $outcome->resource(ResourceType::FOOD)->quantity);
+    }
+
+    public function testShortagesReduceMoraleWithoutMakingStocksNegative(): void
+    {
+        $state = $this->state(
+            quantityOverrides: ['oxygen' => 0, 'water' => 0, 'food' => 0],
+            enabledOverrides: [
+                'oxygen-generator-alpha' => false,
+                'water-extractor-alpha' => false,
+                'greenhouse-alpha' => false,
+            ],
+        );
+        $outcome = $this->simulator()->resolve($state, new TurnPlan(foodToCanteen: 0));
+
+        self::assertSame(50, $outcome->morale);
+        self::assertSame(0, $outcome->resource(ResourceType::OXYGEN)->quantity);
+        self::assertSame(0, $outcome->resource(ResourceType::WATER)->quantity);
+        self::assertSame(0, $outcome->resource(ResourceType::FOOD)->quantity);
+        self::assertTrue($this->hasEvent($outcome, SimulationEventType::OXYGEN_SHORTAGE, 12));
+        self::assertTrue($this->hasEvent($outcome, SimulationEventType::WATER_SHORTAGE, 12));
+        self::assertTrue($this->hasEvent($outcome, SimulationEventType::FOOD_SHORTAGE, 120));
+    }
+
+    public function testFoodPlanCannotExceedPostProductionStock(): void
+    {
+        $state = $this->state(
+            quantityOverrides: ['food' => 0, 'water' => 0],
+            enabledOverrides: ['greenhouse-alpha' => false, 'water-extractor-alpha' => false],
+        );
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->simulator()->resolve($state, new TurnPlan(foodToCanteen: 1));
+    }
+
+    /**
+     * @param array<string, int> $quantityOverrides
+     * @param array<string, bool> $enabledOverrides
+     * @param array<string, int> $conditionOverrides
+     * @param array<string, int> $levelOverrides
+     */
+    private function state(
+        array $quantityOverrides = [],
+        array $enabledOverrides = [],
+        array $conditionOverrides = [],
+        array $levelOverrides = [],
+    ): ColonySimulationState {
+        $resourceDefaults = [
+            [ResourceType::OXYGEN, 1800, 5000],
+            [ResourceType::WATER, 3000, 10000],
+            [ResourceType::FOOD, 8000, 15000],
+            [ResourceType::ENERGY, 1000, 3000],
+            [ResourceType::METALS, 600, 5000],
+        ];
+        $resources = array_map(
+            static fn (array $definition): ResourceState => new ResourceState(
+                $definition[0],
+                $quantityOverrides[$definition[0]->value] ?? $definition[1],
+                $definition[2],
+            ),
+            $resourceDefaults,
+        );
+        $buildingDefaults = [
+            ['habitat-alpha', BuildingType::HABITAT, 1],
+            ['oxygen-generator-alpha', BuildingType::OXYGEN_GENERATOR, 2],
+            ['water-extractor-alpha', BuildingType::WATER_EXTRACTOR, 3],
+            ['greenhouse-alpha', BuildingType::GREENHOUSE, 4],
+            ['battery-alpha', BuildingType::BATTERY_STORAGE, 5],
+            ['maintenance-workshop-alpha', BuildingType::MAINTENANCE_WORKSHOP, 6],
+            ['mining-facility-alpha', BuildingType::MINING_FACILITY, 10],
+            ['solar-array-alpha', BuildingType::SOLAR_ARRAY, 50],
+        ];
+        $buildings = array_map(
+            static fn (array $definition): BuildingState => new BuildingState(
+                $definition[0],
+                $definition[1],
+                $enabledOverrides[$definition[0]] ?? true,
+                $conditionOverrides[$definition[0]] ?? 100,
+                $definition[2],
+                $levelOverrides[$definition[0]] ?? 1,
+            ),
+            $buildingDefaults,
+        );
+
+        return new ColonySimulationState(12, 75, $resources, $buildings);
+    }
+
+    private function simulator(): DeterministicTurnSimulator
+    {
+        return new DeterministicTurnSimulator(new BuildingRecipeBook());
+    }
+
+    private function hasEvent(SimulationOutcome $outcome, SimulationEventType $type, int $amount): bool
+    {
+        foreach ($outcome->events as $event) {
+            if ($event->type === $type && $event->amount === $amount) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
