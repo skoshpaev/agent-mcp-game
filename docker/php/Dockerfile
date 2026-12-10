@@ -7,9 +7,11 @@ RUN set -eux; \
         $PHPIZE_DEPS \
         icu-dev \
         libzip-dev \
+        oniguruma-dev \
         postgresql-dev; \
     docker-php-ext-install -j"$(nproc)" \
         intl \
+        mbstring \
         opcache \
         pcntl \
         pdo_pgsql \
@@ -18,7 +20,8 @@ RUN set -eux; \
     apk add --no-cache \
         icu-libs \
         libpq \
-        libzip
+        libzip \
+        oniguruma
 
 COPY --from=composer-binary /usr/bin/composer /usr/local/bin/composer
 COPY docker/php/zz-app.ini "$PHP_INI_DIR/conf.d/zz-app.ini"

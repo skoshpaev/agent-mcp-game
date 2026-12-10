@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Entity;
+
+use App\Enum\WorldStatus;
+use App\Repository\WorldRepository;
+use DateTimeImmutable;
+use DateTimeZone;
+use Doctrine\ORM\Mapping as ORM;
+use InvalidArgumentException;
+
+#[ORM\Entity(repositoryClass: WorldRepository::class)]
+#[ORM\Table(name: 'worlds')]
+#[ORM\UniqueConstraint(name: 'uniq_worlds_world_key', columns: ['world_key'])]
+class World
+{
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column]
+    private ?int $id = null;
+
+    #[ORM\Column(name: 'world_key', length: 64)]
+    private string $key;
+
+    #[ORM\Column(length: 120)]
+    private string $name;
+
+    #[ORM\Column(enumType: WorldStatus::class, length: 16)]
+    private WorldStatus $status;
+
+    #[ORM\Column(name: 'current_tick', options: ['default' => 0])]
+    private int $currentTick = 0;
+
+    #[ORM\Column(options: ['default' => 0])]
+    private int $version = 0;
+
+    #[ORM\Column(name: 'created_at', type: 'datetimetz_immutable')]
+    private DateTimeImmutable $createdAt;
+
+    public function __construct(string $key, string $name, WorldStatus $status = WorldStatus::RUNNING)
+    {
+        $this->key = self::requireText($key, 64, 'World key');
+        $this->name = self::requireText($name, 120, 'World name');
+        $this->status = $status;
+        $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+    }
+
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
+
+    public function getKey(): string
+    {
+        return $this->key;
+    }
+
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    public function getStatus(): WorldStatus
+    {
+        return $this->status;
+    }
+
+    public function getCurrentTick(): int
+    {
+        return $this->currentTick;
+    }
+
+    public function getVersion(): int
+    {
+        return $this->version;
+    }
+
+    public function getCreatedAt(): DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    private static function requireText(string $value, int $maximumLength, string $label): string
+    {
+        $value = trim($value);
+
+        if ($value === '' || mb_strlen($value) > $maximumLength) {
+            throw new InvalidArgumentException(sprintf('%s must contain between 1 and %d characters.', $label, $maximumLength));
+        }
+
+        return $value;
+    }
+}
