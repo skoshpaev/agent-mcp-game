@@ -20,7 +20,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 11. MCP observation tools | Complete | Bounded state, inventory, building, event, history, and deterministic forecast tools. |
 | 12. MCP action tools | Complete | Bearer-protected, versioned, idempotent turn actions work through MCP. |
 | 13. MCP resources and prompts | Complete | Publish the implemented rulebook, colony status template, and five reusable role prompts. |
-| 14. Scenarios and console | Not started | Add reproducible scenarios and mission-control commands. |
+| 14. Scenarios and console | Complete | Seed five isolated scenarios, replay fixed plans idempotently, evaluate forecasts, and show persisted mission status. |
 | 15. n8n | Not started | Add an optional credential-free workflow export and verify import/execution where possible. |
 | 16. CI and hardening | Not started | Add automated quality checks, security review, and CI configuration. |
 | 17. Documentation and demonstration | Not started | Finish reproducible setup, API/MCP instructions, diagrams, and full verification. |
@@ -377,7 +377,7 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 - `docker compose exec -T php php bin/phpunit`: passed; 37 tests and 277 assertions.
 - Implementation commit: `4d65633 feat: add MCP rulebook and role prompts`.
 - Blockers: none for Phase 13.
-- Next: Phase 14, add deterministic crisis scenarios and corresponding Console commands.
+- Next: Phase 14, details follow.
 
 ## Phase 14 — Scenarios and console
 
@@ -388,6 +388,21 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 ### Acceptance criteria
 
 - Scenarios are isolated, reproducible, and evaluated against documented objectives; console output reflects persisted state.
+
+### Progress and evidence
+
+- Status: complete.
+- Added the `peaceful-start`, `energy-crisis`, `oxygen-shortage`, `solar-storm`, and `infrastructure-breakdown` scenario definitions. Each starts in a separate PostgreSQL world; optional run keys create additional independent worlds. Seeding is idempotent and never overwrites existing state.
+- Added `app:scenario:list`, `app:scenario:seed`, and `app:scenario:replay`. Replay uses a fixed food-allocation plan, stable per-turn idempotency keys, and a bounded total of 1–24 turns.
+- Added read-only `app:scenario:evaluate` for next-turn oxygen, water, food, power, and morale objectives, and `app:mission:status` for persisted world, colony, stock, and building data.
+- The solar-storm fixture starts with a damaged solar array. Scheduled weather effects and repair actions are not implemented; this limitation is documented in `docs/game-design.md`.
+- `make test-integration`: passed; 16 tests and 158 assertions, including scenario isolation, state preservation, deterministic replays, command behavior, and read-only evaluation.
+- `docker compose exec -T php php bin/phpunit`: passed; 43 tests and 361 assertions.
+- `docker compose exec -T php php bin/console list --raw | rg '^(app:scenario|app:mission):'`: listed all five new commands.
+- `docker compose exec -T php php bin/console app:scenario:list`: printed all five scenario definitions.
+- Commits: `6f6c55f feat: add deterministic colony crisis scenarios`; `17d3d6b feat: add deterministic scenario replay and evaluation`.
+- Blockers: none for Phase 14.
+- Next: Phase 15, add an optional n8n workflow export and verify it without embedding credentials.
 
 ## Phase 15 — n8n
 

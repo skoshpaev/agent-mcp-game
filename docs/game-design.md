@@ -107,9 +107,23 @@ Population and morale never become negative, and MVP shortages do not simulate i
 
 ## Scenarios
 
-Seeded scenarios use fixed identifiers and seeds: `peaceful-start`, `energy-crisis`, `oxygen-shortage`, `solar-storm`, and `infrastructure-breakdown`. Each scenario defines its initial tick, population, stocks, buildings, scheduled events, objective, and optional evaluation criteria. Creating a scenario never silently overwrites an existing world.
+Available deterministic starting scenarios are:
 
-The implemented `peaceful-start` seed creates world `peaceful-start` and colony `outpost-7` at tick 0, with 12 colonists and morale 75. Initial stocks are oxygen 1,800/5,000 units, water 3,000/10,000 deciliters, food 8,000/15,000 points, energy 1,000/3,000 units, and metals 600/5,000 kilograms (quantity/capacity). It creates one enabled, full-condition instance of each building type. Stable building keys and initial priorities are defined in `InitialColonySeeder`; lower numbers receive power first. Re-running the seed command leaves an existing world's state untouched. Production recipes are implemented; scheduled events will be added with the persisted turn engine.
+| Key | Initial condition | Objective |
+| --- | --- | --- |
+| `peaceful-start` | Healthy stocks, morale 75, and all eight buildings enabled at full condition. | Keep life support supplied and morale at or above 50. |
+| `energy-crisis` | Empty battery stock and solar array condition 40. | Restore enough power for life support without a critical shortage. |
+| `oxygen-shortage` | Empty oxygen stock and a disabled oxygen generator. | Restore oxygen production before the critical shortage worsens. |
+| `solar-storm` | Empty battery stock and solar array condition 20. | Maintain life support through reduced solar output. |
+| `infrastructure-breakdown` | Six oxygen units and six deciliters of water; the oxygen generator and water extractor have zero condition. | Restore oxygen and water before shortages further reduce morale. |
+
+Every scenario begins at tick 0 with 12 colonists and the same eight building keys, except for the listed condition or enablement changes. `peaceful-start` begins with morale 75 and stocks of oxygen 1,800/5,000 units, water 3,000/10,000 deciliters, food 8,000/15,000 points, energy 1,000/3,000 units, and metals 600/5,000 kilograms (quantity/capacity). Scenario stocks and building overrides are defined in `ScenarioCatalog`; `ScenarioSeeder` writes them to PostgreSQL.
+
+The solar-storm scenario represents storm damage as a fixed starting condition on the solar array. It does not schedule or simulate a changing weather event. Building wear and repairs remain unimplemented. The scenario seed commands create a world only when its key is absent; they never reset or overwrite an existing world. Supplying a run key creates a separate world whose key is `<scenario>-<run-key>`.
+
+`app:scenario:replay` runs a fixed, reproducible baseline plan: allocate up to 10 food points per colonist each turn and leave building settings unchanged. It accepts a total target of 1–24 turns and uses stable idempotency keys. Repeating the same scenario and run key returns the recorded turn results without applying a turn twice. Use a different run key for an independent replay.
+
+`app:scenario:evaluate` is read-only. It forecasts one turn using the current affordable canteen allocation and checks oxygen, water, food, power, and a minimum morale of 50. Its result describes the forecast; it does not advance the colony.
 
 ## Agent trust boundary
 

@@ -18,6 +18,25 @@ The verified host routes are `curl --fail --silent --show-error http://127.0.0.1
 
 Advance a food-only turn from Console with `make tick WORLD=peaceful-start COLONY=outpost-7 VERSION=0 KEY=operator-1 FOOD=120`. Agents can use the MCP tools documented in [the MCP guide](mcp.md), or the authenticated `POST /api/v1/worlds/{worldKey}/colonies/{colonyKey}/turns` route documented in [the API guide](api.md). `expected_version` must match the latest observation; reuse the same idempotency key only when retrying the identical request. Each accepted action advances one fictional hour.
 
+## Scenarios and mission control
+
+List scenarios and create an isolated crisis world with a unique run key:
+
+```sh
+docker compose exec -T php php bin/console app:scenario:list
+docker compose exec -T php php bin/console app:scenario:seed energy-crisis --run-key=agent-demo
+```
+
+Replay a fixed baseline plan from tick zero, assess the next-turn objectives without mutation, and inspect the persisted state:
+
+```sh
+docker compose exec -T php php bin/console app:scenario:replay oxygen-shortage replay-01 --turns=3
+docker compose exec -T php php bin/console app:scenario:evaluate energy-crisis-agent-demo outpost-7
+docker compose exec -T php php bin/console app:mission:status energy-crisis-agent-demo outpost-7
+```
+
+Scenario seeding never overwrites an existing world. Replay commands use fixed plans and idempotency keys; rerunning with the same scenario and run key returns prior results. Use a new run key to create an independent replay. The replay limit is 24 turns.
+
 ## Dependencies
 
 Before installing a dependency, verify its official package name, current supported version, PHP requirements, Symfony compatibility, transport/protocol constraints where relevant, and maintained status. Record known experimental limitations. Commit `composer.lock` with the dependency change.

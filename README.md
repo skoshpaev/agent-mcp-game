@@ -19,7 +19,7 @@ Observation requests never advance the game. The simulation, rather than the age
 
 ## Project status
 
-Repository foundation, Docker infrastructure, Symfony 7.4, PostgreSQL persistence, a reproducible starting colony, transactional turn resolution, REST observations and commands, and a Streamable HTTP MCP server are implemented and verified. MCP clients can read the rulebook and live colony status, select a role prompt, inspect current state and history, forecast one turn, and submit an authenticated, versioned, idempotent action.
+Repository foundation, Docker infrastructure, Symfony 7.4, PostgreSQL persistence, five deterministic starting scenarios, transactional turn resolution, REST observations and commands, and a Streamable HTTP MCP server are implemented and verified. MCP clients can read the rulebook and live colony status, select a role prompt, inspect current state and history, forecast one turn, and submit an authenticated, versioned, idempotent action. Console commands list and seed scenarios, replay a deterministic plan, evaluate the next-turn forecast, and display persisted mission status.
 
 ## Quick start
 
@@ -58,6 +58,8 @@ make test-mcp
 The integration target creates and migrates the isolated `colony_zero_test` database before running repository and database-constraint checks. The main database is not reset.
 
 `make seed` creates the fixed `peaceful-start` world and `outpost-7` colony when absent. Re-running it reports that the world exists and leaves its state unchanged.
+
+To inspect and run the crisis scenarios, see [the scenario and mission-control commands](docs/development.md#scenarios-and-mission-control). Each run uses its own world key; scenario seeding does not reset an existing world.
 
 Advance one turn from the console with an observed world version and a unique request key:
 
