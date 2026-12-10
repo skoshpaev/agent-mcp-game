@@ -21,4 +21,20 @@ final class ColonyRepository extends ServiceEntityRepository
     {
         return $this->findOneBy(['world' => $world, 'key' => $key]);
     }
+
+    /** @return list<Colony> */
+    public function findPageByWorldAfterKey(World $world, int $limit, ?string $afterKey): array
+    {
+        $query = $this->createQueryBuilder('colony')
+            ->andWhere('colony.world = :world')
+            ->setParameter('world', $world)
+            ->orderBy('colony.key', 'ASC')
+            ->setMaxResults($limit);
+
+        if ($afterKey !== null) {
+            $query->andWhere('colony.key > :afterKey')->setParameter('afterKey', $afterKey);
+        }
+
+        return $query->getQuery()->getResult();
+    }
 }

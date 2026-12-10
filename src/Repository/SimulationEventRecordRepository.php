@@ -22,4 +22,20 @@ final class SimulationEventRecordRepository extends ServiceEntityRepository
     {
         return $this->findBy(['colony' => $colony, 'tick' => $tick], ['id' => 'ASC']);
     }
+
+    /** @return list<SimulationEventRecord> */
+    public function findRecentByColony(Colony $colony, int $limit, ?int $beforeId): array
+    {
+        $query = $this->createQueryBuilder('event')
+            ->andWhere('event.colony = :colony')
+            ->setParameter('colony', $colony)
+            ->orderBy('event.id', 'DESC')
+            ->setMaxResults($limit);
+
+        if ($beforeId !== null) {
+            $query->andWhere('event.id < :beforeId')->setParameter('beforeId', $beforeId);
+        }
+
+        return $query->getQuery()->getResult();
+    }
 }

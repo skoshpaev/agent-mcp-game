@@ -32,4 +32,18 @@ final class WorldRepository extends ServiceEntityRepository
 
         return $world;
     }
+
+    /** @return list<World> */
+    public function findPageAfterKey(int $limit, ?string $afterKey): array
+    {
+        $query = $this->createQueryBuilder('world')
+            ->orderBy('world.key', 'ASC')
+            ->setMaxResults($limit);
+
+        if ($afterKey !== null) {
+            $query->andWhere('world.key > :afterKey')->setParameter('afterKey', $afterKey);
+        }
+
+        return $query->getQuery()->getResult();
+    }
 }
