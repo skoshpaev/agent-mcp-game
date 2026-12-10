@@ -14,7 +14,6 @@ flowchart LR
     Console --> App
     App --> Simulation[Deterministic simulation]
     Simulation --> Postgres[(PostgreSQL: authoritative state)]
-    App --> Redis[(Redis: rebuildable projections and coordination)]
 ```
 
 ## Agent request and turn lifecycle
@@ -39,21 +38,18 @@ An agent-driven action advances one tick per accepted request. Bounded multi-tic
 - **Application:** command/query handlers coordinate validation, transactions, authorization, and shared use cases.
 - **Simulation:** pure deterministic rules calculate power, production, consumption, condition, morale, events, and alerts.
 - **Persistence:** Doctrine entities and repositories load/save PostgreSQL state and history.
-- **Infrastructure:** Redis projections, cache invalidation, optional coordination locks, streams, and Docker services.
+- **Infrastructure:** Docker services and PostgreSQL migrations.
 
 No transport contains a second copy of a game rule. Transport DTOs are distinct from Doctrine entities.
 
 ## Transaction and ordering boundary
 
-One accepted turn uses a PostgreSQL transaction and a world row lock or equivalent database concurrency guard. The engine checks the expected version, applies authorized plan changes, resolves the tick in documented order, persists new state plus history and command result, then commits. Redis cache invalidation and event publication happen after commit; Redis is never the sole concurrency guarantee or durable event record.
-
-If delivery between PostgreSQL commit and Redis publication later requires stronger guarantees, add a transactional outbox. Do not claim PostgreSQL and Redis commit atomically.
+One accepted turn uses a PostgreSQL transaction and a world row lock. The engine checks the expected version, applies authorized plan changes, resolves the tick in documented order, persists new state, history, events, and the command result, then commits. PostgreSQL provides both the authoritative state and the records needed for observations.
 
 ## State ownership
 
 - PostgreSQL stores worlds, colonies, stocks, buildings, events, snapshots, command history, and idempotency results.
-- Redis stores tick/version-aware read projections, short-lived analytics, coordination locks, counters, and bounded streams.
-- Losing Redis must only cause cache misses or delayed live projections. Durable progress is reconstructed from PostgreSQL.
+- Read projections and analytics are derived from PostgreSQL. The MVP does not need a second state store or cache.
 
 ## Agent interoperability
 

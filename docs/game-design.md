@@ -91,7 +91,7 @@ One database transaction resolves the following sequence:
 8. Calculate and consume greenhouse inputs, population oxygen/water demand, and the agent's canteen allocation. A greenhouse cannot use a resource it produces in that same turn unless a recipe explicitly defines that ordering.
 9. Apply building wear, maintenance effects, morale, colony operational status, and threshold-based alerts.
 10. Persist stocks, building state, command result, events, and the historical snapshot; increment tick and world version once.
-11. Commit, then invalidate/update Redis projections and publish committed events.
+11. Commit the resulting state, events, command record, and historical snapshot in PostgreSQL.
 
 If any validation, rule, or persistence step fails, the entire turn rolls back. Identical state, seed, scheduled events, and command sequence produce identical output.
 
@@ -111,4 +111,4 @@ The implemented `peaceful-start` seed creates world `peaceful-start` and colony 
 
 ## Agent trust boundary
 
-Agents may inspect state and submit bounded intentions. They cannot directly set stock balances, claim production, edit population, execute SQL, invoke Redis commands, or bypass action validation. The simulation returns both the accepted plan and the actual calculated outcome.
+Agents may inspect state and submit bounded intentions. They cannot directly set stock balances, claim production, edit population, execute SQL, or bypass action validation. The simulation returns both the accepted plan and the actual calculated outcome.

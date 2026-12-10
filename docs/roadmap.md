@@ -13,7 +13,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 4. Seeds and initial world | Complete | A fixed Peaceful Start world seeds 12 colonists, five bounded stocks, and all eight building types without overwriting existing state. |
 | 5. Core simulation rules | Complete | Pure integer-based rules resolve building recipes, power, life-support, canteen food, shortages, overflow, and morale. |
 | 6. Simulation engine | Complete | Resolve a validated turn atomically, persist events and snapshots, and expose one-shot Console execution. |
-| 7. Redis | Not started | Add rebuildable projections, cache invalidation, counters, locks, and event streams. |
+| 7. Redis | Out of scope | PostgreSQL covers durable state, idempotency, event history, and read projections for this MVP. |
 | 8. REST observation API | Not started | Expose real world state, history, analytics, and forecasts. |
 | 9. Game commands | Not started | Add validated repair, priority, enablement, construction, authorization, and idempotency. |
 | 10. MCP foundation | Not started | Verify and configure the official compatible SDK and transport. |
@@ -49,13 +49,13 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 
 ## Phase 1 — Infrastructure
 
-Implemented in small changes: pinned PHP 8.4-FPM image, Nginx smoke route, Compose with PostgreSQL and Redis, health checks, local environment template, Make targets, and smoke checks.
+Implemented in small changes: pinned PHP 8.4-FPM image, Nginx smoke route, Compose with PostgreSQL, health checks, local environment template, Make targets, and smoke checks.
 
 ### Acceptance criteria
 
 - `docker compose config --quiet` succeeds.
 - PHP image builds with the required extensions and Composer.
-- PostgreSQL and Redis start and pass readiness checks.
+- PostgreSQL starts and passes readiness checks.
 - Nginx serves the smoke response through PHP-FPM.
 - Published ports are bound to loopback and development secrets are not committed.
 - Actual verification results and any environmental blocker are recorded.
@@ -64,19 +64,19 @@ Implemented in small changes: pinned PHP 8.4-FPM image, Nginx smoke route, Compo
 
 - Status: complete.
 - PHP image: `php:8.4.28-fpm-alpine3.25`, Composer `2.11.3`; extensions `intl`, `opcache`, `pcntl`, `pdo_pgsql`, and `zip` built successfully.
-- Services: Nginx `1.30.9-alpine3.24`, PostgreSQL `17.12-alpine3.25`, and Redis `8.12.2-alpine3.23`; ports are bound to loopback. Redis persistence is disabled; PostgreSQL uses a named volume.
+- Services: Nginx `1.30.9-alpine3.24` and PostgreSQL `17.12-alpine3.25`; published ports are bound to loopback, and PostgreSQL uses a named volume.
 - `docker compose config --quiet`: passed.
 - `docker compose --env-file .env.example config --quiet`: passed.
 - `docker compose build`: passed; PHP runtime image built.
 - `make help` and `make -n smoke`: passed.
-- `make smoke`: passed. PostgreSQL accepted connections; Redis returned `PONG`; PHP reported 8.4.28 and Composer 2.11.3; PHP-FPM health check passed; Nginx health check passed.
-- `docker compose ps`: all four services reported healthy.
+- `make smoke`: passed with PostgreSQL accepting connections, PHP 8.4.28 and Composer 2.11.3 available, and PHP-FPM/Nginx health checks passing.
+- `docker compose ps`: the three current services (Nginx, PHP-FPM, PostgreSQL) reported healthy.
 - `curl --fail --silent --show-error http://127.0.0.1:8080/healthz` and `/`: passed; returned `ok` and the JSON infrastructure response.
 - PDO connection from PHP to PostgreSQL: passed; query returned `colony_zero connected`.
 - `git check-ignore -v .env`: confirmed the generated local environment file is ignored.
 - The first smoke attempt exposed an incorrect OPcache predicate (`extension_loaded("opcache")`); it was corrected to check `opcache_get_status`, and the complete smoke run passed.
 - Infrastructure commits: `4c4d4e7` `build: add pinned PHP 8.4 runtime image`; `2794962` `build: configure nginx and PHP smoke endpoint`; `f69b51a` `build: add local Docker Compose services`; `55fa88c` `build: add local environment and smoke targets`; `1b633a3` `fix: detect OPcache in PHP health checks`.
-- Limitations: no Symfony kernel, REST application, or simulation code exists yet; local defaults are development-only.
+- Limitations: no Symfony kernel, REST application, or simulation code existed at this phase; local defaults are development-only.
 - Blockers: none for Phase 1.
 - Next: Phase 2, Symfony bootstrap.
 
@@ -101,11 +101,11 @@ Implemented in small changes: pinned PHP 8.4-FPM image, Nginx smoke route, Compo
 - `composer validate --no-check-publish`: valid. Composer reports that no license is specified; the project license remains undecided.
 - `php bin/console lint:container`: passed.
 - `php bin/console lint:yaml config`: passed; all 6 YAML files are valid.
-- `make smoke`: passed with PHP 8.4.28, Composer 2.11.3, PostgreSQL and Redis ready, and Nginx health checks passing.
+- `make smoke`: passed with PHP 8.4.28, Composer 2.11.3, PostgreSQL ready, and Nginx health checks passing.
 - Host `curl` requests to `/`, `/health/live`, and `/health/ready`: all returned the expected JSON through Nginx.
-- `docker compose ps`: Nginx, PHP-FPM, PostgreSQL, and Redis all reported healthy.
+- `docker compose ps`: Nginx, PHP-FPM, and PostgreSQL all reported healthy.
 - Commit: `b85ecaa` `feat: bootstrap Symfony health endpoints`.
-- Limitations: readiness checks only the Symfony application; database and Redis dependency checks are deferred until they are integrated. No colony data or gameplay is implemented yet.
+- Limitations: readiness checks only the Symfony application; database dependency checks are deferred until they are integrated. No colony data or gameplay is implemented yet.
 - Blockers: none for Phase 2.
 - Next: configure Doctrine and PostgreSQL persistence in Phase 3.
 
@@ -221,20 +221,14 @@ Implemented in small changes: pinned PHP 8.4-FPM image, Nginx smoke route, Compo
 - PHP syntax checks for all files under `src`, `tests`, and `migrations`: passed.
 - `doctrine:schema:validate` in both `dev` and `test`: passed; `lint:container`, `lint:yaml config` (8 files), and `docker compose config --quiet`: passed.
 - Console smoke on the isolated `colony_zero_test` database: seeded the scenario, advanced version 0 to tick/version 1, and repeated the identical request; both invocations returned the same result. The temporary test scenario was deleted afterward.
-- The new migration was applied to both development and isolated test databases. All four local containers were healthy at the start of the phase.
+- The new migration was applied to both development and isolated test databases. All services were healthy during verification; the current PostgreSQL-only stack has three containers.
 - Limitations: observation routes and MCP tools are not implemented yet; use the Console command to advance a turn.
 - Blockers: none for Phase 6.
-- Next: Phase 7, add rebuildable Redis projections and post-commit coordination.
+- Next: Phase 8, expose PostgreSQL-backed colony observations through REST.
 
-## Phase 7 — Redis
+## Phase 7 — Redis (out of scope)
 
-### Work
-
-- Add cache-aside projections, tick/version-aware invalidation, operational counters, expiring coordination locks, and bounded event streams.
-
-### Acceptance criteria
-
-- Cache hits/misses and invalidation are verified; Redis loss does not lose durable state; committed events are not published before commit.
+PostgreSQL already provides durable state, row locking, version checks, idempotency results, event history, and snapshots for the current MVP. The user chose to keep the service stack PostgreSQL-only, so Redis, cache invalidation, and Redis coordination are not planned unless a measured need appears.
 
 ## Phase 8 — REST observation API
 
@@ -321,8 +315,8 @@ Implemented in small changes: pinned PHP 8.4-FPM image, Nginx smoke route, Compo
 
 ### Work
 
-- Add minimal-permission GitHub Actions for PHP, Composer, PostgreSQL, Redis, migrations, tests, static analysis, style, Symfony linting, Compose validation, and dependency audit.
-- Review transport authorization, secret handling, and database/Redis failure behavior.
+- Add minimal-permission GitHub Actions for PHP, Composer, PostgreSQL, migrations, tests, static analysis, style, Symfony linting, Compose validation, and dependency audit.
+- Review transport authorization, secret handling, and database failure behavior.
 
 ### Acceptance criteria
 

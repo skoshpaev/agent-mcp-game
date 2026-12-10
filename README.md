@@ -43,7 +43,7 @@ The root route displays the mission-control uplink message:
 {"service":"colony-zero","message":"MISSION CONTROL UPLINK INITIALIZED"}
 ```
 
-The JSON health routes are `GET /health/live` and `GET /health/ready`. Readiness currently confirms that Symfony can boot; it does not yet check database or Redis availability. `make migrate` applies the versioned schema to PostgreSQL. Local services bind to loopback. The generated `.env` contains development-only values and is ignored by Git.
+The JSON health routes are `GET /health/live` and `GET /health/ready`. Readiness currently confirms that Symfony can boot; it does not yet check PostgreSQL availability. `make migrate` applies the versioned schema to PostgreSQL. Local services bind to loopback. The generated `.env` contains development-only values and is ignored by Git.
 
 Run the verified HTTP functional tests with:
 
@@ -68,6 +68,6 @@ The command prints the server-calculated state, events, and resource flows. Use 
 
 ## Scope
 
-The MVP is a modular PHP/Symfony application with PostgreSQL as durable game state, Redis for disposable projections and coordination, a REST API, an MCP server, console commands, deterministic scenarios, and an optional n8n integration. It requires no external language model or paid service.
+The MVP is a modular PHP/Symfony application with PostgreSQL as its sole durable state store, a REST API, an MCP server, console commands, deterministic scenarios, and an optional n8n integration. It requires no external language model or paid service.
 
 See [the roadmap](docs/roadmap.md), [game design](docs/game-design.md), and [architecture](docs/architecture.md).
