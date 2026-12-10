@@ -88,6 +88,15 @@ class Colony
         return $this->morale;
     }
 
+    public function setMorale(int $morale): void
+    {
+        if ($morale < 0 || $morale > 100) {
+            throw new InvalidArgumentException('Morale must be between 0 and 100.');
+        }
+
+        $this->morale = $morale;
+    }
+
     public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;

@@ -6,6 +6,7 @@ namespace App\Entity;
 
 use App\Enum\ResourceType;
 use App\Repository\ResourceStockRepository;
+use App\Simulation\ResourceState;
 use Doctrine\ORM\Mapping as ORM;
 use InvalidArgumentException;
 
@@ -98,5 +99,15 @@ class ResourceStock
 
         $this->productionPerTick = $production;
         $this->consumptionPerTick = $consumption;
+    }
+
+    public function applyTurnResult(ResourceState $state, int $production, int $consumption): void
+    {
+        if ($state->type !== $this->type || $state->capacity !== $this->capacity) {
+            throw new InvalidArgumentException('Turn result does not match this resource stock.');
+        }
+
+        $this->setBalance($state->quantity, $state->capacity);
+        $this->setTurnFlow($production, $consumption);
     }
 }

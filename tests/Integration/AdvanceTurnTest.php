@@ -1,0 +1,170 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Integration;
+
+use App\Application\Scenario\InitialColonySeeder;
+use App\Application\Turn\AdvanceTurn;
+use App\Application\Turn\TurnException\IdempotencyConflict;
+use App\Application\Turn\TurnException\WorldVersionConflict;
+use App\Enum\ResourceType;
+use App\Repository\ColonyRepository;
+use App\Repository\ResourceStockRepository;
+use App\Repository\SimulationEventRecordRepository;
+use App\Repository\TurnCommandRepository;
+use App\Repository\TurnSnapshotRepository;
+use App\Repository\WorldRepository;
+use App\Simulation\SimulationEventType;
+use App\Simulation\TurnPlan;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
+use InvalidArgumentException;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+
+final class AdvanceTurnTest extends KernelTestCase
+{
+    private EntityManagerInterface $entityManager;
+    private Connection $connection;
+
+    protected function setUp(): void
+    {
+        self::bootKernel();
+
+        $this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $this->connection = $this->entityManager->getConnection();
+        $this->connection->beginTransaction();
+        self::getContainer()->get(InitialColonySeeder::class)->seed();
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->connection->isTransactionActive()) {
+            $this->connection->rollBack();
+        }
+
+        parent::tearDown();
+    }
+
+    public function testAdvancePersistsResourcesEventsAndSnapshotAsOneTurn(): void
+    {
+        $world = self::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');
+        self::assertNotNull($world);
+        $colony = self::getContainer()->get(ColonyRepository::class)->findOneByWorldAndKey($world, 'outpost-7');
+        self::assertNotNull($colony);
+        $water = self::getContainer()->get(ResourceStockRepository::class)->findOneByColonyAndType($colony, ResourceType::WATER);
+        self::assertNotNull($water);
+        $water->setBalance(10, $water->getCapacity());
+        $this->entityManager->flush();
+
+        $result = self::getContainer()->get(AdvanceTurn::class)->advance(
+            'peaceful-start',
+            'outpost-7',
+            0,
+            'agent-turn-1',
+            new TurnPlan(120),
+        );
+
+        self::assertSame(['key' => 'peaceful-start', 'tick' => 1, 'version' => 1], $result->toArray()['world']);
+        self::assertSame(76, $result->toArray()['colony']['morale']);
+        self::assertSame(7880, $result->toArray()['resources']['food']['quantity']);
+        self::assertSame(38, $result->toArray()['resources']['water']['quantity']);
+        self::assertSame(0, $result->toArray()['resources']['food']['production']);
+        self::assertSame(120, $result->toArray()['resources']['food']['consumption']);
+
+        $this->entityManager->clear();
+        $world = self::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');
+        self::assertNotNull($world);
+        $colony = self::getContainer()->get(ColonyRepository::class)->findOneByWorldAndKey($world, 'outpost-7');
+        self::assertNotNull($colony);
+        self::assertSame(1, $world->getCurrentTick());
+        self::assertSame(1, $world->getVersion());
+        self::assertSame(76, $colony->getMorale());
+
+        $snapshot = self::getContainer()->get(TurnSnapshotRepository::class)->findOneByColonyAndTick($colony, 1);
+        self::assertNotNull($snapshot);
+        self::assertSame(1, $snapshot->getWorldVersion());
+        self::assertSame(7880, $snapshot->getResources()['food']['quantity']);
+
+        $events = self::getContainer()->get(SimulationEventRecordRepository::class)->findByColonyAndTick($colony, 1);
+        self::assertCount(1, $events);
+        self::assertSame(SimulationEventType::BUILDING_INPUT_SHORTAGE, $events[0]->getType());
+        self::assertSame(ResourceType::WATER, $events[0]->getResource());
+        self::assertSame(10, $events[0]->getAmount());
+    }
+
+    public function testRepeatWithSameKeyAndPayloadDoesNotAdvanceTwice(): void
+    {
+        $service = self::getContainer()->get(AdvanceTurn::class);
+        $plan = new TurnPlan(120);
+
+        $first = $service->advance('peaceful-start', 'outpost-7', 0, 'agent-retry-1', $plan);
+        $retry = $service->advance('peaceful-start', 'outpost-7', 0, 'agent-retry-1', $plan);
+
+        self::assertSame($first->toArray(), $retry->toArray());
+        self::assertSame(1, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_commands'));
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_snapshots'));
+    }
+
+    public function testSameIdempotencyKeyCannotRepresentDifferentPayloads(): void
+    {
+        $service = self::getContainer()->get(AdvanceTurn::class);
+        $service->advance('peaceful-start', 'outpost-7', 0, 'agent-conflict-1', new TurnPlan(120));
+
+        try {
+            $service->advance('peaceful-start', 'outpost-7', 0, 'agent-conflict-1', new TurnPlan(121));
+            self::fail('A conflicting idempotency key should be rejected.');
+        } catch (IdempotencyConflict) {
+            self::assertSame(1, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+            self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_commands'));
+        }
+    }
+
+    public function testStaleWorldVersionDoesNotMutateState(): void
+    {
+        $service = self::getContainer()->get(AdvanceTurn::class);
+        $service->advance('peaceful-start', 'outpost-7', 0, 'agent-stale-1', new TurnPlan(120));
+
+        try {
+            $service->advance('peaceful-start', 'outpost-7', 0, 'agent-stale-2', new TurnPlan(120));
+            self::fail('A stale world version should be rejected.');
+        } catch (WorldVersionConflict $exception) {
+            self::assertSame(0, $exception->expectedVersion);
+            self::assertSame(1, $exception->currentVersion);
+            self::assertSame(1, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+            self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_commands'));
+        }
+    }
+
+    public function testInvalidFoodAllocationRollsBackWithoutAdvancingWorld(): void
+    {
+        try {
+            self::getContainer()->get(AdvanceTurn::class)->advance(
+                'peaceful-start',
+                'outpost-7',
+                0,
+                'agent-invalid-1',
+                new TurnPlan(10000),
+            );
+            self::fail('Food allocation above the available stock should be rejected.');
+        } catch (InvalidArgumentException) {
+            self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+            self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_commands'));
+            self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_snapshots'));
+            self::assertSame(8000, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'food'"));
+        }
+    }
+
+    public function testNextFreshTurnCanUseTheIncrementedVersion(): void
+    {
+        $service = self::getContainer()->get(AdvanceTurn::class);
+        $service->advance('peaceful-start', 'outpost-7', 0, 'agent-sequence-1', new TurnPlan(120));
+        $second = $service->advance('peaceful-start', 'outpost-7', 1, 'agent-sequence-2', new TurnPlan(120));
+
+        self::assertSame(['key' => 'peaceful-start', 'tick' => 2, 'version' => 2], $second->toArray()['world']);
+        self::assertSame(2, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+        self::assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_commands'));
+        self::assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_snapshots'));
+    }
+}

@@ -1,6 +1,6 @@
 COMPOSE := docker compose
 
-.PHONY: help init config build up down status logs smoke migrate seed test-unit test-functional test-integration test-simulation
+.PHONY: help init config build up down status logs smoke migrate seed tick test-unit test-functional test-integration test-simulation
 
 help:
 	@printf '%s\n' \
@@ -14,6 +14,7 @@ help:
 		'smoke        Start services and verify PHP, Nginx, PostgreSQL, and Redis' \
 		'migrate      Apply pending PostgreSQL schema migrations' \
 		'seed         Create the deterministic Peaceful Start world when it is absent' \
+		'tick         Advance one turn: make tick WORLD=peaceful-start COLONY=outpost-7 VERSION=0 KEY=agent-1 FOOD=120' \
 		'test-unit  Run domain invariant tests' \
 		'test-functional  Run Symfony HTTP functional tests' \
 		'test-integration  Run Doctrine persistence tests against the isolated test database' \
@@ -52,6 +53,10 @@ migrate: up
 
 seed: migrate
 	$(COMPOSE) exec -T php php bin/console app:world:seed
+
+tick: up
+	@test -n "$(WORLD)" -a -n "$(COLONY)" -a -n "$(VERSION)" -a -n "$(KEY)" -a -n "$(FOOD)" || { printf '%s\n' 'Set WORLD, COLONY, VERSION, KEY, and FOOD.' >&2; exit 2; }
+	$(COMPOSE) exec -T php php bin/console app:turn:advance "$(WORLD)" "$(COLONY)" "$(VERSION)" "$(KEY)" "$(FOOD)"
 
 test-unit: up
 	$(COMPOSE) exec -T php php bin/phpunit --testsuite Unit

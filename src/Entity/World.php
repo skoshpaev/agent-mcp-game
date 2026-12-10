@@ -77,6 +77,16 @@ class World
         return $this->version;
     }
 
+    public function advanceOneTurn(): void
+    {
+        if ($this->status !== WorldStatus::RUNNING) {
+            throw new InvalidArgumentException('Only a running world can advance.');
+        }
+
+        ++$this->currentTick;
+        ++$this->version;
+    }
+
     public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;
