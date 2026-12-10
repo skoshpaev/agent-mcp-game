@@ -19,7 +19,7 @@ Observation requests never advance the game. The simulation, rather than the age
 
 ## Project status
 
-Repository foundation, Docker infrastructure, Symfony 7.4, PostgreSQL persistence, five deterministic starting scenarios, transactional turn resolution, REST observations and commands, and a Streamable HTTP MCP server are implemented and verified. MCP clients can read the rulebook and live colony status, select a role prompt, inspect current state and history, forecast one turn, and submit an authenticated, versioned, idempotent action. Console commands list and seed scenarios, replay a deterministic plan, evaluate the next-turn forecast, and display persisted mission status.
+Repository foundation, Docker infrastructure, Symfony 7.4, PostgreSQL persistence, five deterministic starting scenarios, transactional turn resolution, REST observations and commands, and a Streamable HTTP MCP server are implemented and verified. MCP clients can read the rulebook and live colony status, select a role prompt, inspect current state and history, forecast one turn, and submit an authenticated, versioned, idempotent action. Console commands list and seed scenarios, replay a deterministic plan, evaluate the next-turn forecast, and display persisted mission status. An optional, read-only n8n workflow can relay persisted colony observations.
 
 ## Quick start
 

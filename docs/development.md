@@ -67,7 +67,25 @@ Before installing a dependency, verify its official package name, current suppor
 
 Run the narrowest relevant check for each change, then the broader phase checklist. Distinguish configuration parsing, image builds, container readiness, application behavior, and MCP interoperability. Record the exact command and actual result. Do not describe an unrun check as passing.
 
-The final verification plan is maintained in the supplied project specification and will be turned into executable commands as their underlying features are introduced. Test databases must be isolated from development data.
+`docs/roadmap.md` records phase status, exact verification commands, results, and limitations. Test databases must be isolated from development data.
+
+## Continuous integration and code quality
+
+The GitHub Actions workflow runs on pushes and pull requests with an ephemeral PostgreSQL 17 service and read-only repository permissions. It does not use Redis or production credentials. Run its local quality checks with:
+
+```sh
+docker compose exec -T php composer validate
+docker compose exec -T php composer audit --locked
+docker compose exec -T php php bin/console lint:yaml config
+docker compose exec -T php php bin/console lint:container --env=test
+docker compose exec -T php composer analyse
+docker compose exec -T php composer style:check
+docker compose exec -T php php bin/phpunit
+docker compose --env-file .env.example config --quiet
+docker compose --env-file .env.example --profile n8n config --quiet
+```
+
+`composer validate` currently reports that no software license is declared. The project has not selected a license.
 
 ## Simulation change checklist
 

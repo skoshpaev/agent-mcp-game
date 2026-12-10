@@ -22,7 +22,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 13. MCP resources and prompts | Complete | Publish the implemented rulebook, colony status template, and five reusable role prompts. |
 | 14. Scenarios and console | Complete | Seed five isolated scenarios, replay fixed plans idempotently, evaluate forecasts, and show persisted mission status. |
 | 15. n8n | Complete | Optional PostgreSQL-backed profile imports and runs a credential-free, read-only colony status workflow. |
-| 16. CI and hardening | Not started | Add automated quality checks, security review, and CI configuration. |
+| 16. CI and hardening | Complete | PHPStan, PSR-12 style checks, Composer audit, Symfony and Compose lint, and PostgreSQL-backed GitHub Actions are configured. |
 | 17. Documentation and demonstration | Not started | Finish reproducible setup, API/MCP instructions, diagrams, and full verification. |
 
 ## Phase 0 — Repository foundation
@@ -428,12 +428,29 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 
 ### Work
 
-- Add minimal-permission GitHub Actions for PHP, Composer, PostgreSQL, migrations, tests, static analysis, style, Symfony linting, Compose validation, and dependency audit.
-- Review transport authorization, secret handling, and database failure behavior.
+- Added Composer-managed PHPStan and PHP CS Fixer checks with project configuration and scripts.
+- Added a push and pull-request GitHub Actions workflow with `contents: read`, PHP 8.4, an ephemeral PostgreSQL 17 service, migrations, PHPUnit, static analysis, style, Symfony linting, Compose profile validation, and Composer audit. It requires no production credentials or Redis.
+- Reviewed authentication, request validation, body size, pagination, Host restrictions, and loopback-only ports. Added coverage for oversized turn requests.
 
 ### Acceptance criteria
 
-- Local checks pass and remote CI is reported only after an actual remote run.
+- `docker compose exec -T php composer install --no-interaction --prefer-dist --no-progress`: completed from the lock file with no package changes.
+- `composer validate`: Composer configuration is valid; it warns that the project has not declared a license.
+- `composer audit --locked`: no security advisories found.
+- `docker compose exec -T php php bin/console lint:yaml config`: all 11 YAML files passed.
+- `docker compose exec -T php php bin/console lint:container --env=test`: passed.
+- `docker compose --env-file .env.example config --quiet` and `docker compose --env-file .env.example --profile n8n config --quiet`: both passed.
+- `docker compose exec -T php php bin/console doctrine:database:create --if-not-exists --env=test`: the isolated test database already existed.
+- `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction --env=test`: test database was already at the latest migration.
+- `docker compose exec -T php php bin/phpunit`: passed; 44 tests and 364 assertions.
+- `docker compose exec -T php composer analyse`: PHPStan level 6 passed with no errors.
+- `docker compose exec -T php composer style:check`: passed; no files needed changes.
+- `ruby -ryaml -e 'workflow = YAML.load_file(".github/workflows/ci.yml"); abort "workflow is not a mapping" unless workflow.is_a?(Hash); puts "workflow YAML parsed"'`: workflow YAML parsed.
+- The REST and MCP mutation tools require a bearer token; the verifier uses `hash_equals`. REST actions reject bodies over 65,536 bytes and unknown fields. Reads are paginated to at most 100 records, MCP Host access is limited to localhost, and all local service ports bind to loopback.
+- Limitations: mutations use one shared `COLONY_COMMAND_TOKEN`; there are no per-agent identities or rate limits. A public deployment needs a trusted access boundary. Composer validation also warns that no software license is declared; no legal choice was inferred.
+- Remote CI has not run because no push or pull request was made.
+- Commits: `3199866 build: add PHP static analysis and style checks`; `ea49520 test: reject oversized colony turn requests`; `ac5671b ci: configure PHP and PostgreSQL quality workflow`.
+- Next: Phase 17, finish user-facing documentation and perform the final end-to-end verification.
 
 ## Phase 17 — Documentation and demonstration
 
