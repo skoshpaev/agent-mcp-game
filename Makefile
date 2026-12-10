@@ -1,12 +1,13 @@
 COMPOSE := docker compose
 
-.PHONY: help init config build up down status logs smoke migrate seed tick n8n-up n8n-import test-unit test-functional test-integration test-simulation test-mcp
+.PHONY: help init config build install up down status logs smoke migrate seed tick n8n-up n8n-import test-unit test-functional test-integration test-simulation test-mcp
 
 help:
 	@printf '%s\n' \
 		'init         Create .env from .env.example when missing' \
 		'config       Validate the Compose configuration' \
 		'build        Build local service images' \
+		'install      Install locked PHP dependencies before app startup' \
 		'up           Build and start local services' \
 		'down         Stop services and preserve the PostgreSQL volume' \
 		'status       Show service status' \
@@ -32,7 +33,10 @@ config:
 build: init
 	$(COMPOSE) build
 
-up: init
+install: init
+	$(COMPOSE) run --build --rm --no-deps php composer install --no-interaction --prefer-dist --no-progress
+
+up: install
 	$(COMPOSE) up --detach --build --remove-orphans
 
 down:
@@ -60,10 +64,10 @@ tick: up
 	@test -n "$(WORLD)" -a -n "$(COLONY)" -a -n "$(VERSION)" -a -n "$(KEY)" -a -n "$(FOOD)" || { printf '%s\n' 'Set WORLD, COLONY, VERSION, KEY, and FOOD.' >&2; exit 2; }
 	$(COMPOSE) exec -T php php bin/console app:turn:advance "$(WORLD)" "$(COLONY)" "$(VERSION)" "$(KEY)" "$(FOOD)"
 
-n8n-up: init
+n8n-up: up
 	$(COMPOSE) --profile n8n up --detach n8n
 
-n8n-import:
+n8n-import: n8n-up
 	$(COMPOSE) --profile n8n exec -T -u node n8n n8n import:workflow --input=/opt/colony-zero/workflows/colony-status-observer.json
 
 test-unit: up
