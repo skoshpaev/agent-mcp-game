@@ -10,6 +10,7 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-dev}
       APP_SECRET: ${APP_SECRET:-local-only-change-me}
+      COLONY_COMMAND_TOKEN: ${COLONY_COMMAND_TOKEN:-local-agent-token-change-before-sharing}
       DATABASE_URL: "postgresql://${POSTGRES_USER:-colony_zero}:${POSTGRES_PASSWORD:-colony_zero_local}@postgres:5432/${POSTGRES_DB:-colony_zero}?charset=utf8"
     volumes:
       - .:/var/www/html

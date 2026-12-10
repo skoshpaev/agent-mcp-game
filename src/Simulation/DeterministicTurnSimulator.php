@@ -28,6 +28,21 @@ final class DeterministicTurnSimulator
         $solarGeneration = 0;
         $batteryDischargeLimit = 0;
         $batteryChargeLimit = 0;
+        $constructionCost = $plan->constructionMetalCost();
+        $metalStock = $resources[ResourceType::METALS->value];
+
+        if ($constructionCost > $metalStock->quantity) {
+            throw new InvalidArgumentException('Building construction exceeds the available metal stock.');
+        }
+
+        if ($constructionCost > 0) {
+            $resources[ResourceType::METALS->value] = new ResourceState(
+                ResourceType::METALS,
+                $metalStock->quantity - $constructionCost,
+                $metalStock->capacity,
+            );
+            $consumption[ResourceType::METALS->value] = $constructionCost;
+        }
 
         foreach ($buildings as $building) {
             if (!$building->enabled || $building->condition === 0) {

@@ -40,10 +40,17 @@ class TurnSnapshot
     #[ORM\Column(type: 'json')]
     private array $resources;
 
+    /** @var list<array{key: string, type: string, enabled: bool, condition: int, priority: int, level: int}> */
+    #[ORM\Column(type: 'json')]
+    private array $buildings;
+
     #[ORM\Column(name: 'created_at', type: 'datetimetz_immutable')]
     private DateTimeImmutable $createdAt;
 
-    /** @param array<string, array<string, int>> $resources */
+    /**
+     * @param array<string, array<string, int>> $resources
+     * @param list<array{key: string, type: string, enabled: bool, condition: int, priority: int, level: int}> $buildings
+     */
     public function __construct(
         Colony $colony,
         int $tick,
@@ -51,6 +58,7 @@ class TurnSnapshot
         int $population,
         int $morale,
         array $resources,
+        array $buildings,
     ) {
         if ($tick < 1 || $worldVersion < 1 || $population < 0 || $morale < 0 || $morale > 100) {
             throw new InvalidArgumentException('Snapshot counters, population, or morale are outside their allowed range.');
@@ -62,6 +70,7 @@ class TurnSnapshot
         $this->population = $population;
         $this->morale = $morale;
         $this->resources = $resources;
+        $this->buildings = $buildings;
         $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
 
@@ -99,6 +108,12 @@ class TurnSnapshot
     public function getResources(): array
     {
         return $this->resources;
+    }
+
+    /** @return list<array{key: string, type: string, enabled: bool, condition: int, priority: int, level: int}> */
+    public function getBuildings(): array
+    {
+        return $this->buildings;
     }
 
     public function getCreatedAt(): DateTimeImmutable

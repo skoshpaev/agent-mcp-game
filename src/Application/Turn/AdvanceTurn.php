@@ -60,7 +60,7 @@ final class AdvanceTurn
             'world' => $worldKey,
             'colony' => $colonyKey,
             'expected_version' => $expectedVersion,
-            'food_to_canteen' => $plan->foodToCanteen,
+            'plan' => $plan->toArray(),
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
 
         try {
@@ -102,8 +102,9 @@ final class AdvanceTurn
                     throw new ColonyNotFound($colonyKey);
                 }
 
+                $buildingMap = $this->applyBuildingCommands($colony, $plan);
                 [$resourceStates, $stockMap] = $this->resourceStates($colony);
-                $buildingStates = $this->buildingStates($colony);
+                $buildingStates = $this->buildingStates($buildingMap);
                 $outcome = $this->simulator->resolve(
                     new ColonySimulationState($colony->getPopulation(), $colony->getMorale(), $resourceStates, $buildingStates),
                     $plan,
@@ -142,6 +143,7 @@ final class AdvanceTurn
                     $colony->getPopulation(),
                     $outcome->morale,
                     $snapshotResources,
+                    $this->buildingSnapshot($buildingMap),
                 );
                 $this->entityManager->persist($snapshot);
 
@@ -152,7 +154,7 @@ final class AdvanceTurn
                         'population' => $colony->getPopulation(),
                         'morale' => $outcome->morale,
                     ],
-                    'plan' => ['food_to_canteen' => $plan->foodToCanteen],
+                    'plan' => $plan->toArray(),
                     'food' => ['demand' => $outcome->foodDemand, 'served' => $outcome->foodServed],
                     'resources' => $snapshotResources,
                     'buildings' => [
@@ -208,8 +210,67 @@ final class AdvanceTurn
         return [$states, $stockMap];
     }
 
-    /** @return list<BuildingState> */
-    private function buildingStates(Colony $colony): array
+    /** @return array<string, Building> */
+    private function applyBuildingCommands(Colony $colony, TurnPlan $plan): array
+    {
+        $buildingMap = [];
+
+        foreach ($this->buildings->findBy(['colony' => $colony], ['priority' => 'ASC', 'key' => 'ASC']) as $building) {
+            $buildingMap[$building->getKey()] = $building;
+        }
+
+        $constructions = 0;
+
+        foreach ($plan->buildingCommands as $command) {
+            if ($command->isConstruction()) {
+                if (isset($buildingMap[$command->key])) {
+                    throw new InvalidArgumentException(sprintf('Building key "%s" already exists in this colony.', $command->key));
+                }
+
+                if (count($buildingMap) >= 32) {
+                    throw new InvalidArgumentException('A colony cannot contain more than 32 buildings.');
+                }
+
+                if (++$constructions > 1) {
+                    throw new InvalidArgumentException('Only one building can be constructed per turn.');
+                }
+
+                $building = new Building(
+                    $colony,
+                    $command->key,
+                    $command->constructionType ?? throw new InvalidArgumentException('A new building requires a supported type.'),
+                    $command->enabled ?? true,
+                    100,
+                    $command->priority ?? 100,
+                    $command->level,
+                );
+                $buildingMap[$command->key] = $building;
+                $this->entityManager->persist($building);
+
+                continue;
+            }
+
+            $building = $buildingMap[$command->key] ?? null;
+
+            if ($building === null) {
+                throw new InvalidArgumentException(sprintf('Building "%s" does not exist in this colony.', $command->key));
+            }
+
+            $building->setOperations(
+                $command->enabled ?? $building->isEnabled(),
+                $building->getCondition(),
+                $command->priority ?? $building->getPriority(),
+                $building->getLevel(),
+            );
+        }
+
+        return $buildingMap;
+    }
+
+    /** @param array<string, Building> $buildingMap
+     *  @return list<BuildingState>
+     */
+    private function buildingStates(array $buildingMap): array
     {
         return array_map(
             static fn (Building $building): BuildingState => new BuildingState(
@@ -220,7 +281,26 @@ final class AdvanceTurn
                 $building->getPriority(),
                 $building->getLevel(),
             ),
-            $this->buildings->findBy(['colony' => $colony], ['priority' => 'ASC', 'key' => 'ASC']),
+            array_values($buildingMap),
         );
+    }
+
+    /** @param array<string, Building> $buildingMap
+     *  @return list<array{key: string, type: string, enabled: bool, condition: int, priority: int, level: int}>
+     */
+    private function buildingSnapshot(array $buildingMap): array
+    {
+        $buildings = array_values($buildingMap);
+        usort($buildings, static fn (Building $left, Building $right): int =>
+            $left->getPriority() <=> $right->getPriority() ?: strcmp($left->getKey(), $right->getKey()));
+
+        return array_map(static fn (Building $building): array => [
+            'key' => $building->getKey(),
+            'type' => $building->getType()->value,
+            'enabled' => $building->isEnabled(),
+            'condition' => $building->getCondition(),
+            'priority' => $building->getPriority(),
+            'level' => $building->getLevel(),
+        ], $buildings);
     }
 }

@@ -8,10 +8,54 @@ use InvalidArgumentException;
 
 final readonly class TurnPlan
 {
-    public function __construct(public int $foodToCanteen)
+    public int $foodToCanteen;
+
+    /** @var list<TurnBuildingCommand> */
+    public array $buildingCommands;
+
+    /** @param list<TurnBuildingCommand> $buildingCommands */
+    public function __construct(int $foodToCanteen, array $buildingCommands = [])
     {
         if ($foodToCanteen < 0) {
             throw new InvalidArgumentException('Food allocated to the canteen cannot be negative.');
         }
+
+        if (count($buildingCommands) > 16) {
+            throw new InvalidArgumentException('A turn plan can contain at most 16 building commands.');
+        }
+
+        foreach ($buildingCommands as $command) {
+            if (!$command instanceof TurnBuildingCommand) {
+                throw new InvalidArgumentException('Every building command must be a TurnBuildingCommand.');
+            }
+        }
+
+        usort($buildingCommands, static fn (TurnBuildingCommand $left, TurnBuildingCommand $right): int => strcmp($left->key, $right->key));
+        $buildingKeys = [];
+
+        foreach ($buildingCommands as $command) {
+            if (isset($buildingKeys[$command->key])) {
+                throw new InvalidArgumentException(sprintf('Building key "%s" appears more than once in the turn plan.', $command->key));
+            }
+
+            $buildingKeys[$command->key] = true;
+        }
+
+        $this->foodToCanteen = $foodToCanteen;
+        $this->buildingCommands = array_values($buildingCommands);
+    }
+
+    public function constructionMetalCost(): int
+    {
+        return array_sum(array_map(static fn (TurnBuildingCommand $command): int => $command->constructionMetalCost(), $this->buildingCommands));
+    }
+
+    /** @return array{food_to_canteen: int, buildings: list<array{key: string, enabled: ?bool, priority: ?int, type: ?string, level: int}>} */
+    public function toArray(): array
+    {
+        return [
+            'food_to_canteen' => $this->foodToCanteen,
+            'buildings' => array_map(static fn (TurnBuildingCommand $command): array => $command->toArray(), $this->buildingCommands),
+        ];
     }
 }

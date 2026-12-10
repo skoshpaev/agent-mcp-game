@@ -241,6 +241,7 @@ final class ColonyReadService
             'population' => $snapshot->getPopulation(),
             'morale' => $snapshot->getMorale(),
             'resources' => $snapshot->getResources(),
+            'buildings' => $snapshot->getBuildings(),
             'created_at' => $snapshot->getCreatedAt()->format(DATE_ATOM),
         ];
     }
