@@ -8,14 +8,17 @@ use App\Application\Scenario\InitialColonySeeder;
 use App\Application\Turn\AdvanceTurn;
 use App\Application\Turn\TurnException\IdempotencyConflict;
 use App\Application\Turn\TurnException\WorldVersionConflict;
+use App\Entity\Building;
 use App\Enum\ResourceType;
 use App\Repository\ColonyRepository;
+use App\Repository\BuildingRepository;
 use App\Repository\ResourceStockRepository;
 use App\Repository\SimulationEventRecordRepository;
 use App\Repository\TurnCommandRepository;
 use App\Repository\TurnSnapshotRepository;
 use App\Repository\WorldRepository;
 use App\Simulation\SimulationEventType;
+use App\Simulation\TurnBuildingCommand;
 use App\Simulation\TurnPlan;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -168,5 +171,86 @@ final class AdvanceTurnTest extends KernelTestCase
         self::assertSame(2, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
         self::assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_commands'));
         self::assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_snapshots'));
+    }
+
+    public function testRepairPersistsConditionAndChargesTheVersionedIdempotentTurn(): void
+    {
+        $world = self::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');
+        self::assertNotNull($world);
+        $colony = self::getContainer()->get(ColonyRepository::class)->findOneByWorldAndKey($world, 'outpost-7');
+        self::assertNotNull($colony);
+        $building = self::getContainer()->get(BuildingRepository::class)->findOneBy([
+            'colony' => $colony,
+            'key' => 'oxygen-generator-alpha',
+        ]);
+        self::assertInstanceOf(Building::class, $building);
+        $building->setOperations(true, 40, $building->getPriority(), 2);
+        $this->entityManager->flush();
+
+        $service = self::getContainer()->get(AdvanceTurn::class);
+        $plan = new TurnPlan(120, [new TurnBuildingCommand('oxygen-generator-alpha', repair: true)]);
+        $first = $service->advance('peaceful-start', 'outpost-7', 0, 'repair-turn-1', $plan);
+        $retry = $service->advance('peaceful-start', 'outpost-7', 0, 'repair-turn-1', $plan);
+
+        self::assertSame($first->toArray(), $retry->toArray());
+        self::assertSame(120, $first->toArray()['resources']['metals']['consumption']);
+        self::assertSame(490, $first->toArray()['resources']['metals']['quantity']);
+        self::assertSame(100, $first->toArray()['buildings']['condition']['oxygen-generator-alpha']);
+
+        $this->entityManager->clear();
+        $world = self::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');
+        self::assertNotNull($world);
+        $colony = self::getContainer()->get(ColonyRepository::class)->findOneByWorldAndKey($world, 'outpost-7');
+        self::assertNotNull($colony);
+        $building = self::getContainer()->get(BuildingRepository::class)->findOneBy([
+            'colony' => $colony,
+            'key' => 'oxygen-generator-alpha',
+        ]);
+        self::assertInstanceOf(Building::class, $building);
+        self::assertSame(100, $building->getCondition());
+
+        $snapshot = self::getContainer()->get(TurnSnapshotRepository::class)->findOneByColonyAndTick($colony, 1);
+        self::assertNotNull($snapshot);
+        $oxygenGenerator = array_values(array_filter(
+            $snapshot->getBuildings(),
+            static fn (array $building): bool => $building['key'] === 'oxygen-generator-alpha',
+        ))[0];
+        self::assertSame(100, $oxygenGenerator['condition']);
+        self::assertSame(490, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'metals'"));
+    }
+
+    public function testUnaffordableRepairRollsBackBuildingAndTurnChanges(): void
+    {
+        $world = self::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');
+        self::assertNotNull($world);
+        $colony = self::getContainer()->get(ColonyRepository::class)->findOneByWorldAndKey($world, 'outpost-7');
+        self::assertNotNull($colony);
+        $building = self::getContainer()->get(BuildingRepository::class)->findOneBy([
+            'colony' => $colony,
+            'key' => 'oxygen-generator-alpha',
+        ]);
+        self::assertInstanceOf(Building::class, $building);
+        $building->setOperations(true, 40, $building->getPriority(), 2);
+        $metals = self::getContainer()->get(ResourceStockRepository::class)->findOneByColonyAndType($colony, ResourceType::METALS);
+        self::assertNotNull($metals);
+        $metals->setBalance(100, $metals->getCapacity());
+        $this->entityManager->flush();
+
+        try {
+            self::getContainer()->get(AdvanceTurn::class)->advance(
+                'peaceful-start',
+                'outpost-7',
+                0,
+                'repair-rejected-1',
+                new TurnPlan(120, [new TurnBuildingCommand('oxygen-generator-alpha', repair: true)]),
+            );
+            self::fail('An unaffordable repair should be rejected.');
+        } catch (InvalidArgumentException) {
+            self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+            self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_commands'));
+            self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_snapshots'));
+            self::assertSame(100, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'metals'"));
+            self::assertSame(40, (int) $this->connection->fetchOne("SELECT condition_percent FROM buildings WHERE building_key = 'oxygen-generator-alpha'"));
+        }
     }
 }

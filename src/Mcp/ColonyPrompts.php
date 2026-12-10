@@ -41,7 +41,7 @@ final class ColonyPrompts
     public function engineer(string $world_key, string $colony_key): array
     {
         return $this->message($world_key, $colony_key, <<<'PROMPT'
-            Act as the colony engineer. Inspect the current building list and next-turn power forecast. Identify power bottlenecks, disabled buildings, and recipe input shortages. Recommend priority or enablement changes only when supported by the current state. Construction costs 100 kilograms of metals per level, allows at most one building per turn, and the colony holds at most 32 buildings. Repairs and building wear are not implemented; do not claim to repair anything.
+            Act as the colony engineer. Inspect the current building list and next-turn power forecast. Identify power bottlenecks, disabled buildings, damaged buildings, and recipe input shortages. Recommend priority, enablement, repair, or construction actions only when supported by the current state and metal stock. Repair cost is (100 minus current condition) times building level in kilograms of metals; repaired buildings skip wear that turn. Construction costs 100 kilograms of metals per level, allows at most one building per turn, and the colony holds at most 32 buildings.
             PROMPT);
     }
 

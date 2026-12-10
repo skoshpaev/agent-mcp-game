@@ -36,7 +36,7 @@ final class AdvanceColonyTurnTool
     #[McpTool(
         name: 'advance_colony_turn',
         title: 'Advance colony by one turn',
-        description: 'Apply an authorized, versioned management plan and resolve exactly one fictional hour.',
+        description: 'Apply an authorized, versioned management plan, including building repairs and construction, and resolve one fictional hour.',
         annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false),
     )]
     #[Schema(additionalProperties: false)]
@@ -60,6 +60,7 @@ final class AdvanceColonyTurnTool
                     'key' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 64],
                     'enabled' => ['type' => 'boolean'],
                     'priority' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+                    'repair' => ['type' => 'boolean'],
                     'type' => ['type' => 'string', 'enum' => [
                         'habitat',
                         'solar_array',

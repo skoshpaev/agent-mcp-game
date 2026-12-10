@@ -7,11 +7,14 @@ namespace App\Tests\Integration;
 use App\Application\Scenario\ScenarioEvaluator;
 use App\Application\Scenario\ScenarioReplayService;
 use App\Application\Scenario\ScenarioSeeder;
+use App\Command\AdvanceTurnCommand;
 use App\Command\EvaluateColonyCommand;
 use App\Command\ListScenariosCommand;
 use App\Command\MissionControlStatusCommand;
 use App\Command\ReplayScenarioCommand;
 use App\Command\SeedScenarioCommand;
+use App\Entity\Building;
+use App\Repository\BuildingRepository;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -118,5 +121,31 @@ final class ScenarioWorkflowTest extends KernelTestCase
             '--run-key' => 'command',
         ]));
         self::assertStringContainsString('oxygen-shortage-command', $seedCommand->getDisplay());
+    }
+
+    public function testConsoleCanRepairBuildingThroughTheSharedTurnService(): void
+    {
+        $seed = self::getContainer()->get(ScenarioSeeder::class)->seed('peaceful-start', 'console-repair');
+        $building = self::getContainer()->get(BuildingRepository::class)->findOneBy([
+            'key' => 'oxygen-generator-alpha',
+        ]);
+        self::assertInstanceOf(Building::class, $building);
+        $building->setOperations(true, 75, $building->getPriority(), $building->getLevel());
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $command = new CommandTester(self::getContainer()->get(AdvanceTurnCommand::class));
+        self::assertSame(0, $command->execute([
+            'world-key' => $seed->worldKey,
+            'colony-key' => $seed->colonyKey,
+            'expected-version' => '0',
+            'idempotency-key' => 'console-repair-1',
+            'food-to-canteen' => '120',
+            '--repair' => ['oxygen-generator-alpha'],
+        ]));
+
+        $result = json_decode($command->getDisplay(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(100, $result['buildings']['condition']['oxygen-generator-alpha']);
+        self::assertSame(25, $result['resources']['metals']['consumption']);
+        self::assertSame(1, $result['world']['tick']);
     }
 }

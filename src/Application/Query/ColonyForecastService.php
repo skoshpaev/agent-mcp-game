@@ -110,6 +110,7 @@ final class ColonyForecastService
             'buildings' => [
                 'powered' => $outcome->poweredBuildingKeys,
                 'unpowered' => $outcome->unpoweredBuildingKeys,
+                'condition' => $outcome->buildingConditions,
             ],
             'events' => array_map(static fn ($event): array => [
                 'type' => $event->type->value,

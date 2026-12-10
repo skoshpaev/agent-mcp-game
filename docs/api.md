@@ -52,9 +52,9 @@ curl --fail --silent --show-error \
   http://127.0.0.1:8080/api/v1/worlds/peaceful-start/colonies/outpost-7/turns
 ```
 
-`expected_version` is a non-negative integer. `idempotency_key` is 1–64 safe ASCII characters. `food_to_canteen` is required and is measured in food points. `buildings` is optional and accepts at most 16 unique building commands. For an existing building, set `enabled`, `priority` (1–100, lower numbers receive power first), or both. For construction, provide a new `key`, supported `type`, and optional `level` (1–5). Construction costs 100 kg of metals per level; at most one building may be constructed per turn, and a colony may contain at most 32 buildings. New buildings can operate during the turn in which they are built.
+`expected_version` is a non-negative integer. `idempotency_key` is 1–64 safe ASCII characters. `food_to_canteen` is required and is measured in food points. `buildings` is optional and accepts at most 16 unique building commands. For an existing building, set `enabled`, `priority` (1–100, lower numbers receive power first), or both. Set `repair` to `true` to restore that building to full condition. Repair costs `(100 - condition) × level` kg of metals, is charged before production, and a repaired building does not accrue wear during that turn. Repairing a building already at full condition is rejected. For construction, provide a new `key`, supported `type`, and optional `level` (1–5). Construction costs 100 kg of metals per level; at most one building may be constructed per turn, and a colony may contain at most 32 buildings. New buildings can operate during the turn in which they are built. Repair and construction costs are checked together; insufficient metals reject and roll back the entire turn.
 
-The whole plan is validated and resolved in one PostgreSQL transaction. An accepted action stores its resulting state, event list, building-inclusive snapshot, and response. Repeating the same payload with the same world-scoped key returns the saved response without another turn. Reusing that key for another payload is rejected.
+The whole plan is validated and resolved in one PostgreSQL transaction. An accepted action stores its resulting state, event list, building-inclusive snapshot, and response, including a `buildings.condition` map of resulting condition by building key. Repeating the same payload with the same world-scoped key returns the saved response without another turn. Reusing that key for another payload is rejected.
 
 ## Errors
 
@@ -69,4 +69,4 @@ Errors use a stable JSON shape:
 }
 ```
 
-Unknown worlds and colonies return `404`. Invalid or out-of-range query parameters return `400` with code `invalid_query_parameter`. A page limit must be an integer from 1 to 100. Turn requests return `401` without a valid bearer token, `400` for malformed JSON, `409` for stale versions or conflicting idempotency keys, and `422` for invalid plans or insufficient construction resources. Unsupported content types return `415`; request bodies over 65,536 bytes return `413`.
+Unknown worlds and colonies return `404`. Invalid or out-of-range query parameters return `400` with code `invalid_query_parameter`. A page limit must be an integer from 1 to 100. Turn requests return `401` without a valid bearer token, `400` for malformed JSON, `409` for stale versions or conflicting idempotency keys, and `422` for invalid plans or insufficient repair or construction resources. Unsupported content types return `415`; request bodies over 65,536 bytes return `413`.

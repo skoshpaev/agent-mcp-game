@@ -17,7 +17,7 @@ help:
 		'smoke        Start services and verify PHP, Nginx, and PostgreSQL' \
 		'migrate      Apply pending PostgreSQL schema migrations' \
 		'seed         Create the deterministic Peaceful Start world when it is absent' \
-		'tick         Advance one turn: make tick WORLD=peaceful-start COLONY=outpost-7 VERSION=0 KEY=agent-1 FOOD=120' \
+		'tick         Advance one turn: make tick WORLD=peaceful-start COLONY=outpost-7 VERSION=0 KEY=agent-1 FOOD=120 [REPAIRS="oxygen-generator-alpha"]' \
 		'test-unit  Run domain invariant tests' \
 		'test-functional  Run Symfony HTTP functional tests' \
 		'test-integration  Run Doctrine persistence tests against the isolated test database' \
@@ -62,7 +62,7 @@ seed: migrate
 
 tick: up
 	@test -n "$(WORLD)" -a -n "$(COLONY)" -a -n "$(VERSION)" -a -n "$(KEY)" -a -n "$(FOOD)" || { printf '%s\n' 'Set WORLD, COLONY, VERSION, KEY, and FOOD.' >&2; exit 2; }
-	$(COMPOSE) exec -T php php bin/console app:turn:advance "$(WORLD)" "$(COLONY)" "$(VERSION)" "$(KEY)" "$(FOOD)"
+	$(COMPOSE) exec -T php php bin/console app:turn:advance "$(WORLD)" "$(COLONY)" "$(VERSION)" "$(KEY)" "$(FOOD)" $(foreach building,$(REPAIRS),--repair="$(building)")
 
 n8n-up: up
 	$(COMPOSE) --profile n8n up --detach n8n

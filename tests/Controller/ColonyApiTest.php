@@ -7,9 +7,11 @@ namespace App\Tests\Controller;
 use App\Application\Scenario\InitialColonySeeder;
 use App\Application\Turn\AdvanceTurn;
 use App\Application\Turn\TurnPlanFactory;
+use App\Entity\Building;
 use App\Entity\Colony;
 use App\Entity\World;
 use App\Enum\ResourceType;
+use App\Repository\BuildingRepository;
 use App\Repository\ColonyRepository;
 use App\Repository\ResourceStockRepository;
 use App\Repository\WorldRepository;
@@ -205,15 +207,23 @@ final class ColonyApiTest extends WebTestCase
             'idempotency_key' => 'agent-building-1',
             'food_to_canteen' => 120,
             'buildings' => [
-                ['key' => 'greenhouse-alpha', 'enabled' => false, 'priority' => 1],
+                ['key' => 'greenhouse-alpha', 'enabled' => false, 'priority' => 1, 'repair' => true],
             ],
         ];
+
+        $greenhouse = static::getContainer()->get(BuildingRepository::class)->findOneBy(['key' => 'greenhouse-alpha']);
+        self::assertInstanceOf(Building::class, $greenhouse);
+        $greenhouse->setOperations(true, 90, $greenhouse->getPriority(), $greenhouse->getLevel());
+        $this->entityManager->flush();
 
         $this->requestTurn($payload);
         self::assertResponseIsSuccessful();
         $firstResult = $this->responseData();
         self::assertSame(1, $firstResult['world']['version']);
         self::assertSame(false, $firstResult['plan']['buildings'][0]['enabled']);
+        self::assertTrue($firstResult['plan']['buildings'][0]['repair']);
+        self::assertSame(10, $firstResult['resources']['metals']['consumption']);
+        self::assertSame(100, $firstResult['buildings']['condition']['greenhouse-alpha']);
 
         $this->requestTurn($payload);
         self::assertResponseIsSuccessful();
@@ -231,6 +241,7 @@ final class ColonyApiTest extends WebTestCase
         $snapshotGreenhouse = array_values(array_filter($snapshot['buildings'], static fn (array $building): bool => $building['key'] === 'greenhouse-alpha'))[0];
         self::assertFalse($snapshotGreenhouse['enabled']);
         self::assertSame(1, $snapshotGreenhouse['priority']);
+        self::assertSame(100, $snapshotGreenhouse['condition']);
     }
 
     public function testAuthenticatedTurnCanConstructAndChargeMetals(): void
@@ -285,6 +296,41 @@ final class ColonyApiTest extends WebTestCase
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_snapshots'));
     }
 
+    public function testInsufficientMetalsRejectsRepairAndRollsBackSettings(): void
+    {
+        $world = static::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');
+        self::assertNotNull($world);
+        $colony = static::getContainer()->get(ColonyRepository::class)->findOneByWorldAndKey($world, 'outpost-7');
+        self::assertNotNull($colony);
+        $oxygenGenerator = static::getContainer()->get(BuildingRepository::class)->findOneBy([
+            'colony' => $colony,
+            'key' => 'oxygen-generator-alpha',
+        ]);
+        self::assertInstanceOf(Building::class, $oxygenGenerator);
+        $oxygenGenerator->setOperations(true, 40, $oxygenGenerator->getPriority(), 2);
+        $metals = static::getContainer()->get(ResourceStockRepository::class)->findOneByColonyAndType($colony, ResourceType::METALS);
+        self::assertNotNull($metals);
+        $metals->setBalance(100, $metals->getCapacity());
+        $this->entityManager->flush();
+
+        $this->requestTurn([
+            'expected_version' => 0,
+            'idempotency_key' => 'agent-repair-rejected',
+            'food_to_canteen' => 120,
+            'buildings' => [
+                ['key' => 'oxygen-generator-alpha', 'enabled' => false, 'repair' => true],
+            ],
+        ]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('invalid_turn_command', $this->responseData()['error']['code']);
+        self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+        self::assertSame(100, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'metals'"));
+        self::assertSame(40, (int) $this->connection->fetchOne("SELECT condition_percent FROM buildings WHERE building_key = 'oxygen-generator-alpha'"));
+        self::assertTrue((bool) $this->connection->fetchOne("SELECT is_enabled FROM buildings WHERE building_key = 'oxygen-generator-alpha'"));
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_snapshots'));
+    }
+
     public function testStaleAgentCommandReturnsConflict(): void
     {
         $this->requestTurn([
@@ -309,6 +355,15 @@ final class ColonyApiTest extends WebTestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         TurnPlanFactory::fromArray(['food_to_canteen' => 120, 'population' => 100]);
+    }
+
+    public function testTurnPlanFactoryRejectsNonBooleanRepairFlag(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        TurnPlanFactory::fromArray([
+            'food_to_canteen' => 120,
+            'buildings' => [['key' => 'oxygen-generator-alpha', 'repair' => 'yes']],
+        ]);
     }
 
     /** @param array<string, mixed> $payload */

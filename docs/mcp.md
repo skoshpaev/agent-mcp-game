@@ -12,9 +12,9 @@ To connect a compatible MCP client, choose Streamable HTTP and use `http://127.0
 
 `get_colony_events(world_key, colony_key, limit, before_id)` reads recent simulation events. `get_colony_history(world_key, colony_key, limit, before_tick)` reads saved turn snapshots.
 
-`forecast_colony_turn(world_key, colony_key, food_to_canteen)` simulates the next hour using current buildings and the proposed food allocation. It returns estimated stock changes, power allocation, food served, morale, and events without saving anything or advancing the clock. It does not include future scheduled events, which are not yet implemented.
+`forecast_colony_turn(world_key, colony_key, food_to_canteen)` simulates the next hour using current buildings and the proposed food allocation. It returns estimated stock changes, power allocation, resulting building condition, food served, morale, and events without saving anything or advancing the clock. It does not include future scheduled events, which are not yet implemented.
 
-`advance_colony_turn(world_key, colony_key, expected_version, idempotency_key, food_to_canteen, buildings)` applies one authorized management plan and advances exactly one hour. `buildings` may contain up to 16 unique settings or construction commands. The tool schema limits food allocation and building-command values; the shared game services perform final validation and resolution.
+`advance_colony_turn(world_key, colony_key, expected_version, idempotency_key, food_to_canteen, buildings)` applies one authorized management plan and advances exactly one hour. `buildings` may contain up to 16 unique settings, repairs, or construction commands. Set `repair: true` on an existing building command to restore it to full condition for `(100 - condition) × level` kg of metals. The tool schema limits food allocation and building-command values; the shared game services perform final validation and resolution.
 
 The first client invocation discovers the tool through the MCP protocol, then calls it:
 

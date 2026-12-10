@@ -17,6 +17,7 @@ final readonly class TurnBuildingCommand
         public ?int $priority = null,
         public ?BuildingType $constructionType = null,
         public int $level = 1,
+        public bool $repair = false,
     ) {
         $key = trim($key);
 
@@ -28,8 +29,12 @@ final readonly class TurnBuildingCommand
             throw new InvalidArgumentException('Building priority must be between 1 and 100.');
         }
 
-        if ($constructionType === null && $enabled === null && $priority === null) {
-            throw new InvalidArgumentException('A building command must change settings or construct a building.');
+        if ($constructionType === null && $enabled === null && $priority === null && !$repair) {
+            throw new InvalidArgumentException('A building command must change settings, repair, or construct a building.');
+        }
+
+        if ($constructionType !== null && $repair) {
+            throw new InvalidArgumentException('A building cannot be constructed and repaired in the same command.');
         }
 
         if ($constructionType === null && $level !== 1) {
@@ -53,15 +58,26 @@ final readonly class TurnBuildingCommand
         return $this->constructionType === null ? 0 : $this->level * 100;
     }
 
-    /** @return array{key: string, enabled: ?bool, priority: ?int, type: ?string, level: int} */
+    public function repairMetalCost(int $condition, int $level): int
+    {
+        return $this->repair ? (100 - $condition) * $level : 0;
+    }
+
+    /** @return array{key: string, enabled: ?bool, priority: ?int, type: ?string, level: int, repair?: true} */
     public function toArray(): array
     {
-        return [
+        $command = [
             'key' => $this->key,
             'enabled' => $this->enabled,
             'priority' => $this->priority,
             'type' => $this->constructionType?->value,
             'level' => $this->level,
         ];
+
+        if ($this->repair) {
+            $command['repair'] = true;
+        }
+
+        return $command;
     }
 }

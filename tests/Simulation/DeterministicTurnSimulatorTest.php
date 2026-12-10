@@ -13,6 +13,7 @@ use App\Simulation\DeterministicTurnSimulator;
 use App\Simulation\ResourceState;
 use App\Simulation\SimulationEventType;
 use App\Simulation\SimulationOutcome;
+use App\Simulation\TurnBuildingCommand;
 use App\Simulation\TurnPlan;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
@@ -99,6 +100,76 @@ final class DeterministicTurnSimulatorTest extends TestCase
 
         self::assertSame(297, $outcome->produced(ResourceType::FOOD));
         self::assertSame(8177, $outcome->resource(ResourceType::FOOD)->quantity);
+    }
+
+    public function testRepairRestoresConditionAndChargesMetalsBeforeProduction(): void
+    {
+        $state = $this->state(
+            conditionOverrides: ['oxygen-generator-alpha' => 40],
+            levelOverrides: ['oxygen-generator-alpha' => 2],
+        );
+        $plan = new TurnPlan(120, [new TurnBuildingCommand('oxygen-generator-alpha', repair: true)]);
+
+        self::assertArrayHasKey('repair', $plan->toArray()['buildings'][0]);
+
+        $outcome = $this->simulator()->resolve($state, $plan);
+
+        self::assertSame(100, $outcome->buildingConditions['oxygen-generator-alpha']);
+        self::assertSame(120, $outcome->consumed(ResourceType::METALS));
+        self::assertSame(490, $outcome->resource(ResourceType::METALS)->quantity);
+        self::assertSame(1828, $outcome->resource(ResourceType::OXYGEN)->quantity);
+    }
+
+    public function testNonRepairPlanSerializationPreservesExistingIdempotencyPayloads(): void
+    {
+        $plan = new TurnPlan(120, [new TurnBuildingCommand('habitat-alpha', enabled: false)]);
+
+        self::assertSame([
+            'key' => 'habitat-alpha',
+            'enabled' => false,
+            'priority' => null,
+            'type' => null,
+            'level' => 1,
+        ], $plan->toArray()['buildings'][0]);
+    }
+
+    public function testRepairingAnUnchangedBuildingIsRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->simulator()->resolve(
+            $this->state(),
+            new TurnPlan(120, [new TurnBuildingCommand('oxygen-generator-alpha', repair: true)]),
+        );
+    }
+
+    public function testRepairRestartsAZeroConditionBuildingForTheSameTurn(): void
+    {
+        $state = $this->state(conditionOverrides: ['oxygen-generator-alpha' => 0]);
+        $plan = new TurnPlan(120, [new TurnBuildingCommand('oxygen-generator-alpha', repair: true)]);
+
+        $outcome = $this->simulator()->resolve($state, $plan);
+
+        self::assertContains('oxygen-generator-alpha', $outcome->poweredBuildingKeys);
+        self::assertSame(100, $outcome->buildingConditions['oxygen-generator-alpha']);
+        self::assertSame(100, $outcome->consumed(ResourceType::METALS));
+        self::assertSame(510, $outcome->resource(ResourceType::METALS)->quantity);
+        self::assertSame(1808, $outcome->resource(ResourceType::OXYGEN)->quantity);
+    }
+
+    public function testRepairAndConstructionCostsAreCheckedTogether(): void
+    {
+        $state = $this->state(
+            quantityOverrides: ['metals' => 150],
+            conditionOverrides: ['oxygen-generator-alpha' => 40],
+            levelOverrides: ['oxygen-generator-alpha' => 2],
+        );
+        $plan = new TurnPlan(120, [
+            new TurnBuildingCommand('oxygen-generator-alpha', repair: true),
+            new TurnBuildingCommand('solar-array-beta', constructionType: BuildingType::SOLAR_ARRAY),
+        ]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->simulator()->resolve($state, $plan);
     }
 
     public function testShortagesReduceMoraleWithoutMakingStocksNegative(): void

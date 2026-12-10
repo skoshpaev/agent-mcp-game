@@ -25,7 +25,7 @@ The fixed baseline leaves a forecast power deficit. Before acting, evaluate the 
 docker compose exec -T php php bin/console app:scenario:evaluate energy-crisis-agent-demo outpost-7
 ```
 
-For the fresh replay, the forecast reports `NOT PASSED`: 36 energy units are unmet. A failed objective is a scenario result, not a transport or command failure.
+Use the forecast to confirm the current power deficit before acting. Building condition now changes on each powered turn, so the reported amount depends on the three replay turns and should be read from the live result.
 
 ## Submit an adaptive plan through MCP
 
@@ -48,7 +48,7 @@ First, protect the life-support loads and reduce optional power use. Keep the ca
 }
 ```
 
-Read the result, then evaluate again. In the verified run, the forecast deficit fell from 36 to 5 energy units. Build an additional solar array using the current version:
+Read the result, then evaluate again. Use the returned power deficit and enabled-building state to decide whether generation is still needed. Build an additional solar array using the current version when the forecast still fails:
 
 ```json
 {
@@ -63,7 +63,7 @@ Read the result, then evaluate again. In the verified run, the forecast deficit 
 }
 ```
 
-The new building costs 100 kg of metals and participates in that same turn. The next forecast passes all five objectives: oxygen, water, food, power for enabled buildings, and morale of at least 50.
+The new building costs 100 kg of metals and participates in that same turn. Run another forecast and confirm it passes oxygen, water, food, power for enabled buildings, and morale of at least 50.
 
 Finally, restore greenhouse and mining production after the power reserve is stable:
 
@@ -81,7 +81,7 @@ Finally, restore greenhouse and mining production after the power reserve is sta
 }
 ```
 
-The verified final state had all nine buildings powered, food production restored, morale 61, and no shortage events. Its next-turn forecast passed all five objectives with morale 62. A new MCP action requires the newly observed world version and a fresh idempotency key.
+Read the final state and confirm that enabled buildings are powered, food production is restored, and no shortage events remain. Check the next-turn forecast against all five objectives. A new MCP action requires the newly observed world version and a fresh idempotency key.
 
 ## Authorization and reproducibility
 

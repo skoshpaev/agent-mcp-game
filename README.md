@@ -67,7 +67,7 @@ Advance one turn from the console with an observed world version and a unique re
 make tick WORLD=peaceful-start COLONY=outpost-7 VERSION=0 KEY=operator-1 FOOD=120
 ```
 
-The command prints the server-calculated state, events, and resource flows. Use the returned version and a new key for the next turn. Repeating the exact request with the same key returns the saved result without advancing time twice. The application rejects stale versions and rolls back invalid actions. REST and MCP turn commands require the `COLONY_COMMAND_TOKEN` bearer token; the example value is for local development and must be replaced before sharing a deployment. Agents can change building priority or enablement, and construct one building per turn for 100 kg of metals per level.
+The command prints the server-calculated state, events, and resource flows. Use the returned version and a new key for the next turn. Repeating the exact request with the same key returns the saved result without advancing time twice. The application rejects stale versions and rolls back invalid actions. REST and MCP turn commands require the `COLONY_COMMAND_TOKEN` bearer token; the example value is for local development and must be replaced before sharing a deployment. Agents can change building priority or enablement, repair a building to condition 100 for `(100 - condition) × level` kg of metals, and construct one building per turn for 100 kg of metals per level. Pass `REPAIRS="oxygen-generator-alpha"` to `make tick` to repair that building in a Console turn.
 
 ## Scope
 

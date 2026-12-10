@@ -24,7 +24,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 15. n8n | Complete | Optional PostgreSQL-backed profile imports and runs a credential-free, read-only colony status workflow. |
 | 16. CI and hardening | Complete | PHPStan, PSR-12 style checks, Composer audit, Symfony and Compose lint, and PostgreSQL-backed GitHub Actions are configured. |
 | 17. Documentation and demonstration | Complete | Reproducible setup, API/MCP instructions, diagrams, adaptive crisis demonstration, and final end-to-end verification. |
-| 18. Building maintenance | In progress | Powered-building wear is implemented and persisted; validated repair actions remain. |
+| 18. Building maintenance | In progress | Powered-building wear and validated repair actions are implemented; the phase completion record remains. |
 
 ## Phase 0 — Repository foundation
 
@@ -493,16 +493,20 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 
 ### Progress and evidence
 
-- Status: in progress.
+- Status: implementation complete; phase boundary record pending the repair feature commit.
 - Implemented one-point wear after each powered turn. Updated condition is returned by the simulation, applied to persisted building state, included in the turn result, and saved in the historical snapshot.
-- `php bin/phpunit --testsuite Simulation`: passed; 7 tests and 38 assertions on host PHP 8.5.10.
-- `docker compose exec -T php php bin/phpunit tests/Integration/AdvanceTurnTest.php`: passed; 6 tests and 41 assertions on PHP 8.4.28.
+- Added repairs through REST and MCP turn plans and the Console command. Repairs restore condition to 100 at `(100 - condition) × level` kg of metals; the simulator validates combined repair/construction costs, skips wear for repaired buildings that turn, and rolls back unaffordable actions.
+- Added resulting building condition to turn results and read-only forecasts, included repair state in new idempotency payloads while preserving the old serialization for existing non-repair requests, and persisted repair results in PostgreSQL and snapshots.
+- `php bin/phpunit --testsuite Simulation`: passed; 12 tests and 51 assertions on host PHP 8.5.10.
+- `docker compose exec -T php php bin/phpunit`: passed; 54 tests and 433 assertions on PHP 8.4.28, including REST, MCP, Console, persistence, idempotency, and rollback.
 - `docker compose exec -T php composer analyse`: PHPStan level 6 passed with no errors.
-- `composer style:check`: passed; 0 of 88 files needed changes.
+- `docker compose exec -T php composer style:check`: passed; 0 of 88 files needed changes under PHP 8.4.28.
+- `docker compose exec -T php php bin/console app:turn:advance --help`: listed the repeatable `--repair=REPAIR` option.
+- `make -n tick WORLD=peaceful-start COLONY=outpost-7 VERSION=0 KEY=repair-check FOOD=120 REPAIRS="oxygen-generator-alpha water-extractor-alpha"`: passed; emitted two bounded `--repair` options.
 - `git diff --check`: passed.
-- Limitations: repairs are not implemented yet; the phase remains incomplete.
+- Limitation: the maintenance workshop does not reduce wear or repair costs. Scheduled events and threshold-based alerts remain unimplemented.
 - Blockers: none.
-- Next: add validated repair commands and verify REST, MCP, simulation, persistence, and rollback behavior.
+- Next: record the verified repair commit, complete Phase 18, then plan deterministic scheduled events and transition-based alerts.
 
 ## Phase completion record
 

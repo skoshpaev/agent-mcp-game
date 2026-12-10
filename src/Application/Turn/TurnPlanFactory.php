@@ -33,7 +33,7 @@ final class TurnPlanFactory
                 throw new InvalidArgumentException(sprintf('Building command %d must be a JSON object.', $index));
             }
 
-            self::rejectUnknownKeys($rawCommand, ['key', 'enabled', 'priority', 'type', 'level'], sprintf('building command %d', $index));
+            self::rejectUnknownKeys($rawCommand, ['key', 'enabled', 'priority', 'type', 'level', 'repair'], sprintf('building command %d', $index));
 
             if (!isset($rawCommand['key']) || !is_string($rawCommand['key'])) {
                 throw new InvalidArgumentException(sprintf('Building command %d requires a string key.', $index));
@@ -65,7 +65,13 @@ final class TurnPlanFactory
                 throw new InvalidArgumentException(sprintf('Building command %d level must be an integer.', $index));
             }
 
-            $commands[] = new TurnBuildingCommand($rawCommand['key'], $enabled, $priority, $constructionType, $level);
+            $repair = array_key_exists('repair', $rawCommand) ? $rawCommand['repair'] : false;
+
+            if (!is_bool($repair)) {
+                throw new InvalidArgumentException(sprintf('Building command %d repair must be a boolean.', $index));
+            }
+
+            $commands[] = new TurnBuildingCommand($rawCommand['key'], $enabled, $priority, $constructionType, $level, $repair);
         }
 
         return new TurnPlan($data['food_to_canteen'], $commands);

@@ -17,7 +17,43 @@ final class DeterministicTurnSimulator
     public function resolve(ColonySimulationState $state, TurnPlan $plan): SimulationOutcome
     {
         $resources = $state->resources();
-        $buildings = $state->buildings();
+        $buildingMap = [];
+
+        foreach ($state->buildings() as $building) {
+            $buildingMap[$building->key] = $building;
+        }
+
+        $repairedBuildingSet = [];
+        $repairCost = 0;
+
+        foreach ($plan->buildingCommands as $command) {
+            if (!$command->repair) {
+                continue;
+            }
+
+            $building = $buildingMap[$command->key] ?? null;
+
+            if ($building === null) {
+                throw new InvalidArgumentException(sprintf('Building "%s" does not exist and cannot be repaired.', $command->key));
+            }
+
+            if ($building->condition === 100) {
+                throw new InvalidArgumentException(sprintf('Building "%s" is already at full condition.', $command->key));
+            }
+
+            $repairCost += $command->repairMetalCost($building->condition, $building->level);
+            $repairedBuildingSet[$command->key] = true;
+            $buildingMap[$command->key] = new BuildingState(
+                $building->key,
+                $building->type,
+                $building->enabled,
+                100,
+                $building->priority,
+                $building->level,
+            );
+        }
+
+        $buildings = array_values($buildingMap);
         usort($buildings, static fn (BuildingState $left, BuildingState $right): int =>
             $left->priority <=> $right->priority ?: strcmp($left->key, $right->key));
 
@@ -29,19 +65,20 @@ final class DeterministicTurnSimulator
         $batteryDischargeLimit = 0;
         $batteryChargeLimit = 0;
         $constructionCost = $plan->constructionMetalCost();
+        $actionCost = $constructionCost + $repairCost;
         $metalStock = $resources[ResourceType::METALS->value];
 
-        if ($constructionCost > $metalStock->quantity) {
-            throw new InvalidArgumentException('Building construction exceeds the available metal stock.');
+        if ($actionCost > $metalStock->quantity) {
+            throw new InvalidArgumentException('Building actions exceed the available metal stock.');
         }
 
-        if ($constructionCost > 0) {
+        if ($actionCost > 0) {
             $resources[ResourceType::METALS->value] = new ResourceState(
                 ResourceType::METALS,
-                $metalStock->quantity - $constructionCost,
+                $metalStock->quantity - $actionCost,
                 $metalStock->capacity,
             );
-            $consumption[ResourceType::METALS->value] = $constructionCost;
+            $consumption[ResourceType::METALS->value] = $actionCost;
         }
 
         foreach ($buildings as $building) {
@@ -266,7 +303,7 @@ final class DeterministicTurnSimulator
         $buildingConditions = [];
 
         foreach ($buildings as $building) {
-            $buildingConditions[$building->key] = isset($poweredBuildingSet[$building->key])
+            $buildingConditions[$building->key] = isset($poweredBuildingSet[$building->key]) && !isset($repairedBuildingSet[$building->key])
                 ? max(0, $building->condition - 1)
                 : $building->condition;
         }

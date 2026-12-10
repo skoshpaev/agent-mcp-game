@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Controller;
 
 use App\Application\Scenario\InitialColonySeeder;
+use App\Entity\Building;
+use App\Repository\BuildingRepository;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -76,6 +78,7 @@ final class McpApiTest extends WebTestCase
         self::assertTrue($statusTool['annotations']['readOnlyHint']);
         $advanceTool = array_values(array_filter($toolDefinitions, static fn (array $tool): bool => $tool['name'] === 'advance_colony_turn'))[0];
         self::assertSame(16, $advanceTool['inputSchema']['properties']['buildings']['maxItems']);
+        self::assertSame('boolean', $advanceTool['inputSchema']['properties']['buildings']['items']['properties']['repair']['type']);
         self::assertTrue($advanceTool['annotations']['idempotentHint']);
 
         $worlds = $this->toolData($this->callTool($initialize, 3, 'list_worlds', []));
@@ -90,6 +93,11 @@ final class McpApiTest extends WebTestCase
         ]);
         self::assertSame(0, $this->toolData($status)['world']['tick']);
 
+        $greenhouse = static::getContainer()->get(BuildingRepository::class)->findOneBy(['key' => 'greenhouse-alpha']);
+        self::assertInstanceOf(Building::class, $greenhouse);
+        $greenhouse->setOperations(true, 95, $greenhouse->getPriority(), $greenhouse->getLevel());
+        static::getContainer()->get(EntityManagerInterface::class)->flush();
+
         $forecast = $this->toolData($this->callTool($initialize, 12, 'forecast_colony_turn', [
             'world_key' => 'peaceful-start',
             'colony_key' => 'outpost-7',
@@ -97,6 +105,7 @@ final class McpApiTest extends WebTestCase
         ]));
         self::assertSame(1, $forecast['forecast']['tick']);
         self::assertSame(120, $forecast['forecast']['food']['served']);
+        self::assertSame(94, $forecast['forecast']['buildings']['condition']['greenhouse-alpha']);
         self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
 
         $resources = $this->postMessage([
@@ -186,7 +195,7 @@ final class McpApiTest extends WebTestCase
             'expected_version' => 0,
             'idempotency_key' => 'mcp-turn-1',
             'food_to_canteen' => 0,
-            'buildings' => [['key' => 'greenhouse-alpha', 'priority' => 1]],
+            'buildings' => [['key' => 'greenhouse-alpha', 'priority' => 1, 'repair' => true]],
         ];
         $unauthorized = $this->callTool($initialize, 7, 'advance_colony_turn', $plan, expectSuccess: false);
         self::assertTrue($unauthorized['isError']);
@@ -200,6 +209,8 @@ final class McpApiTest extends WebTestCase
         $advanceData = $this->toolData($advanced);
         self::assertSame(1, $advanceData['world']['tick']);
         self::assertSame(1, $advanceData['world']['version']);
+        self::assertSame(100, $advanceData['buildings']['condition']['greenhouse-alpha']);
+        self::assertTrue($advanceData['plan']['buildings'][0]['repair']);
 
         $replayed = $this->callTool($initialize, 9, 'advance_colony_turn', $plan, $token);
         self::assertSame($advanceData, $this->toolData($replayed));
