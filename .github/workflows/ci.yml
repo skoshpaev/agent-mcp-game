@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: PHP 8.4 and PostgreSQL 17
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17.12-alpine3.25
+        env:
+          POSTGRES_DB: colony_zero
+          POSTGRES_USER: colony_zero
+          POSTGRES_PASSWORD: colony_zero_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U colony_zero -d colony_zero"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_ENV: test
+      APP_SECRET: ci-only-test-secret
+      COLONY_COMMAND_TOKEN: ci-only-test-token
+      DATABASE_URL: postgresql://colony_zero:colony_zero_ci@127.0.0.1:5432/colony_zero?charset=utf8
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: intl, mbstring, pdo_pgsql, zip, pcntl
+          coverage: none
+
+      - name: Validate Composer configuration
+        run: composer validate
+
+      - name: Install locked dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Audit locked dependencies
+        run: composer audit --locked
+
+      - name: Lint Symfony configuration
+        run: |
+          php bin/console lint:yaml config
+          php bin/console lint:container --env=test
+
+      - name: Validate Docker Compose profiles
+        run: |
+          docker compose --env-file .env.example config --quiet
+          docker compose --env-file .env.example --profile n8n config --quiet
+
+      - name: Create test database and run migrations
+        run: |
+          php bin/console doctrine:database:create --if-not-exists --env=test
+          php bin/console doctrine:migrations:migrate --no-interaction --env=test
+
+      - name: Run PHPUnit
+        run: vendor/bin/phpunit
+
+      - name: Run PHPStan
+        run: composer analyse
+
+      - name: Check PHP style
+        run: composer style:check
