@@ -24,7 +24,7 @@ services:
         - CMD-SHELL
         - >-
           php-fpm -t >/dev/null 2>&1 &&
-          php -r 'exit(extension_loaded("intl") && extension_loaded("pdo_pgsql") && extension_loaded("zip") && extension_loaded("opcache") ? 0 : 1);'
+          php -r 'exit(extension_loaded("intl") && extension_loaded("pdo_pgsql") && extension_loaded("zip") && function_exists("opcache_get_status") ? 0 : 1);'
       interval: 10s
       timeout: 5s
       retries: 5
