@@ -10,7 +10,7 @@ Colony Zero is a fictional, turn-based colony management simulation. It is desig
 ## Agent turn loop
 
 1. Read the colony state, inventories, buildings, alerts, and history.
-2. Choose a plan, including how much food to send to the canteen and which buildings should receive power first.
+2. Choose how much food to allocate to the canteen. Building priorities are currently fixed by the scenario.
 3. Submit one validated turn action.
 4. The simulation applies the plan and advances one fictional hour in a database transaction.
 5. Read the resulting state and decide what to do next.
@@ -19,7 +19,7 @@ Observation requests never advance the game. The simulation, rather than the age
 
 ## Project status
 
-Repository foundation, Docker infrastructure, Symfony 7.4, Doctrine persistence, and a reproducible starting colony are implemented and verified. Resolving agent turns comes next.
+Repository foundation, Docker infrastructure, Symfony 7.4, Doctrine persistence, a reproducible starting colony, and transactional turn resolution are implemented and verified. REST observation and MCP agent interfaces are next.
 
 ## Quick start
 
@@ -57,6 +57,14 @@ make test-simulation
 The integration target creates and migrates the isolated `colony_zero_test` database before running repository and database-constraint checks. The main database is not reset.
 
 `make seed` creates the fixed `peaceful-start` world and `outpost-7` colony when absent. Re-running it reports that the world exists and leaves its state unchanged.
+
+Advance one turn from the console with an observed world version and a unique request key:
+
+```sh
+make tick WORLD=peaceful-start COLONY=outpost-7 VERSION=0 KEY=operator-1 FOOD=120
+```
+
+The command prints the server-calculated state, events, and resource flows. Use the returned version and a new key for the next turn. Repeating the exact request with the same key returns the saved result without advancing time twice. The application rejects stale versions and rolls back invalid allocations. The current submitted action controls canteen food; broader building controls are planned.
 
 ## Scope
 

@@ -11,7 +11,7 @@ The first playable slice focuses on one world and one colony. Additional colonie
 The world advances in discrete turns. One turn is one fictional hour.
 
 1. **Observe:** inspect stocks, production and consumption rates, power budget, buildings, morale, alerts, and history. Observation does not advance time.
-2. **Plan:** choose an allocation for the next turn. The key explicit allocation is how many available food points go from storage to the canteen. The agent may also set bounded building priorities or enable/disable a building.
+2. **Plan:** choose an allocation for the next turn. The implemented action currently accepts how many available food points go from storage to the canteen. Building priority and enablement changes are planned; the starting scenario's building settings remain fixed for now.
 3. **Resolve:** submit one turn action. The server validates the plan, performs the power allocation, produces and consumes resources, updates condition and morale, records events and a snapshot, then advances the clock once.
 4. **Reassess:** inspect the committed result and make the next decision from the new state.
 
@@ -38,6 +38,8 @@ Each stock has a capacity. Production is capped at capacity; consumption and act
 The agent submits `food_to_canteen` as an integer number of food points for the next turn. It cannot allocate more than the colony has after that turn's production. The engine calculates demand as `population × 10` points. It consumes the smaller of allocation and demand, leaving any excess allocation in storage. Under-allocation or insufficient inventory creates a food-shortage event and reduces morale.
 
 The action selects a destination and an upper bound; it does not assert that people were fed. The server calculates the actual amount served and resulting morale. Water and oxygen demand are also derived from population and resolved by the server. Shortages never create negative stocks.
+
+The implemented turn service applies the food plan, resolves all current recipes and population needs, updates the world version and tick, and persists the resulting stocks, morale, events, snapshot, and idempotency response in one transaction. Scheduled events, wear, repairs, and threshold-based alerts are future mechanics.
 
 ## Buildings and power
 

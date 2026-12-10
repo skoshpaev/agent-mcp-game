@@ -29,6 +29,8 @@ flowchart LR
 
 Read requests, including multiple observations during one agent reasoning cycle, never advance time. The agent supplies intentions and allocations; it never supplies calculated production, consumption, morale, or resulting stock totals.
 
+The current transactional action accepts only canteen food allocation and is available through `app:turn:advance` / `make tick`. REST observations, MCP tools, building controls, scheduled events, and alerts are subsequent roadmap work.
+
 An agent-driven action advances one tick per accepted request. Bounded multi-tick console runs are an operator convenience and must use an explicit documented policy or replay the same validated plan; they are not the default MCP interaction.
 
 ## Module responsibilities

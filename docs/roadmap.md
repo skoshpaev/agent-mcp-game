@@ -12,7 +12,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 3. PostgreSQL and Doctrine | Complete | Doctrine ORM and versioned migrations persist worlds, colonies, resources, and buildings with database-enforced bounds. |
 | 4. Seeds and initial world | Complete | A fixed Peaceful Start world seeds 12 colonists, five bounded stocks, and all eight building types without overwriting existing state. |
 | 5. Core simulation rules | Complete | Pure integer-based rules resolve building recipes, power, life-support, canteen food, shortages, overflow, and morale. |
-| 6. Simulation engine | Not started | Resolve transactional deterministic turns, events, history, and execution modes. |
+| 6. Simulation engine | Complete | Resolve a validated turn atomically, persist events and snapshots, and expose one-shot Console execution. |
 | 7. Redis | Not started | Add rebuildable projections, cache invalidation, counters, locks, and event streams. |
 | 8. REST observation API | Not started | Expose real world state, history, analytics, and forecasts. |
 | 9. Game commands | Not started | Add validated repair, priority, enablement, construction, authorization, and idempotency. |
@@ -201,12 +201,30 @@ Implemented in small changes: pinned PHP 8.4-FPM image, Nginx smoke route, Compo
 
 ### Work
 
-- Apply accepted management plans inside deterministic, transactional turns with database concurrency protection.
-- Add scheduled events, snapshots, alerts, turn-based execution, and a bounded continuous loop.
+- Apply one accepted management plan inside a deterministic transaction with database concurrency protection.
+- Persist idempotency results, simulation events, and per-turn colony snapshots.
+- Expose one-shot turn execution; agents remain in control of when another turn begins.
 
 ### Acceptance criteria
 
 - A successful action advances the world once; failed actions roll back; concurrent requests cannot apply one tick twice; replay is deterministic.
+
+### Progress and evidence
+
+- Status: complete.
+- Added `AdvanceTurn`, which locks and refreshes the world row inside a PostgreSQL transaction, rejects paused worlds and stale versions, and serializes concurrent actions on that world.
+- Added a per-world idempotency key and payload digest. Repeating the same request returns its stored result; reusing the key for another payload is rejected.
+- Accepted food allocations now persist resource balances and per-turn flows, morale, the incremented tick and version, simulation events, a colony snapshot, and the command result in the same transaction.
+- Added `app:turn:advance` and `make tick`. Current agent actions control food sent to the canteen; building controls, scheduled events, wear, and alerts remain future work.
+- `php bin/phpunit --testsuite Integration`: passed; 10 integration tests and 74 assertions, including output persistence, event/snapshot records, idempotent replay, version conflicts, sequential turns, and rollback of invalid allocations.
+- `php bin/phpunit`: passed; 24 tests and 127 assertions.
+- PHP syntax checks for all files under `src`, `tests`, and `migrations`: passed.
+- `doctrine:schema:validate` in both `dev` and `test`: passed; `lint:container`, `lint:yaml config` (8 files), and `docker compose config --quiet`: passed.
+- Console smoke on the isolated `colony_zero_test` database: seeded the scenario, advanced version 0 to tick/version 1, and repeated the identical request; both invocations returned the same result. The temporary test scenario was deleted afterward.
+- The new migration was applied to both development and isolated test databases. All four local containers were healthy at the start of the phase.
+- Limitations: observation routes and MCP tools are not implemented yet; use the Console command to advance a turn.
+- Blockers: none for Phase 6.
+- Next: Phase 7, add rebuildable Redis projections and post-commit coordination.
 
 ## Phase 7 — Redis
 
