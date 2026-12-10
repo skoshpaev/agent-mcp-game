@@ -474,7 +474,7 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 - `composer audit --locked`: no security vulnerability advisories found. Symfony container lint passed.
 - The n8n profile and workflow were exercised in Phase 15: the imported, manually published read-only workflow returned the persisted colony state over HTTP 200. Redis remains out of scope by the user's explicit choice; PostgreSQL is the sole database.
 - Limitations: the example token is shared across agents; there are no per-agent identities or rate limits. The MCP host allowlist and local port bindings are for local use, not public exposure. Readiness checks application boot and does not probe PostgreSQL. No software license has been selected. Remote GitHub Actions CI has not run because no push or pull request was made.
-- Commits: the dependency-startup fix and Phase 17 documentation were committed locally; no push was performed.
+- Commits: `f96d7d9 build: install locked PHP dependencies before startup`; `2e66500 docs: document MCP agent crisis recovery`. Both are local; no push was performed.
 - Blockers: none for the documented local MVP.
 
 ## Phase completion record
