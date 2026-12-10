@@ -99,6 +99,79 @@ final class McpApiTest extends WebTestCase
         self::assertSame(120, $forecast['forecast']['food']['served']);
         self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
 
+        $resources = $this->postMessage([
+            'jsonrpc' => '2.0',
+            'id' => 13,
+            'method' => 'resources/list',
+            'params' => new \stdClass(),
+        ], $initialize['session_id'], $initialize['protocol_version']);
+        self::assertSame('colony://rulebook', $resources['message']['result']['resources'][0]['uri']);
+
+        $rulebook = $this->postMessage([
+            'jsonrpc' => '2.0',
+            'id' => 14,
+            'method' => 'resources/read',
+            'params' => ['uri' => 'colony://rulebook'],
+        ], $initialize['session_id'], $initialize['protocol_version']);
+        self::assertStringContainsString('Resource units', $rulebook['message']['result']['contents'][0]['text']);
+
+        $resourceTemplates = $this->postMessage([
+            'jsonrpc' => '2.0',
+            'id' => 20,
+            'method' => 'resources/templates/list',
+            'params' => new \stdClass(),
+        ], $initialize['session_id'], $initialize['protocol_version']);
+        self::assertSame(
+            'colony://worlds/{world_key}/colonies/{colony_key}/status',
+            $resourceTemplates['message']['result']['resourceTemplates'][0]['uriTemplate'],
+        );
+
+        $colonyResource = $this->postMessage([
+            'jsonrpc' => '2.0',
+            'id' => 21,
+            'method' => 'resources/read',
+            'params' => ['uri' => 'colony://worlds/peaceful-start/colonies/outpost-7/status'],
+        ], $initialize['session_id'], $initialize['protocol_version']);
+        self::assertSame('application/json', $colonyResource['message']['result']['contents'][0]['mimeType']);
+        $colonyState = json_decode($colonyResource['message']['result']['contents'][0]['text'], true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('outpost-7', $colonyState['colony']['key']);
+        self::assertSame(0, $colonyState['world']['tick']);
+
+        $prompts = $this->postMessage([
+            'jsonrpc' => '2.0',
+            'id' => 15,
+            'method' => 'prompts/list',
+            'params' => new \stdClass(),
+        ], $initialize['session_id'], $initialize['protocol_version']);
+        self::assertEqualsCanonicalizing([
+            'colony_commander',
+            'colony_engineer',
+            'colony_resource_manager',
+            'colony_crisis_manager',
+            'colony_evaluator',
+        ], array_column($prompts['message']['result']['prompts'], 'name'));
+
+        $commanderPrompt = null;
+        foreach (array_column($prompts['message']['result']['prompts'], 'name') as $index => $promptName) {
+            $prompt = $this->postMessage([
+                'jsonrpc' => '2.0',
+                'id' => 16 + $index,
+                'method' => 'prompts/get',
+                'params' => [
+                    'name' => $promptName,
+                    'arguments' => ['world_key' => 'peaceful-start', 'colony_key' => 'outpost-7'],
+                ],
+            ], $initialize['session_id'], $initialize['protocol_version']);
+            self::assertNotEmpty($prompt['message']['result']['messages']);
+
+            if ($promptName === 'colony_commander') {
+                $commanderPrompt = $prompt;
+            }
+        }
+        self::assertNotNull($commanderPrompt);
+        self::assertStringContainsString('get_colony_status', $commanderPrompt['message']['result']['messages'][0]['content']['text']);
+        self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+
         $invalid = $this->postMessage([
             'jsonrpc' => '2.0',
             'id' => 6,
