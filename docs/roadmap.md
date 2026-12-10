@@ -8,7 +8,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | --- | --- | --- |
 | 0. Repository foundation | Complete | Project instructions, scope, game loop, architecture, and roadmap are committed. |
 | 1. Infrastructure | Complete | Pinned services build, start healthy, and pass host and container smoke checks. |
-| 2. Symfony bootstrap | Not started | Add Symfony kernel, configuration, health routes, and initial tests. |
+| 2. Symfony bootstrap | Complete | Symfony 7.4 kernel, mission-control route, JSON health endpoints, console, and functional tests pass locally. |
 | 3. PostgreSQL and Doctrine | Not started | Add persistence, entities, migrations, constraints, and repository checks. |
 | 4. Seeds and initial world | Not started | Create reproducible world, colony, stocks, buildings, and scenarios. |
 | 5. Core simulation rules | Not started | Implement resource arithmetic, allocation, production, consumption, and invariants. |
@@ -92,6 +92,22 @@ Implemented in small changes: pinned PHP 8.4-FPM image, Nginx smoke route, Compo
 
 - Symfony serves through Nginx and Console runs.
 - Health endpoints return valid JSON and their functional tests pass.
+
+### Progress and evidence
+
+- Status: complete.
+- Added the Symfony 7.4 kernel, Composer manifest and lock file, runtime configuration, console entrypoint, and front controller. The root route returns the mission-control message; liveness and readiness return JSON.
+- `make test-functional`: passed; 3 tests and 15 assertions.
+- `composer validate --no-check-publish`: valid. Composer reports that no license is specified; the project license remains undecided.
+- `php bin/console lint:container`: passed.
+- `php bin/console lint:yaml config`: passed; all 6 YAML files are valid.
+- `make smoke`: passed with PHP 8.4.28, Composer 2.11.3, PostgreSQL and Redis ready, and Nginx health checks passing.
+- Host `curl` requests to `/`, `/health/live`, and `/health/ready`: all returned the expected JSON through Nginx.
+- `docker compose ps`: Nginx, PHP-FPM, PostgreSQL, and Redis all reported healthy.
+- Commit: `b85ecaa` `feat: bootstrap Symfony health endpoints`.
+- Limitations: readiness checks only the Symfony application; database and Redis dependency checks are deferred until they are integrated. No colony data or gameplay is implemented yet.
+- Blockers: none for Phase 2.
+- Next: configure Doctrine and PostgreSQL persistence in Phase 3.
 
 ## Phase 3 — PostgreSQL and Doctrine
 
