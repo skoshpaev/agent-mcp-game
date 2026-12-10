@@ -10,7 +10,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 1. Infrastructure | Complete | Pinned services build, start healthy, and pass host and container smoke checks. |
 | 2. Symfony bootstrap | Complete | Symfony 7.4 kernel, mission-control route, JSON health endpoints, console, and functional tests pass locally. |
 | 3. PostgreSQL and Doctrine | Complete | Doctrine ORM and versioned migrations persist worlds, colonies, resources, and buildings with database-enforced bounds. |
-| 4. Seeds and initial world | Not started | Create reproducible world, colony, stocks, buildings, and scenarios. |
+| 4. Seeds and initial world | Complete | A fixed Peaceful Start world seeds 12 colonists, five bounded stocks, and all eight building types without overwriting existing state. |
 | 5. Core simulation rules | Not started | Implement resource arithmetic, allocation, production, consumption, and invariants. |
 | 6. Simulation engine | Not started | Resolve transactional deterministic turns, events, history, and execution modes. |
 | 7. Redis | Not started | Add rebuildable projections, cache invalidation, counters, locks, and event streams. |
@@ -150,6 +150,23 @@ Implemented in small changes: pinned PHP 8.4-FPM image, Nginx smoke route, Compo
 ### Acceptance criteria
 
 - Repeated seed setup is reproducible and yields internally consistent population, storage, production, and building data.
+
+### Progress and evidence
+
+- Status: complete.
+- Added the deterministic `peaceful-start` world and `outpost-7` colony: 12 colonists, morale 75, tick 0, all five resources, and one enabled full-condition instance of each of the eight building types.
+- Seed stock quantities/capacities: oxygen 1,800/5,000; water 3,000/10,000; food 8,000/15,000; energy 1,000/3,000; metals 600/5,000. Units follow `docs/game-design.md`.
+- Added `app:world:seed` and `make seed`. The command applies pending migrations, creates the scenario only when its stable world key is absent, and reports a no-op when it already exists.
+- `make seed`: created the scenario in the local development database. Running `app:world:seed` again reported that the world exists and made no changes.
+- `make test-integration`: passed; 4 tests and 35 assertions, including exact stock/building contents and proof that repeat seeding preserves changed stock.
+- `php bin/phpunit`: passed; 11 tests and 54 assertions.
+- `doctrine:schema:validate` in both `dev` and `test`: passed.
+- `php bin/console lint:container`, `php bin/console lint:yaml config`, `composer validate --no-check-publish`, and `composer audit`: passed; Composer still warns that the project license is undecided, and reports no security advisories.
+- All four Docker services reported healthy.
+- Commit: `20589e8` `feat: seed the peaceful start colony`.
+- Limitations: the seed has no production recipes or event schedule yet; those values and the deterministic resource resolver are Phase 5 work.
+- Blockers: none for Phase 4.
+- Next: implement resource arithmetic, building recipes, energy allocation, and shortage rules in Phase 5.
 
 ## Phase 5 — Core simulation rules
 
