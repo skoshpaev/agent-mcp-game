@@ -21,7 +21,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 12. MCP action tools | Complete | Bearer-protected, versioned, idempotent turn actions work through MCP. |
 | 13. MCP resources and prompts | Complete | Publish the implemented rulebook, colony status template, and five reusable role prompts. |
 | 14. Scenarios and console | Complete | Seed five isolated scenarios, replay fixed plans idempotently, evaluate forecasts, and show persisted mission status. |
-| 15. n8n | Not started | Add an optional credential-free workflow export and verify import/execution where possible. |
+| 15. n8n | Complete | Optional PostgreSQL-backed profile imports and runs a credential-free, read-only colony status workflow. |
 | 16. CI and hardening | Not started | Add automated quality checks, security review, and CI configuration. |
 | 17. Documentation and demonstration | Not started | Finish reproducible setup, API/MCP instructions, diagrams, and full verification. |
 
@@ -408,11 +408,21 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 
 ### Work
 
-- Add optional profile, credential-free workflow exports, import instructions, and a non-LLM workflow where practical.
+- Added the pinned `n8nio/n8n:3.5.6` service behind the optional `n8n` profile. It uses PostgreSQL schema `n8n`, a persistent `n8n_data` volume, and a loopback-only host port.
+- Added a credential-free webhook-to-REST observer workflow and `make n8n-up` / `make n8n-import` commands. The workflow does not call a model or mutate colony state.
+- Documented local import, publishing, invocation, and shutdown in the development guide.
 
 ### Acceptance criteria
 
 - n8n is optional; committed workflow JSON contains no secrets; import and actual execution results are recorded separately.
+- `make config`: passed after the optional profile was added.
+- `make n8n-up`: started `n8nio/n8n:3.5.6`; application, PostgreSQL, and Nginx dependencies were healthy.
+- `make n8n-import`: imported one workflow successfully.
+- `docker compose --profile n8n exec -T -u node n8n n8n publish:workflow --id=kdb3KU5w2FAHWTYl`: published the imported workflow.
+- `curl -fsS -i -X POST http://127.0.0.1:5678/webhook/colony-zero-status -H 'Content-Type: application/json' --data '{"world_key":"peaceful-start","colony_key":"outpost-7"}'`: returned HTTP 200 with the persisted `peaceful-start` / `outpost-7` observation.
+- The example has no credentials; the n8n port binds to `127.0.0.1`. The workflow is read-only and requires manual publication after import.
+- Commit: `090acdc feat: add optional n8n status workflow`.
+- Next: Phase 16, add CI and review hardening.
 
 ## Phase 16 — CI and hardening
 

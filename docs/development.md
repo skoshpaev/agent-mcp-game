@@ -37,6 +37,28 @@ docker compose exec -T php php bin/console app:mission:status energy-crisis-agen
 
 Scenario seeding never overwrites an existing world. Replay commands use fixed plans and idempotency keys; rerunning with the same scenario and run key returns prior results. Use a new run key to create an independent replay. The replay limit is 24 turns.
 
+## Optional n8n observer
+
+n8n is not required by the simulator or MCP server. Its optional Compose profile uses the existing PostgreSQL server in a separate `n8n` schema and keeps instance data and encryption keys in the `n8n_data` volume. No Redis service is used.
+
+Start n8n, import the example workflow, then open `http://127.0.0.1:5678`, review the imported draft, and publish it in the editor:
+
+```sh
+make n8n-up
+make n8n-import
+```
+
+The workflow is read-only: it accepts a world and colony key, fetches the persisted REST observation, and returns that JSON. After publishing, call it with:
+
+```sh
+curl --fail-with-body --silent --show-error \
+  -X POST http://127.0.0.1:5678/webhook/colony-zero-status \
+  -H 'Content-Type: application/json' \
+  --data '{"world_key":"peaceful-start","colony_key":"outpost-7"}'
+```
+
+Stop only the optional service with `docker compose --profile n8n stop n8n`; its PostgreSQL schema and named volume remain in place.
+
 ## Dependencies
 
 Before installing a dependency, verify its official package name, current supported version, PHP requirements, Symfony compatibility, transport/protocol constraints where relevant, and maintained status. Record known experimental limitations. Commit `composer.lock` with the dependency change.

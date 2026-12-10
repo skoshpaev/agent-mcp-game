@@ -76,3 +76,4 @@ The MVP is a modular PHP/Symfony application with PostgreSQL as its sole durable
 See [the roadmap](docs/roadmap.md), [game design](docs/game-design.md), and [architecture](docs/architecture.md).
 
 REST observations, turn commands, and pagination are documented in [the API guide](docs/api.md). MCP observation, forecast, authorization, and action tools are documented in [the MCP guide](docs/mcp.md).
+The optional read-only n8n status workflow is documented in [the development guide](docs/development.md#optional-n8n-observer).
