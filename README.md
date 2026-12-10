@@ -19,7 +19,7 @@ Observation requests never advance the game. The simulation, rather than the age
 
 ## Project status
 
-Repository foundation, Docker infrastructure, Symfony 7.4, Doctrine persistence, a reproducible starting colony, transactional turn resolution, REST observations, and authenticated REST turn commands are implemented and verified. MCP agent tools are next.
+Repository foundation, Docker infrastructure, Symfony 7.4, PostgreSQL persistence, a reproducible starting colony, transactional turn resolution, REST observations and commands, and a Streamable HTTP MCP server are implemented and verified. MCP clients can list worlds and colonies, inspect current state and history, forecast one turn, and submit an authenticated, versioned, idempotent action.
 
 ## Quick start
 
@@ -52,6 +52,7 @@ make test-functional
 make test-unit
 make test-integration
 make test-simulation
+make test-mcp
 ```
 
 The integration target creates and migrates the isolated `colony_zero_test` database before running repository and database-constraint checks. The main database is not reset.
@@ -64,7 +65,7 @@ Advance one turn from the console with an observed world version and a unique re
 make tick WORLD=peaceful-start COLONY=outpost-7 VERSION=0 KEY=operator-1 FOOD=120
 ```
 
-The command prints the server-calculated state, events, and resource flows. Use the returned version and a new key for the next turn. Repeating the exact request with the same key returns the saved result without advancing time twice. The application rejects stale versions and rolls back invalid actions. HTTP turn commands require the `COLONY_COMMAND_TOKEN` bearer token; the example value is for local development and must be replaced before sharing a deployment. Agents can change building priority or enablement, and construct one building per turn for 100 kg of metals per level.
+The command prints the server-calculated state, events, and resource flows. Use the returned version and a new key for the next turn. Repeating the exact request with the same key returns the saved result without advancing time twice. The application rejects stale versions and rolls back invalid actions. REST and MCP turn commands require the `COLONY_COMMAND_TOKEN` bearer token; the example value is for local development and must be replaced before sharing a deployment. Agents can change building priority or enablement, and construct one building per turn for 100 kg of metals per level.
 
 ## Scope
 
@@ -72,4 +73,4 @@ The MVP is a modular PHP/Symfony application with PostgreSQL as its sole durable
 
 See [the roadmap](docs/roadmap.md), [game design](docs/game-design.md), and [architecture](docs/architecture.md).
 
-REST observations, turn commands, and pagination are documented in [the API guide](docs/api.md).
+REST observations, turn commands, and pagination are documented in [the API guide](docs/api.md). MCP observation, forecast, authorization, and action tools are documented in [the MCP guide](docs/mcp.md).

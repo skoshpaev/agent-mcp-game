@@ -10,13 +10,13 @@
 
 ## Local environment
 
-The project targets PHP 8.4 and Symfony 7.4 LTS in Docker. PostgreSQL is the only state store. Local service ports must bind to loopback. An example file supplies local-only values, including the `COLONY_COMMAND_TOKEN` required by REST turn commands, and `make smoke` copies it to `.env` when needed. Replace local credentials before sharing a deployment. Never commit `.env` or real credentials.
+The project targets PHP 8.4 and Symfony 7.4 LTS in Docker. PostgreSQL is the only state store. Local service ports must bind to loopback. An example file supplies local-only values, including the `COLONY_COMMAND_TOKEN` required by REST and MCP turn commands, and `make smoke` copies it to `.env` when needed. Replace local credentials before sharing a deployment. Never commit `.env` or real credentials.
 
 `make smoke` creates `.env` from `.env.example` if it is missing, builds and starts the services, and checks PHP extensions, Composer, PostgreSQL readiness, and the Nginx routes. The root route and JSON health endpoints are served by Symfony.
 
 The verified host routes are `curl --fail --silent --show-error http://127.0.0.1:8080/`, `/health/live`, and `/health/ready`. Readiness currently confirms the Symfony kernel is available; it does not yet probe PostgreSQL. Apply schema changes with `make migrate`, then create the initial world with `make seed`. The seed command never overwrites an existing world. Run domain checks with `make test-unit`, HTTP checks with `make test-functional`, persistence checks with `make test-integration` (isolated `colony_zero_test` database), and pure simulation-rule checks with `make test-simulation`.
 
-Advance a food-only turn from Console with `make tick WORLD=peaceful-start COLONY=outpost-7 VERSION=0 KEY=operator-1 FOOD=120`. For agent commands, use the authenticated `POST /api/v1/worlds/{worldKey}/colonies/{colonyKey}/turns` route documented in [the API guide](api.md). `expected_version` must match the latest observation; reuse the same idempotency key only when retrying the identical request. Each accepted action advances one fictional hour.
+Advance a food-only turn from Console with `make tick WORLD=peaceful-start COLONY=outpost-7 VERSION=0 KEY=operator-1 FOOD=120`. Agents can use the MCP tools documented in [the MCP guide](mcp.md), or the authenticated `POST /api/v1/worlds/{worldKey}/colonies/{colonyKey}/turns` route documented in [the API guide](api.md). `expected_version` must match the latest observation; reuse the same idempotency key only when retrying the identical request. Each accepted action advances one fictional hour.
 
 ## Dependencies
 
@@ -36,4 +36,4 @@ The final verification plan is maintained in the supplied project specification 
 - Verify transaction rollback, concurrency, idempotency, and history where relevant.
 - Confirm REST, MCP, and Console call the same application service.
 
-The turn application service and one-shot Console command are implemented. Read-only REST observations are documented in `docs/api.md`; MCP transport and broader building-management actions remain future phases.
+REST, Console, and MCP now use the shared turn application service. `make test-mcp` exercises MCP initialization, discovery, tool-schema validation, read-only observation and forecast, bearer-token authorization, successful turn advancement, and idempotent replay against the isolated PostgreSQL test database.

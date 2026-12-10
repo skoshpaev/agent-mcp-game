@@ -16,9 +16,9 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 7. Redis | Out of scope | PostgreSQL covers durable state, idempotency, event history, and read projections for this MVP. |
 | 8. REST observation API | Complete | Expose PostgreSQL-backed world and colony state, events, and snapshots with bounded pagination. |
 | 9. Game commands | Complete | Authenticated, versioned, idempotent turn commands control building priority and enablement, and construct buildings using metals. |
-| 10. MCP foundation | Not started | Verify and configure the official compatible SDK and transport. |
-| 11. MCP observation tools | Not started | Expose tested read-only colony observations. |
-| 12. MCP action tools | Not started | Expose authorized, validated game commands. |
+| 10. MCP foundation | Complete | Official PHP SDK and Symfony Bundle expose a tested Streamable HTTP endpoint. |
+| 11. MCP observation tools | Complete | Bounded state, inventory, building, event, history, and deterministic forecast tools. |
+| 12. MCP action tools | Complete | Bearer-protected, versioned, idempotent turn actions work through MCP. |
 | 13. MCP resources and prompts | Not started | Publish mechanics, resources, and reusable agent prompts. |
 | 14. Scenarios and console | Not started | Add reproducible scenarios and mission-control commands. |
 | 15. n8n | Not started | Add an optional credential-free workflow export and verify import/execution where possible. |
@@ -285,7 +285,7 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 - Commit: `07f6d20` `feat: add authenticated building turn commands`.
 - Repairs remain deferred because building wear is not yet implemented.
 - Blockers: none for Phase 9.
-- Next: Phase 10, verify and add the official MCP SDK and transport.
+- Next: Phase 13, add MCP rulebook resources and reusable agent prompts.
 
 ## Phase 10 — MCP foundation
 
@@ -298,25 +298,64 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 
 - A compatible client initializes and discovers capabilities through the configured endpoint.
 
+### Progress and evidence
+
+- Status: complete.
+- Added the official `mcp/sdk` directly and the official Symfony MCP Bundle. Composer resolved `mcp/sdk` 0.9.0, `symfony/mcp-bundle` 0.15.0, and `nyholm/psr7` 1.8.3 for PHP 8.4 and Symfony 7.4.
+- The bundle's `composer.json` requires `mcp/sdk:^0.9`; SDK 0.10 is outside that range. Both SDK and Bundle are experimental before 1.0, documented in `docs/mcp.md`.
+- Configured Streamable HTTP at `/mcp`, localhost host validation, the bundle's file-backed protocol session store, and disabled STDIO. MCP session state is protocol-only; PostgreSQL remains the sole game-state store.
+- `make test-mcp`: passed the real bundle route's protocol initialization, negotiated session, capability discovery, and tool invocation against the isolated PostgreSQL test database.
+- `php bin/console debug:mcp`: listed all seven registered tools.
+- Host `curl` requests through Nginx returned HTTP 200 for `initialize` and `tools/list` on protocol `2025-11-25`, and for `server/discover`, `tools/list`, and `forecast_colony_turn` on stateless protocol `2026-07-28`.
+- `composer require mcp/sdk:^0.9 --no-interaction`: passed; Composer reported no security advisories.
+- Blockers: none for Phase 10.
+- Follow-on phases 11 and 12 are complete below.
+
 ## Phase 11 — MCP observation tools
 
 ### Work
 
-- Implement bounded, validated, read-only world, colony, resource, building, alert, event, energy, history, and forecast tools.
+- Expose bounded world and colony discovery, current status, events, snapshots, and a deterministic next-turn forecast.
+- Include inventory, energy, buildings, and event severity in observations; validate MCP inputs at the protocol boundary.
 
 ### Acceptance criteria
 
-- Tools are discoverable, invoke shared application services, return actual state, and reject invalid inputs.
+- Tools are discoverable, invoke shared query/simulation services, return persisted or calculated game state, and reject invalid inputs.
+- Forecasts do not persist changes or advance the world tick.
+
+### Progress and evidence
+
+- Status: complete.
+- Added `list_worlds`, `list_colonies`, `get_colony_status`, `get_colony_events`, `get_colony_history`, and `forecast_colony_turn`. Status includes all resource stocks and flows, including energy, plus building configuration. Event severity exposes current warning and critical events.
+- Forecasts run the same deterministic simulator against the current stocks and building settings. They report one proposed canteen allocation, stock flows, morale, power assignments, and events without changing persisted state. Scheduled future events are not implemented.
+- MCP JSON schemas bound page sizes, cursors, keys, and food allocations. Invalid page limits are rejected by the SDK before calling application services.
+- `make test-mcp`: passed; 1 test and 46 assertions, including each observation, the forecast's unchanged tick, and invalid schema rejection.
+- Blockers: none for Phase 11.
+- Follow-on phase 12 is complete below.
 
 ## Phase 12 — MCP action tools
 
 ### Work
 
-- Expose turn advancement and validated management commands with explicit authorization and expected-version/idempotency support.
+- Expose one-turn advancement and validated building settings/construction through the shared application command service.
+- Require a bearer token, expected version, and idempotency key.
 
 ### Acceptance criteria
 
 - Authorized actions persist exactly once; unauthorized actions fail; game rules cannot be bypassed.
+
+### Progress and evidence
+
+- Status: complete.
+- Added `advance_colony_turn` with a strict schema for non-negative food allocation and up to 16 building commands, including priority, enablement, supported type, and construction level.
+- REST and MCP share `CommandTokenVerifier`, `TurnPlanFactory`, and the transactional `AdvanceTurn` service. The MCP tool reads the bearer header from the active HTTP request; the token is not exposed as a model-supplied tool argument.
+- The turn still checks expected world version and world-scoped idempotency in PostgreSQL. Repeating the same request returns the stored result without advancing a second time.
+- `make test-mcp`: passed; verifies no-token rejection without state change, authorized turn advancement, and identical-key replay.
+- `docker compose exec -T php php bin/phpunit`: passed; 37 tests and 252 assertions.
+- `php bin/console lint:container`, `php bin/console lint:yaml config`, and `doctrine:schema:validate` in both `dev` and `test`: passed. `docker compose config --quiet` passed; Nginx, PHP-FPM, and PostgreSQL were healthy.
+- `composer validate --no-check-publish`: valid with the existing warning that no project license is selected. `composer audit`: no security advisories found.
+- Blockers: none for Phase 12.
+- Next: Phase 13, add MCP rulebook resources and reusable commander prompts.
 
 ## Phase 13 — MCP resources and prompts
 

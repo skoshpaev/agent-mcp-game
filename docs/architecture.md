@@ -18,9 +18,9 @@ flowchart LR
 
 ## Agent request and turn lifecycle
 
-1. An agent uses read-only tools to inspect current tick, world version, stock levels, production, energy allocation, buildings, alerts, and recent events.
-2. The agent chooses a plan. A plan may set the food quantity to send to the canteen and change allowed building priorities or enablement.
-3. The agent submits one authorized turn command with its expected world version and an idempotency key.
+1. An agent uses read-only MCP tools to inspect worlds, colonies, current stocks, buildings, event severities, and snapshots. It can forecast one turn with a proposed canteen allocation.
+2. The agent chooses a plan. A plan may set the food quantity to send to the canteen and change allowed building priorities or enablement, or construct one building.
+3. The agent submits one MCP or REST turn command with its bearer token, expected world version, and an idempotency key.
 4. The application validates the actor, colony, plan, available stock, limits, and expected version.
 5. The simulation acquires database-level protection, applies the plan, resolves one fictional hour, records events and a snapshot, increments the tick/version, and commits atomically.
 6. The action response includes the resolved tick, resulting version, state summary, and any rejected or adjusted allocations.
@@ -28,7 +28,7 @@ flowchart LR
 
 Read requests, including multiple observations during one agent reasoning cycle, never advance time. The agent supplies intentions and allocations; it never supplies calculated production, consumption, morale, or resulting stock totals.
 
-The current transactional action accepts only canteen food allocation and is available through `app:turn:advance` / `make tick`. Read-only REST observations are available; MCP tools, building controls, scheduled events, and alerts are subsequent roadmap work.
+REST and MCP commands share the same `TurnPlanFactory` and transactional `AdvanceTurn` service. Console can also advance one turn with the simpler food-allocation command. Scheduled events and threshold-based alerts remain future mechanics; event tools return the warning and critical simulation events the engine currently records.
 
 An agent-driven action advances one tick per accepted request. Bounded multi-tick console runs are an operator convenience and must use an explicit documented policy or replay the same validated plan; they are not the default MCP interaction.
 
@@ -53,7 +53,7 @@ One accepted turn uses a PostgreSQL transaction and a world row lock. The engine
 
 ## Agent interoperability
 
-MCP is the primary agent interface, while REST and Console expose the same use cases for humans, scripts, and operational work. The protocol layer describes tools and validates schemas; the application layer enforces authorization and game rules. No model provider or n8n installation is required for the simulation to run.
+MCP is the primary agent interface, while REST and Console expose the same use cases for humans, scripts, and operational work. The official PHP SDK and Symfony MCP Bundle provide protocol handling; tool schemas bound inputs, while shared application services enforce authorization and game rules. No model provider or n8n installation is required for the simulation to run.
 
 ## Initial repository layout
 
