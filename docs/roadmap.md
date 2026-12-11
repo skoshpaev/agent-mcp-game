@@ -552,6 +552,7 @@ Replace the prototype's eight building types with the 16 base modules and 12 ext
 - Status: in progress; the first data-model slice adds the requested raw-material and manufactured-resource vocabulary.
 - Prerequisites: PostgreSQL persistence, bounded resource stocks, deterministic scenario seeding, and the shared integer-based turn simulator are already implemented and passed their existing verification. No new package or infrastructure is needed for this slice.
 - Progress: added 12 resource types (`vegetables`, `grain`, `artificial_meat`, `starch`, `iron_ore`, `bioplastic`, `spare_parts`, `semiconductors`, `weapons`, `medicinal_plants`, `medical_kits`, and `robots`) alongside the prototype's five types. The migration widens the database check and creates empty 5,000-unit stocks for every existing colony. New scenario seeds and API projections include all 17 resources. Commit: `4f515d9` `feat: add Planetbase resource inventory`.
+- Progress: refactored the recipe contract and turn resolver to support multiple resource inputs and outputs, check all inputs before consuming any, and treat energy generation as recipe data. Existing prototype recipes keep their prior results; no multi-resource production recipe is enabled yet. Commit: `9bd14e9` `refactor: support multi-resource building recipes`.
 - Verification: `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction --env=test` passed and applied one migration; `docker compose exec -T php php bin/console doctrine:schema:validate --env=test` reported correct mappings and an in-sync schema; `docker compose exec -T php php bin/phpunit tests/Simulation/DeterministicTurnSimulatorTest.php` passed, 12 tests and 51 assertions; `docker compose exec -T php php bin/phpunit tests/Integration/ScenarioSeederTest.php` passed, 3 tests and 172 assertions; `docker compose exec -T php php bin/phpunit` passed, 58 tests and 579 assertions; `docker compose exec -T php composer analyse` passed with no errors; `docker compose exec -T php composer style:check` found 0 of 95 files needing changes; `docker compose exec -T php php -l migrations/Version20261211105900.php` reported no syntax errors; and `git diff --check` passed. `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction` applied the migration to the existing development database. A read-only query confirmed `outpost-7` retained its five old balances and has 12 new stocks at quantity 0 and capacity 5,000:
 
   ```sh
@@ -563,6 +564,8 @@ Replace the prototype's eight building types with the 16 base modules and 12 ext
   ORDER BY resource_type;
   SQL
   ```
+
+  The recipe refactor also passed `docker compose exec -T php php bin/phpunit` (60 tests, 583 assertions), `docker compose exec -T php composer analyse` (no errors), `docker compose exec -T php composer style:check` (0 of 96 files needed changes), and `git diff --check`.
 
 - Limitations: these resource stocks do not yet have building recipes or production flows. The eight-building catalogue and legacy canteen action remain in place until their replacement slices are implemented.
 - Blockers: none for the resource-vocabulary slice.
