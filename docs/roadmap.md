@@ -52,6 +52,19 @@ The owner replaced the original eight-building, aggregate-population prototype r
 - Known limitation: the React page was built and served, and its API routes were queried, but its rendered appearance was not reviewed in a browser.
 - Next: resume Phase 20 by implementing construction costs and operational recipes for the Planetbase-inspired catalogue.
 
+## Command Center readability and n8n coexistence — 2026-12-11
+
+- Raised dashboard body text to 18px and increased the smaller labels and controls to at least 15px; responsive overrides now stay at least 14px.
+- Removed `--remove-orphans` from the standard Compose startup so starting the core services cannot delete containers in optional profiles. `make n8n-up` now enables the n8n profile in the same build-and-start command.
+- `npm run build --prefix frontend`: passed; Vite produced the updated bundle.
+- `docker compose config --quiet` and `docker compose --env-file .env.example --profile n8n config --quiet`: passed.
+- `make n8n-up`: passed; the n8n profile started with the application and uses the configured `n8n_data` volume.
+- `make up`: passed while n8n was running; the n8n container remained running.
+- `make smoke`: passed; PostgreSQL, PHP-FPM, Nginx, the JSON health routes, and the dashboard route passed.
+- `docker compose --profile n8n exec -T n8n sh -ec 'wget -S -qO- http://127.0.0.1:5678/healthz >/dev/null'`: passed with HTTP 200.
+- n8n logs contain repeated `OAuth token request failed` messages, but the container starts and its health endpoint returns HTTP 200. This change addresses Compose profile removal; those OAuth log entries are a separate credential or external integration issue if a specific workflow is failing.
+- Existing `config/reference.php` and `.idea/` user changes remain untouched.
+
 ## Phase 0 — Repository foundation
 
 ### Acceptance criteria
