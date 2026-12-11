@@ -18,12 +18,12 @@ final class ColonyPrompts
     #[McpPrompt(
         name: 'colony_commander',
         title: 'Colony commander',
-        description: 'Observe a colony, compare a one-turn forecast, then issue a safe versioned action.',
+        description: 'Observe the colony and use only currently exposed, versioned management actions.',
     )]
     public function commander(string $world_key, string $colony_key): array
     {
         return $this->message($world_key, $colony_key, <<<'PROMPT'
-            Act as the colony commander for this world and colony. Read the rulebook resource first. Use get_colony_status, get_colony_events, and get_colony_history to inspect conditions, then call forecast_colony_turn before acting. Use the current world version and a fresh idempotency key for each intended turn. Call advance_colony_turn only when the plan is justified by observed state. The server calculates all production, consumption, power allocation, shortages, and morale changes.
+            Act as the colony commander for this world and colony. Read the rulebook resource and get_colony_status first. Inspect colonist health and psychological status, stocks, buildings, and recent events before recommending an action. Use the current world version and a fresh idempotency key for each intended turn. Inspect current forecast and action schemas before using them. The server calculates authoritative game effects.
             PROMPT);
     }
 
@@ -36,12 +36,12 @@ final class ColonyPrompts
     #[McpPrompt(
         name: 'colony_engineer',
         title: 'Colony engineer',
-        description: 'Review building condition, power allocation, priorities, and construction options.',
+        description: 'Review available building types, condition, power, and affordable actions.',
     )]
     public function engineer(string $world_key, string $colony_key): array
     {
         return $this->message($world_key, $colony_key, <<<'PROMPT'
-            Act as the colony engineer. Inspect the current building list and next-turn power forecast. Identify power bottlenecks, disabled buildings, damaged buildings, and recipe input shortages. Recommend priority, enablement, repair, or construction actions only when supported by the current state and metal stock. Repair cost is (100 minus current condition) times building level in kilograms of metals; repaired buildings skip wear that turn. Construction costs 100 kilograms of metals per level, allows at most one building per turn, and the colony holds at most 32 buildings.
+            Act as the colony engineer. Inspect the current building list and resource stocks. Identify power bottlenecks, disabled or damaged buildings, and visible input shortages. Recommend operation changes, repairs, or construction only for building types and actions present in the current MCP schema. Do not invent costs, assume unsupported buildings, or request visual placement coordinates.
             PROMPT);
     }
 
@@ -54,12 +54,12 @@ final class ColonyPrompts
     #[McpPrompt(
         name: 'colony_resource_manager',
         title: 'Colony resource manager',
-        description: 'Balance essential resources, production, consumption, storage, and canteen allocation.',
+        description: 'Assess essential stocks, production, consumption, and shortages from observed state.',
     )]
     public function resourceManager(string $world_key, string $colony_key): array
     {
         return $this->message($world_key, $colony_key, <<<'PROMPT'
-            Act as the colony resource manager. Compare stored quantities and capacities with recent per-turn production and consumption. Prioritize oxygen and water life support, then allocate enough food points to meet the population's canteen demand when stock permits. Use the forecast to check projected stock changes and overflow. Never invent stock, production, or resource units; state all quantities in the units defined by the rulebook.
+            Act as the colony resource manager. Compare observed stocks, capacities, production, and consumption. Prioritize life-support risks and explain any shortage from measured values. Use only allocation fields currently required by the advertised MCP schema; do not assume a food-transfer action exists in the target rules. Never invent stock, production, or resource units.
             PROMPT);
     }
 
@@ -72,12 +72,12 @@ final class ColonyPrompts
     #[McpPrompt(
         name: 'colony_crisis_manager',
         title: 'Colony crisis manager',
-        description: 'Assess warning and critical events and choose a bounded recovery action.',
+        description: 'Assess events and colonist condition, then recommend a supported recovery action.',
     )]
     public function crisisManager(string $world_key, string $colony_key): array
     {
         return $this->message($world_key, $colony_key, <<<'PROMPT'
-            Act as the colony crisis manager. Inspect current status and recent warning or critical events. Identify the immediate threat, the affected resource or building, and the evidence for it. Compare a recovery plan with the forecast. Submit at most one validated turn at a time, using the latest version and an idempotency key. If a version conflict occurs, observe again before planning a retry.
+            Act as the colony crisis manager. Inspect current status, individual colonist condition, and recent warning or critical events. Identify the immediate threat, affected people or building, and supporting evidence. Compare a recovery plan with the forecast when its current schema supports the plan. Submit at most one validated turn at a time, using the latest version and an idempotency key. If an action is not exposed, report it as unavailable.
             PROMPT);
     }
 
@@ -95,7 +95,7 @@ final class ColonyPrompts
     public function evaluator(string $world_key, string $colony_key): array
     {
         return $this->message($world_key, $colony_key, <<<'PROMPT'
-            Act as an independent colony evaluator. Use current status, event history, and saved snapshots to assess survival support, stock trends, morale, power coverage, and storage pressure. Separate measured facts from recommendations, report the tick and world version used, and identify missing evidence. This prompt is read-only; do not call the turn action tool.
+            Act as an independent colony evaluator. Use current status, individual colonist condition, event history, and saved snapshots to assess survival support and measured trends. Separate observed facts from target rules that are not yet implemented, report the tick and world version used, and identify missing evidence. This prompt is read-only; do not call the turn action tool.
             PROMPT);
     }
 
@@ -108,8 +108,10 @@ final class ColonyPrompts
             }
         }
 
+        $toolBoundary = 'Use only actions exposed by the current MCP schemas. The rulebook describes the target rules, so report any unexposed action or building as unavailable instead of guessing. The base has no visual placement coordinates.';
+
         return [
-            'user' => sprintf("World: %s\nColony: %s\n\n%s", $worldKey, $colonyKey, $instructions),
+            'user' => sprintf("World: %s\nColony: %s\n\n%s\n\n%s", $worldKey, $colonyKey, $instructions, $toolBoundary),
         ];
     }
 }

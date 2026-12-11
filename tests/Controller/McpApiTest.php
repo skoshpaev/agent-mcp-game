@@ -165,6 +165,7 @@ final class McpApiTest extends WebTestCase
         ], array_column($prompts['message']['result']['prompts'], 'name'));
 
         $commanderPrompt = null;
+        $engineerPrompt = null;
         foreach (array_column($prompts['message']['result']['prompts'], 'name') as $index => $promptName) {
             $prompt = $this->postMessage([
                 'jsonrpc' => '2.0',
@@ -180,9 +181,19 @@ final class McpApiTest extends WebTestCase
             if ($promptName === 'colony_commander') {
                 $commanderPrompt = $prompt;
             }
+
+            if ($promptName === 'colony_engineer') {
+                $engineerPrompt = $prompt;
+            }
         }
         self::assertNotNull($commanderPrompt);
-        self::assertStringContainsString('get_colony_status', $commanderPrompt['message']['result']['messages'][0]['content']['text']);
+        $commanderInstructions = $commanderPrompt['message']['result']['messages'][0]['content']['text'];
+        self::assertStringContainsString('get_colony_status', $commanderInstructions);
+        self::assertStringContainsString('current MCP schemas', $commanderInstructions);
+        self::assertNotNull($engineerPrompt);
+        $engineerInstructions = $engineerPrompt['message']['result']['messages'][0]['content']['text'];
+        self::assertStringContainsString('visual placement coordinates', $engineerInstructions);
+        self::assertStringNotContainsString('100 kilograms of metals per level', $engineerInstructions);
         self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
 
         $invalid = $this->postMessage([

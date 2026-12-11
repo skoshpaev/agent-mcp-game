@@ -16,7 +16,7 @@ To connect a compatible MCP client, choose Streamable HTTP and use `http://127.0
 
 `advance_colony_turn(world_key, colony_key, expected_version, idempotency_key, food_to_canteen, buildings)` is the current prototype action and advances exactly one hour. Its canteen allocation and eight-building catalogue are being replaced in Phase 20; do not treat them as the final Planetbase-inspired rules. The tool schema limits current inputs, and the shared game service performs final validation and resolution.
 
-The read-only rulebook and colony status now describe the target rules and current colonists. The forecast, turn-action schema, and role prompts still contain prototype instructions until Phase 20; use only currently advertised building types and inputs, and check the roadmap for implemented functionality.
+The read-only rulebook and colony status describe the target rules and current colonists. The forecast and turn-action schema still use prototype fields until Phase 20; role prompts direct agents to use only currently advertised actions and building types.
 
 The first client invocation discovers the tool through the MCP protocol, then calls it:
 
