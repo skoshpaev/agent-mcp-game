@@ -59,6 +59,12 @@ The integration target creates and migrates the isolated `colony_zero_test` data
 
 `make seed` creates the fixed `peaceful-start` world and `outpost-7` colony when absent. Re-running it reports that the world exists and leaves its state unchanged.
 
+## Colony Command Center
+
+`make up` builds and serves the read-only React dashboard at [http://127.0.0.1:8080/command-center/](http://127.0.0.1:8080/command-center/). It reads the REST API from the same origin, refreshes colony state every 10 seconds, and never advances a turn. It does not send the command token to the browser or submit management actions.
+
+For frontend development, run `make frontend-install` once, start the backend with `make up`, then run `make frontend-dev` in another terminal and open [http://127.0.0.1:5173/](http://127.0.0.1:5173/). Vite forwards `/api` requests to the local backend at `127.0.0.1:8080`.
+
 To inspect and run the crisis scenarios, see [the scenario and mission-control commands](docs/development.md#scenarios-and-mission-control). Each run uses its own world key; scenario seeding does not reset an existing world.
 
 Advance one turn from the console with an observed world version and a unique request key:

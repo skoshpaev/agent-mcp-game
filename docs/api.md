@@ -13,6 +13,8 @@ The API is rooted at `/api/v1`. Observation calls read current state, events, an
 | `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/snapshots` | Read historical colony snapshots. |
 | `POST /api/v1/worlds/{worldKey}/colonies/{colonyKey}/turns` | Submit one authorized management plan and resolve one turn. |
 
+The read-only web dashboard is served at `/command-center/`. It calls only the `GET` observation endpoints above, so it needs no command token and cannot advance a turn.
+
 Example:
 
 ```sh

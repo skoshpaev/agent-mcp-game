@@ -34,6 +34,23 @@ The owner replaced the original eight-building, aggregate-population prototype r
 | 21. Survival and campaign outcomes | Planned | Simulate individual needs, health, psychological changes, deaths, defeat when all colonists die, and victory on Starport construction. |
 | 22. Weather, hazards, and alerts | Planned | Add storm power modifiers, meteorite damage without casualties, protective systems, forecasts, and transition alerts. |
 
+## Read-only Command Center — 2026-12-11
+
+- Status: implemented as an operator-facing extension; the simulation phases remain unchanged.
+- Added the React dashboard from the supplied design and connected its world, colony, state, event, and snapshot views to the existing read-only `/api/v1` endpoints. The browser sends no turn commands and needs no command token.
+- Nginx serves the built page at `/command-center/`; Vite uses a same-origin `/api` proxy for local development. The existing JSON root and health routes are preserved.
+- `docker compose config --quiet` and `docker compose --env-file .env.example --profile n8n config --quiet`: passed.
+- `docker compose build nginx`: passed; the pinned Node and Nginx stages installed the lockfile dependencies, built the bundle, and copied it into the serving image.
+- `npm ci --prefix frontend`: passed; locked frontend dependencies installed. npm reported that the optional `fsevents` install script was not approved; it is not needed on this platform.
+- `npm run build --prefix frontend`: passed with Vite 8.4.2; 15 modules transformed and the production bundle generated.
+- An isolated Nginx probe first returned `403` because the dashboard location inherited `index.php`; adding `index.html` to that location fixed it. `nginx -t`, the dashboard HTML request, and the built JavaScript request then passed inside the image.
+- Updated only the running Nginx service. Its Compose health check passed, and `docker compose exec -T nginx sh -ec 'wget -qO- http://127.0.0.1/command-center/ | grep -q "Colony Zero Command Center" && wget -qO /dev/null http://127.0.0.1/command-center/assets/index-Dllf4UpD.js && wget -qO- http://127.0.0.1/api/v1/worlds'`: passed; the page, bundle, and worlds endpoint were reachable.
+- `docker compose exec -T nginx sh -ec 'wget -qO- http://127.0.0.1/api/v1/worlds/peaceful-start/colonies; wget -qO- http://127.0.0.1/api/v1/worlds/peaceful-start/colonies/outpost-7; wget -qO- http://127.0.0.1/api/v1/worlds/peaceful-start/colonies/outpost-7/events; wget -qO- http://127.0.0.1/api/v1/worlds/peaceful-start/colonies/outpost-7/snapshots'`: passed; all four read-only endpoints returned JSON for the seeded colony. No turn command was sent.
+- `docker compose ps`: Nginx, PHP, and PostgreSQL were healthy; optional n8n remained running.
+- Direct host `curl` to port 8080 was blocked by the command sandbox; the same page and API requests succeeded from the Nginx container. No browser screenshot was taken.
+- Known limitation: the React page was built and served, and its API routes were queried, but its rendered appearance was not reviewed in a browser.
+- Next: resume Phase 20 by implementing construction costs and operational recipes for the Planetbase-inspired catalogue.
+
 ## Phase 0 — Repository foundation
 
 ### Acceptance criteria
