@@ -1,0 +1,2631 @@
+import React, { useState, useEffect, useCallback } from "react";
+const API = "/api/v1";
+const REFRESH_INTERVAL = 10000;
+const PAGE_SIZE = 25;
+const CSS = `
+  * {
+    box-sizing: border-box;
+  }
+  :root {
+    color-scheme: dark;
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+    background: #060a12;
+    color: #dce7f3;
+    font-synthesis: none;
+    --background: #060a12;
+    --panel: #0d1522;
+    --border: #213247;
+    --muted: #74899f;
+    --cyan: #53d8f5;
+    --green: #48d6a0;
+    --yellow: #f5bf62;
+    --red: #ff6b81;
+  }
+  body {
+    margin: 0;
+    min-width: 320px;
+  }
+  button, select, input {
+    font: inherit;
+  }
+  button, select {
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  button:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 3px;
+  }
+  .space-app {
+    min-height: 100vh;
+    background:
+      radial-gradient(
+        ellipse at 85% 0%,
+        rgba(22, 78, 120, 0.17),
+        transparent 45%
+      ),
+      radial-gradient(
+        ellipse at 0% 70%,
+        rgba(35, 27, 90, 0.12),
+        transparent 40%
+      ),
+      #060a12;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 18px 30px;
+    background: rgba(6, 10, 18, 0.94);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .brand-icon {
+    width: 43px;
+    height: 43px;
+    display: grid;
+    place-items: center;
+    font-size: 27px;
+    color: var(--cyan);
+    border: 1px solid #31566b;
+    background: #102331;
+    border-radius: 10px;
+    box-shadow: 0 0 25px #53d8f51a;
+  }
+  .brand-title {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 2px;
+  }
+  .brand-subtitle {
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .connection {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--muted);
+  }
+  .connection-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 12px var(--green);
+  }
+  .connection-dot.offline {
+    background: var(--red);
+    box-shadow: 0 0 12px var(--red);
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 235px minmax(0, 1fr);
+    min-height: calc(100vh - 80px);
+  }
+  .sidebar {
+    padding: 24px 16px;
+    background: rgba(10, 16, 26, 0.8);
+    border-right: 1px solid var(--border);
+  }
+  .sidebar-label {
+    margin: 20px 12px 12px;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .nav-button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 13px 14px;
+    margin: 5px 0;
+    background: transparent;
+    color: #91a4b9;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    text-align: left;
+    font-size: 13px;
+    transition: 0.15s;
+  }
+  .nav-button:hover {
+    background: #142131;
+    color: white;
+  }
+  .nav-button.active {
+    color: var(--cyan);
+    background: #102533;
+    border-color: #23495d;
+  }
+  .nav-icon {
+    width: 20px;
+    text-align: center;
+    font-size: 17px;
+  }
+  .sidebar-footer {
+    margin-top: 35px;
+    padding: 16px 12px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.9;
+  }
+  .main {
+    min-width: 0;
+    padding: 28px;
+  }
+  .toolbar {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .field label {
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
+  select, .button {
+    min-height: 39px;
+    padding: 10px 14px;
+    background: #101b29;
+    border: 1px solid #2a4056;
+    color: #dce7f3;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+  select {
+    min-width: 180px;
+  }
+  .button:hover:not(:disabled) {
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+  .button.primary {
+    background: #123443;
+    color: var(--cyan);
+    border-color: #2b6174;
+  }
+  .button.small {
+    min-height: 28px;
+    padding: 5px 9px;
+    font-size: 10px;
+  }
+  .toolbar-spacer {
+    flex: 1;
+  }
+  .checkbox {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: var(--muted);
+    min-height: 39px;
+  }
+  input[type="checkbox"] {
+    accent-color: var(--cyan);
+  }
+  .hero {
+    position: relative;
+    overflow: hidden;
+    min-height: 185px;
+    padding: 30px;
+    margin-bottom: 24px;
+    border: 1px solid #29445b;
+    border-radius: 12px;
+    background:
+      linear-gradient(
+        90deg,
+        #0e1c2c 0%,
+        #101d30 55%,
+        #101f36 100%
+      );
+  }
+  .hero-content {
+    position: relative;
+    z-index: 2;
+  }
+  .eyebrow {
+    color: var(--cyan);
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+  .hero h1 {
+    margin: 15px 0 8px;
+    font-size: clamp(26px, 4vw, 38px);
+    font-weight: 600;
+    letter-spacing: 1px;
+  }
+  .hero-description {
+    color: #8fa6bd;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    margin-top: 23px;
+    color: #8fa6bd;
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+  .hero-meta strong {
+    color: #e0f4ff;
+    margin-left: 6px;
+  }
+  .planet {
+    position: absolute;
+    right: 30px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 250px;
+    height: 250px;
+    border-radius: 50%;
+    opacity: 0.6;
+    background:
+      repeating-linear-gradient(
+        -18deg,
+        transparent 0px,
+        transparent 18px,
+        #7ab6ce12 20px,
+        transparent 27px
+      ),
+      radial-gradient(
+        circle at 30% 30%,
+        #6aabc6,
+        #24425f 35%,
+        #14243e 60%,
+        #080e19 80%
+      );
+    box-shadow:
+      0 0 70px #4587b322,
+      inset -30px -15px 60px #050a14;
+  }
+  .planet::after {
+    content: "";
+    position: absolute;
+    width: 360px;
+    height: 65px;
+    left: -55px;
+    top: 95px;
+    border: 1px solid #8ad8ee44;
+    border-radius: 50%;
+    transform: rotate(-22deg);
+  }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 15px;
+    margin-bottom: 26px;
+  }
+  .metric {
+    padding: 20px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    border-radius: 9px;
+    min-width: 0;
+  }
+  .metric-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+  }
+  .metric-icon {
+    color: var(--cyan);
+    font-size: 18px;
+  }
+  .metric-value {
+    margin: 16px 0 8px;
+    font-size: 30px;
+    font-weight: 600;
+    color: #edf7ff;
+    font-variant-numeric: tabular-nums;
+  }
+  .metric-description {
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .section {
+    margin-bottom: 28px;
+  }
+  .section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin-bottom: 15px;
+  }
+  .section-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .section-count {
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    overflow: hidden;
+  }
+  .resource-grid {
+    display: grid;
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(220px, 1fr)
+    );
+    gap: 13px;
+  }
+  .resource-card {
+    min-width: 0;
+    padding: 18px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+  }
+  .resource-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .resource-icon {
+    display: grid;
+    place-items: center;
+    width: 39px;
+    height: 39px;
+    border-radius: 8px;
+    background: #152a39;
+    border: 1px solid #28465b;
+    color: var(--cyan);
+    font-size: 21px;
+    flex-shrink: 0;
+  }
+  .resource-name {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+  .resource-subtitle {
+    margin-top: 5px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .resource-amount {
+    font-size: 25px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .resource-capacity {
+    font-size: 12px;
+    font-weight: normal;
+    color: var(--muted);
+  }
+  .progress-track {
+    width: 100%;
+    height: 5px;
+    background: #202e3d;
+    border-radius: 4px;
+    overflow: hidden;
+    margin: 12px 0;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.4s ease;
+  }
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .resource-flows {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-top: 14px;
+    margin-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+  }
+  .positive {
+    color: var(--green);
+  }
+  .negative {
+    color: var(--red);
+  }
+  .warning {
+    color: var(--yellow);
+  }
+  .muted {
+    color: var(--muted);
+  }
+  .cyan {
+    color: var(--cyan);
+  }
+  .table-wrap {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  th {
+    padding: 14px 16px;
+    background: #111e2d;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 15px 16px;
+    border-bottom: 1px solid #1b2a3a;
+  }
+  tr:last-child td {
+    border-bottom: none;
+  }
+  tbody tr:hover {
+    background: #12202d;
+  }
+  .person {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+  .avatar {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: #193343;
+    border: 1px solid #2c4e61;
+    color: var(--cyan);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .person-name {
+    font-weight: 600;
+  }
+  .person-key {
+    margin-top: 4px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border: 1px solid #314356;
+    border-radius: 4px;
+    background: #172330;
+    color: #9bb1c7;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .badge.green {
+    color: var(--green);
+    background: #123028;
+    border-color: #235143;
+  }
+  .badge.red {
+    color: var(--red);
+    background: #321d2a;
+    border-color: #5d2c40;
+  }
+  .badge.yellow {
+    color: var(--yellow);
+    background: #30291b;
+    border-color: #57472b;
+  }
+  .mini-progress {
+    min-width: 95px;
+    max-width: 140px;
+  }
+  .mini-progress .progress-track {
+    height: 4px;
+    margin: 6px 0 0;
+  }
+  .building-grid {
+    display: grid;
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(260px, 1fr)
+    );
+    gap: 14px;
+  }
+  .building-card {
+    padding: 19px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    min-width: 0;
+  }
+  .building-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .building-symbol {
+    font-size: 30px;
+    color: var(--cyan);
+  }
+  .building-name {
+    margin: 0 0 6px;
+    font-size: 14px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .building-type {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .building-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 18px 0;
+  }
+  .building-stat {
+    background: #101d2a;
+    padding: 11px;
+    border: 1px solid #1e3042;
+    border-radius: 5px;
+  }
+  .building-stat-label {
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .building-stat-value {
+    margin-top: 7px;
+    font-size: 17px;
+  }
+  .event {
+    display: flex;
+    align-items: start;
+    gap: 15px;
+    padding: 17px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .event:last-child {
+    border-bottom: none;
+  }
+  .event-marker {
+    width: 9px;
+    height: 9px;
+    margin-top: 5px;
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 10px #53d8f544;
+    flex-shrink: 0;
+  }
+  .event-marker.danger {
+    background: var(--red);
+  }
+  .event-marker.warn {
+    background: var(--yellow);
+  }
+  .event-content {
+    flex: 1;
+    min-width: 0;
+  }
+  .event-title {
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .event-message {
+    margin-top: 7px;
+    color: #8fa5bb;
+    font-size: 12px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  .event-meta {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 10px;
+  }
+  .pagination {
+    display: flex;
+    justify-content: center;
+    padding: 17px;
+  }
+  .empty {
+    padding: 35px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .error {
+    padding: 15px 18px;
+    margin-bottom: 20px;
+    color: #ff9baa;
+    background: #281622;
+    border: 1px solid #643044;
+    border-radius: 7px;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .loading {
+    padding: 35px;
+    text-align: center;
+    color: var(--cyan);
+    font-size: 13px;
+    letter-spacing: 2px;
+  }
+  .raw-json {
+    margin: 0;
+    padding: 20px;
+    overflow: auto;
+    max-height: 650px;
+    color: #91d7e5;
+    background: #080f19;
+    font-family: monospace;
+    font-size: 12px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: #03070cdd;
+    backdrop-filter: blur(7px);
+    display: grid;
+    place-items: center;
+    padding: 20px;
+  }
+  .modal {
+    width: min(720px, 100%);
+    max-height: 85vh;
+    overflow: auto;
+    background: #101a28;
+    border: 1px solid #36536a;
+    border-radius: 12px;
+    box-shadow: 0 20px 100px #0009;
+  }
+  .modal-header {
+    position: sticky;
+    top: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 20px;
+    background: #101a28;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-header h2 {
+    margin: 0;
+    font-size: 17px;
+  }
+  .modal-body {
+    padding: 20px;
+  }
+  .detail-row {
+    display: grid;
+    grid-template-columns: minmax(100px, 160px) 1fr;
+    gap: 15px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .detail-label {
+    color: var(--muted);
+    text-transform: capitalize;
+  }
+  .detail-value {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  .footer {
+    padding: 20px 0 0;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 1px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  @media (max-width: 1100px) {
+    .metrics {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .layout {
+      grid-template-columns: 190px minmax(0, 1fr);
+    }
+    .main {
+      padding: 20px;
+    }
+  }
+  @media (max-width: 760px) {
+    .layout {
+      display: block;
+    }
+    .sidebar {
+      display: flex;
+      overflow-x: auto;
+      gap: 6px;
+      padding: 10px;
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-label,
+    .sidebar-footer {
+      display: none;
+    }
+    .nav-button {
+      width: auto;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .topbar {
+      padding: 14px;
+    }
+    .brand-title {
+      font-size: 12px;
+    }
+    .brand-subtitle {
+      font-size: 8px;
+    }
+    .main {
+      padding: 14px;
+    }
+    .hero {
+      padding: 22px;
+    }
+    .planet {
+      right: -100px;
+      opacity: 0.25;
+    }
+    .metric {
+      padding: 14px;
+    }
+    .metric-value {
+      font-size: 24px;
+    }
+    .field {
+      flex: 1;
+    }
+    select {
+      min-width: 120px;
+      width: 100%;
+    }
+    .connection {
+      font-size: 9px;
+    }
+    .toolbar-spacer {
+      display: none;
+    }
+  }
+`;
+const NAVIGATION = [
+  { id: "overview", icon: "◈", label: "Overview" },
+  { id: "resources", icon: "⬡", label: "Resources" },
+  { id: "colonists", icon: "♙", label: "Colonists" },
+  { id: "buildings", icon: "▥", label: "Infrastructure" },
+  { id: "events", icon: "≋", label: "Event Log" },
+  { id: "snapshots", icon: "◷", label: "Snapshots" },
+  { id: "telemetry", icon: "⌘", label: "Raw Telemetry" },
+];
+const RESOURCE_ICONS = {
+  food: "✿",
+  water: "◉",
+  oxygen: "◎",
+  power: "ϟ",
+  energy: "ϟ",
+  electricity: "ϟ",
+  metals: "⬢",
+  metal: "⬢",
+  medicine: "✚",
+  medical_supplies: "✚",
+  bioplastics: "⬡",
+  ore: "◆",
+  spare_parts: "⚙",
+  fuel: "♨",
+};
+const BUILDING_ICONS = {
+  greenhouse: "✿",
+  solar_array: "☀",
+  solar_panel: "☀",
+  canteen: "◫",
+  habitat: "⌂",
+  dormitory: "⌂",
+  oxygen_generator: "◎",
+  water_extractor: "◉",
+  mine: "◆",
+  storage: "▣",
+  battery: "ϟ",
+  power_collector: "ϟ",
+  sick_bay: "✚",
+  factory: "⚙",
+  control_center: "◈",
+};
+function humanize(value) {
+  return String(value ?? "Unknown")
+    .replace(/[_-]/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+function formatNumber(value) {
+  if (value === null || value === undefined) {
+    return "—";
+  }
+  if (
+    typeof value === "number" &&
+    Number.isFinite(value)
+  ) {
+    return new Intl.NumberFormat("en-US", {
+      maximumFractionDigits: 2,
+    }).format(value);
+  }
+  return String(value);
+}
+function displayValue(value) {
+  if (value === null || value === undefined) {
+    return "—";
+  }
+  if (typeof value === "boolean") {
+    return value ? "Yes" : "No";
+  }
+  if (typeof value === "object") {
+    return JSON.stringify(value, null, 2);
+  }
+  return formatNumber(value);
+}
+function numeric(value) {
+  if (
+    value === null ||
+    value === undefined ||
+    value === "" ||
+    typeof value === "boolean"
+  ) {
+    return null;
+  }
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+function normalizeCollection(value) {
+  if (Array.isArray(value)) {
+    return value.map((item, index) => {
+      if (item && typeof item === "object") {
+        return item;
+      }
+      return {
+        key: String(item ?? index),
+        value: item,
+      };
+    });
+  }
+  if (value && typeof value === "object") {
+    return Object.entries(value).map(([key, item]) => {
+      if (
+        item &&
+        typeof item === "object" &&
+        !Array.isArray(item)
+      ) {
+        return {
+          key,
+          ...item,
+        };
+      }
+      return {
+        key,
+        value: item,
+      };
+    });
+  }
+  return [];
+}
+function extractList(response, key) {
+  if (Array.isArray(response)) {
+    return normalizeCollection(response);
+  }
+  return normalizeCollection(
+    response?.[key] ??
+    response?.items ??
+    response?.results ??
+    response?.data?.[key] ??
+    response?.data?.items ??
+    response?.data
+  );
+}
+function getKey(item) {
+  return (
+    item?.key ??
+    item?.world_key ??
+    item?.colony_key ??
+    item?.id
+  );
+}
+function getPage(response) {
+  return (
+    response?.page ??
+    response?.data?.page ??
+    {
+      has_more: false,
+      next_cursor: null,
+    }
+  );
+}
+function getTone(value) {
+  if (value === null || value === undefined) {
+    return "#74899f";
+  }
+  if (value <= 25) {
+    return "#ff6b81";
+  }
+  if (value <= 50) {
+    return "#f5bf62";
+  }
+  return "#48d6a0";
+}
+function errorMessage(error) {
+  return error?.message ?? "Unexpected error";
+}
+async function apiGet(path, params = {}, signal) {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) {
+      query.set(key, String(value));
+    }
+  });
+  const url =
+    `${API}${path}` +
+    (query.size ? `?${query.toString()}` : "");
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+    },
+    cache: "no-store",
+    signal,
+  });
+  const text = await response.text();
+  let data;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    throw new Error(
+      `Invalid JSON response (HTTP ${response.status})`
+    );
+  }
+  if (!response.ok) {
+    throw new Error(
+      data?.error?.message ??
+      `HTTP ${response.status}`
+    );
+  }
+  return data;
+}
+async function fetchAll(path, collection, signal) {
+  const items = [];
+  const seenCursors = new Set();
+  let cursor = null;
+  while (true) {
+    const response = await apiGet(
+      path,
+      {
+        limit: 100,
+        after: cursor,
+      },
+      signal
+    );
+    items.push(...extractList(response, collection));
+    const page = getPage(response);
+    if (
+      !page.has_more ||
+      page.next_cursor === null ||
+      page.next_cursor === undefined
+    ) {
+      break;
+    }
+    const next = String(page.next_cursor);
+    if (seenCursors.has(next)) {
+      throw new Error("API returned a repeated cursor.");
+    }
+    seenCursors.add(next);
+    cursor = next;
+  }
+  return items;
+}
+function ProgressBar({ value, color }) {
+  const percentage = numeric(value);
+  const width =
+    percentage === null
+      ? 0
+      : Math.max(0, Math.min(100, percentage));
+  return (
+    <div
+      className="progress-track"
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={
+        percentage === null ? undefined : width
+      }
+    >
+      <div
+        className="progress-fill"
+        style={{
+          width: `${width}%`,
+          background: color ?? getTone(percentage),
+        }}
+      />
+    </div>
+  );
+}
+function MiniProgress({ value }) {
+  const number = numeric(value);
+  if (number === null) {
+    return <span>{displayValue(value)}</span>;
+  }
+  return (
+    <div className="mini-progress">
+      <span style={{ color: getTone(number) }}>
+        {formatNumber(number)}%
+      </span>
+      <ProgressBar value={number} />
+    </div>
+  );
+}
+function Badge({ children, tone = "" }) {
+  return (
+    <span className={`badge ${tone}`}>
+      {children}
+    </span>
+  );
+}
+function Metric({
+  label,
+  value,
+  icon,
+  description,
+  color,
+}) {
+  return (
+    <div className="metric">
+      <div className="metric-label">
+        {label}
+        <span className="metric-icon">
+          {icon}
+        </span>
+      </div>
+      <div
+        className="metric-value"
+        style={color ? { color } : undefined}
+      >
+        {value}
+      </div>
+      <div className="metric-description">
+        {description}
+      </div>
+    </div>
+  );
+}
+function Section({
+  title,
+  count,
+  children,
+  action,
+}) {
+  return (
+    <section className="section">
+      <div className="section-heading">
+        <h2 className="section-title">
+          {title}
+        </h2>
+        <div className="section-count">
+          {count !== undefined && (
+            <span>{count} RECORDS </span>
+          )}
+          {action}
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+function Empty({ children }) {
+  return (
+    <div className="empty">
+      {children ?? "No records available."}
+    </div>
+  );
+}
+function ResourceCard({ resource, onDetails }) {
+  const key =
+    resource.key ??
+    resource.type ??
+    resource.name ??
+    "resource";
+  const quantity = numeric(
+    resource.quantity ??
+    resource.amount ??
+    resource.value
+  );
+  const capacity = numeric(
+    resource.capacity ??
+    resource.max_capacity
+  );
+  const flows =
+    resource.flows ??
+    resource.last_turn ??
+    resource.latest_flows ??
+    {};
+  const produced = numeric(
+    resource.produced ??
+    resource.production ??
+    resource.last_produced ??
+    flows.produced ??
+    flows.production
+  );
+  const consumed = numeric(
+    resource.consumed ??
+    resource.consumption ??
+    resource.last_consumed ??
+    flows.consumed ??
+    flows.consumption
+  );
+  const net = numeric(
+    resource.net ??
+    resource.delta ??
+    flows.net ??
+    flows.delta
+  ) ?? (
+    produced !== null && consumed !== null
+      ? produced - consumed
+      : null
+  );
+  const percentage =
+    capacity !== null &&
+    capacity > 0 &&
+    quantity !== null
+      ? (quantity / capacity) * 100
+      : null;
+  return (
+    <article className="resource-card">
+      <div className="resource-header">
+        <div className="resource-icon">
+          {RESOURCE_ICONS[key] ?? "⬡"}
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="resource-name">
+            {humanize(resource.name ?? key)}
+          </div>
+          <div className="resource-subtitle">
+            {resource.unit ?? "Resource storage"}
+          </div>
+        </div>
+        <button
+          className="button small"
+          onClick={() => onDetails(resource)}
+        >
+          ↗
+        </button>
+      </div>
+      <div className="resource-amount">
+        {formatNumber(quantity)}
+        <span className="resource-capacity">
+          {" / "}
+          {formatNumber(capacity)}
+          {resource.unit ? ` ${resource.unit}` : ""}
+        </span>
+      </div>
+      <ProgressBar value={percentage} />
+      <div className="progress-label">
+        <span>Storage utilization</span>
+        <span>
+          {percentage === null
+            ? "—"
+            : `${percentage.toFixed(1)}%`}
+        </span>
+      </div>
+      <div className="resource-flows">
+        <span className="positive">
+          IN {produced === null
+            ? "—"
+            : `+${formatNumber(produced)}`}
+        </span>
+        <span className="negative">
+          OUT {consumed === null
+            ? "—"
+            : `-${formatNumber(Math.abs(consumed))}`}
+        </span>
+        <span
+          className={
+            net === null
+              ? "muted"
+              : net >= 0
+                ? "positive"
+                : "negative"
+          }
+        >
+          NET {net === null
+            ? "—"
+            : `${net > 0 ? "+" : ""}${formatNumber(net)}`}
+        </span>
+      </div>
+    </article>
+  );
+}
+function Resources({ items, onDetails }) {
+  return (
+    <Section
+      title="Resource Inventory"
+      count={items.length}
+    >
+      {items.length === 0 ? (
+        <div className="panel">
+          <Empty>No resource telemetry available.</Empty>
+        </div>
+      ) : (
+        <div className="resource-grid">
+          {items.map((resource, index) => (
+            <ResourceCard
+              key={resource.key ?? index}
+              resource={resource}
+              onDetails={onDetails}
+            />
+          ))}
+        </div>
+      )}
+    </Section>
+  );
+}
+function Colonists({ items, onDetails }) {
+  return (
+    <Section
+      title="Colony Personnel"
+      count={items.length}
+    >
+      <div className="panel table-wrap">
+        {items.length === 0 ? (
+          <Empty>No colonist records available.</Empty>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Colonist</th>
+                <th>Profession</th>
+                <th>Health</th>
+                <th>Psychological state</th>
+                <th>Status</th>
+                <th>Profile</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((colonist, index) => {
+                const name =
+                  colonist.name ??
+                  colonist.key ??
+                  "Unknown";
+                const initials = String(name)
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((part) => part[0])
+                  .join("")
+                  .toUpperCase();
+                const health = numeric(
+                  colonist.health
+                );
+                const psychological =
+                  colonist.psychological_condition ??
+                  colonist.psychological_state ??
+                  colonist.mental_health ??
+                  colonist.morale;
+                const status =
+                  colonist.status ??
+                  colonist.derived_status ??
+                  (
+                    health === null
+                      ? "Unknown"
+                      : health <= 0
+                        ? "Deceased"
+                        : "Alive"
+                  );
+                const statusTone =
+                  health === null
+                    ? ""
+                    : health <= 0
+                      ? "red"
+                      : health <= 50
+                        ? "yellow"
+                        : "green";
+                return (
+                  <tr key={colonist.key ?? index}>
+                    <td>
+                      <div className="person">
+                        <div className="avatar">
+                          {initials}
+                        </div>
+                        <div>
+                          <div className="person-name">
+                            {name}
+                          </div>
+                          <div className="person-key">
+                            {colonist.key}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      {humanize(colonist.profession)}
+                    </td>
+                    <td>
+                      <MiniProgress
+                        value={colonist.health}
+                      />
+                    </td>
+                    <td>
+                      <MiniProgress
+                        value={psychological}
+                      />
+                    </td>
+                    <td>
+                      <Badge tone={statusTone}>
+                        {humanize(status)}
+                      </Badge>
+                    </td>
+                    <td>
+                      <button
+                        className="button small"
+                        onClick={() => onDetails(colonist)}
+                      >
+                        View dossier ↗
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </Section>
+  );
+}
+function Buildings({ items, onDetails }) {
+  return (
+    <Section
+      title="Colony Infrastructure"
+      count={items.length}
+    >
+      {items.length === 0 ? (
+        <div className="panel">
+          <Empty>No buildings registered.</Empty>
+        </div>
+      ) : (
+        <div className="building-grid">
+          {items.map((building, index) => {
+            const condition = numeric(
+              building.condition
+            );
+            const enabled = building.enabled;
+            return (
+              <article
+                className="building-card"
+                key={building.key ?? index}
+              >
+                <div className="building-header">
+                  <div className="building-symbol">
+                    {BUILDING_ICONS[building.type] ?? "▥"}
+                  </div>
+                  <Badge
+                    tone={
+                      enabled === true
+                        ? "green"
+                        : enabled === false
+                          ? "red"
+                          : ""
+                    }
+                  >
+                    {enabled === true
+                      ? "Enabled"
+                      : enabled === false
+                        ? "Disabled"
+                        : "Unknown"}
+                  </Badge>
+                </div>
+                <h3 className="building-name">
+                  {humanize(
+                    building.name ??
+                    building.key ??
+                    building.type
+                  )}
+                </h3>
+                <div className="building-type">
+                  {humanize(building.type)}
+                </div>
+                <div className="building-stats">
+                  <div className="building-stat">
+                    <div className="building-stat-label">
+                      Level
+                    </div>
+                    <div className="building-stat-value">
+                      {formatNumber(building.level)}
+                    </div>
+                  </div>
+                  <div className="building-stat">
+                    <div className="building-stat-label">
+                      Power priority
+                    </div>
+                    <div className="building-stat-value">
+                      {formatNumber(building.priority)}
+                    </div>
+                  </div>
+                </div>
+                <div className="progress-label">
+                  <span>Structural integrity</span>
+                  <span
+                    style={{ color: getTone(condition) }}
+                  >
+                    {condition === null
+                      ? "—"
+                      : `${formatNumber(condition)}%`}
+                  </span>
+                </div>
+                <ProgressBar value={condition} />
+                <button
+                  className="button small"
+                  style={{
+                    width: "100%",
+                    marginTop: 12,
+                  }}
+                  onClick={() => onDetails(building)}
+                >
+                  Building details ↗
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </Section>
+  );
+}
+function Events({
+  items,
+  page,
+  onMore,
+  loading,
+  onDetails,
+  preview = false,
+}) {
+  return (
+    <Section
+      title="Simulation Event Log"
+      count={items.length}
+    >
+      <div className="panel">
+        {items.length === 0 ? (
+          <Empty>No simulation events recorded.</Empty>
+        ) : (
+          items.map((event, index) => {
+            const type =
+              event.type ??
+              event.event_type ??
+              event.code ??
+              "Simulation event";
+            const severity = String(
+              event.severity ??
+              event.level ??
+              ""
+            ).toLowerCase();
+            const markerClass =
+              ["error", "critical", "danger"].includes(
+                severity
+              )
+                ? "danger"
+                : ["warning", "warn"].includes(severity)
+                  ? "warn"
+                  : "";
+            return (
+              <div
+                className="event"
+                key={event.id ?? index}
+              >
+                <div
+                  className={`event-marker ${markerClass}`}
+                />
+                <div className="event-content">
+                  <div className="event-title">
+                    {humanize(type)}
+                  </div>
+                  {event.message && (
+                    <div className="event-message">
+                      {displayValue(event.message)}
+                    </div>
+                  )}
+                  <div className="event-meta">
+                    {event.tick !== undefined && (
+                      <>TICK {event.tick} · </>
+                    )}
+                    {event.id !== undefined && (
+                      <>EVENT #{event.id} · </>
+                    )}
+                    {event.created_at ??
+                      event.timestamp ??
+                      ""}
+                  </div>
+                </div>
+                <button
+                  className="button small"
+                  onClick={() => onDetails(event)}
+                >
+                  Details ↗
+                </button>
+              </div>
+            );
+          })
+        )}
+        {!preview && page?.has_more && (
+          <div className="pagination">
+            <button
+              className="button"
+              disabled={loading}
+              onClick={onMore}
+            >
+              {loading
+                ? "Loading..."
+                : "Load older events ↓"}
+            </button>
+          </div>
+        )}
+      </div>
+    </Section>
+  );
+}
+function Snapshots({
+  items,
+  page,
+  onMore,
+  loading,
+  onDetails,
+}) {
+  return (
+    <Section
+      title="Historical Colony Snapshots"
+      count={items.length}
+    >
+      <div className="panel">
+        {items.length === 0 ? (
+          <Empty>No historical snapshots available.</Empty>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tick</th>
+                  <th>Version</th>
+                  <th>Population</th>
+                  <th>Morale</th>
+                  <th>Buildings</th>
+                  <th>Snapshot</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((snapshot, index) => {
+                  const state =
+                    snapshot.state ??
+                    snapshot.snapshot ??
+                    snapshot;
+                  const colony =
+                    state.colony ?? state;
+                  const buildings =
+                    state.buildings ??
+                    colony.buildings;
+                  return (
+                    <tr key={snapshot.tick ?? index}>
+                      <td className="cyan">
+                        #{formatNumber(
+                          snapshot.tick ??
+                          state.world?.tick ??
+                          state.tick
+                        )}
+                      </td>
+                      <td>
+                        {formatNumber(
+                          snapshot.version ??
+                          state.world?.version ??
+                          state.version
+                        )}
+                      </td>
+                      <td>
+                        {formatNumber(colony.population)}
+                      </td>
+                      <td>
+                        <MiniProgress
+                          value={colony.morale}
+                        />
+                      </td>
+                      <td>
+                        {buildings === undefined
+                          ? "—"
+                          : normalizeCollection(
+                              buildings
+                            ).length}
+                      </td>
+                      <td>
+                        <button
+                          className="button small"
+                          onClick={() => onDetails(snapshot)}
+                        >
+                          Inspect ↗
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {page?.has_more && (
+          <div className="pagination">
+            <button
+              className="button"
+              disabled={loading}
+              onClick={onMore}
+            >
+              {loading
+                ? "Loading..."
+                : "Load older snapshots ↓"}
+            </button>
+          </div>
+        )}
+      </div>
+    </Section>
+  );
+}
+function DetailModal({ data, onClose }) {
+  useEffect(() => {
+    if (!data) {
+      return;
+    }
+    const handleKey = (event) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      window.removeEventListener("keydown", handleKey);
+    };
+  }, [data, onClose]);
+  if (!data) {
+    return null;
+  }
+  const title =
+    data.name ??
+    data.key ??
+    data.type ??
+    data.event_type ??
+    (
+      data.tick !== undefined
+        ? `Snapshot #${data.tick}`
+        : "Telemetry details"
+    );
+  return (
+    <div
+      className="modal-backdrop"
+      onClick={onClose}
+    >
+      <div
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={String(title)}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="modal-header">
+          <h2>{humanize(title)}</h2>
+          <button
+            className="button small"
+            onClick={onClose}
+          >
+            Close ✕
+          </button>
+        </div>
+        <div className="modal-body">
+          {Object.entries(data).map(([key, value]) => (
+            <div className="detail-row" key={key}>
+              <div className="detail-label">
+                {humanize(key)}
+              </div>
+              <div className="detail-value">
+                {displayValue(value)}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+function deduplicate(items, getId) {
+  const seen = new Set();
+  return items.filter((item) => {
+    const id = getId(item);
+    if (id === undefined || id === null) {
+      return true;
+    }
+    const key = String(id);
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
+}
+export default function App() {
+  const [worlds, setWorlds] = useState([]);
+  const [colonies, setColonies] = useState([]);
+  const [worldKey, setWorldKey] = useState("");
+  const [colonyKey, setColonyKey] = useState("");
+  const [state, setState] = useState(null);
+  const [events, setEvents] = useState([]);
+  const [snapshots, setSnapshots] = useState([]);
+  const [eventPage, setEventPage] = useState(null);
+  const [snapshotPage, setSnapshotPage] = useState(null);
+  const [activeTab, setActiveTab] = useState("overview");
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [worldsLoading, setWorldsLoading] = useState(true);
+  const [coloniesLoading, setColoniesLoading] = useState(false);
+  const [stateLoading, setStateLoading] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [eventsLoading, setEventsLoading] = useState(false);
+  const [snapshotsLoading, setSnapshotsLoading] = useState(false);
+  const [worldsError, setWorldsError] = useState("");
+  const [coloniesError, setColoniesError] = useState("");
+  const [stateError, setStateError] = useState("");
+  const [historyError, setHistoryError] = useState("");
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [details, setDetails] = useState(null);
+  const [loadedStatePath, setLoadedStatePath] = useState("");
+  const [loadedHistoryPath, setLoadedHistoryPath] = useState("");
+  const basePath =
+    worldKey && colonyKey
+      ? `/worlds/${encodeURIComponent(worldKey)}` +
+        `/colonies/${encodeURIComponent(colonyKey)}`
+      : "";
+  const currentState =
+    loadedStatePath === basePath
+      ? state
+      : null;
+  const currentEvents =
+    loadedHistoryPath === basePath
+      ? events
+      : [];
+  const currentSnapshots =
+    loadedHistoryPath === basePath
+      ? snapshots
+      : [];
+  const closeDetails = useCallback(() => {
+    setDetails(null);
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadWorlds() {
+      setWorldsLoading(true);
+      setWorldsError("");
+      try {
+        const result = await fetchAll(
+          "/worlds",
+          "worlds",
+          controller.signal
+        );
+        if (controller.signal.aborted) {
+          return;
+        }
+        setWorlds(result);
+        setWorldKey((previous) => {
+          const exists = result.some(
+            (item) => String(getKey(item)) === previous
+          );
+          return exists
+            ? previous
+            : String(getKey(result[0]) ?? "");
+        });
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setWorldsError(errorMessage(error));
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setWorldsLoading(false);
+        }
+      }
+    }
+    loadWorlds();
+    return () => controller.abort();
+  }, [refreshKey]);
+  useEffect(() => {
+    if (!worldKey) {
+      setColonies([]);
+      setColonyKey("");
+      return;
+    }
+    const controller = new AbortController();
+    async function loadColonies() {
+      setColoniesLoading(true);
+      setColoniesError("");
+      try {
+        const result = await fetchAll(
+          `/worlds/${encodeURIComponent(worldKey)}/colonies`,
+          "colonies",
+          controller.signal
+        );
+        if (controller.signal.aborted) {
+          return;
+        }
+        setColonies(result);
+        setColonyKey((previous) => {
+          const exists = result.some(
+            (item) => String(getKey(item)) === previous
+          );
+          return exists
+            ? previous
+            : String(getKey(result[0]) ?? "");
+        });
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setColoniesError(errorMessage(error));
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setColoniesLoading(false);
+        }
+      }
+    }
+    loadColonies();
+    return () => controller.abort();
+  }, [worldKey, refreshKey]);
+  useEffect(() => {
+    if (!basePath) {
+      return;
+    }
+    const controller = new AbortController();
+    let inFlight = false;
+    async function loadState() {
+      if (inFlight) {
+        return;
+      }
+      inFlight = true;
+      setStateLoading(true);
+      try {
+        const result = await apiGet(
+          basePath,
+          {},
+          controller.signal
+        );
+        if (controller.signal.aborted) {
+          return;
+        }
+        setState(result);
+        setLoadedStatePath(basePath);
+        setLastUpdated(new Date());
+        setStateError("");
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setStateError(errorMessage(error));
+        }
+      } finally {
+        inFlight = false;
+        if (!controller.signal.aborted) {
+          setStateLoading(false);
+        }
+      }
+    }
+    loadState();
+    const interval = autoRefresh
+      ? setInterval(loadState, REFRESH_INTERVAL)
+      : null;
+    return () => {
+      controller.abort();
+      if (interval) {
+        clearInterval(interval);
+      }
+    };
+  }, [basePath, autoRefresh, refreshKey]);
+  useEffect(() => {
+    if (!basePath) {
+      return;
+    }
+    const controller = new AbortController();
+    async function loadHistory() {
+      setHistoryLoading(true);
+      setHistoryError("");
+      try {
+        const results = await Promise.allSettled([
+          apiGet(
+            `${basePath}/events`,
+            { limit: PAGE_SIZE },
+            controller.signal
+          ),
+          apiGet(
+            `${basePath}/snapshots`,
+            { limit: PAGE_SIZE },
+            controller.signal
+          ),
+        ]);
+        if (controller.signal.aborted) {
+          return;
+        }
+        const [eventResult, snapshotResult] = results;
+        const errors = [];
+        if (eventResult.status === "fulfilled") {
+          setEvents(
+            extractList(eventResult.value, "events")
+          );
+          setEventPage(getPage(eventResult.value));
+        } else {
+          setEvents([]);
+          setEventPage(null);
+          errors.push(
+            `Events: ${errorMessage(eventResult.reason)}`
+          );
+        }
+        if (snapshotResult.status === "fulfilled") {
+          setSnapshots(
+            extractList(snapshotResult.value, "snapshots")
+          );
+          setSnapshotPage(
+            getPage(snapshotResult.value)
+          );
+        } else {
+          setSnapshots([]);
+          setSnapshotPage(null);
+          errors.push(
+            `Snapshots: ${errorMessage(snapshotResult.reason)}`
+          );
+        }
+        setLoadedHistoryPath(basePath);
+        setHistoryError(errors.join(" | "));
+      } finally {
+        if (!controller.signal.aborted) {
+          setHistoryLoading(false);
+        }
+      }
+    }
+    loadHistory();
+    return () => controller.abort();
+  }, [basePath, refreshKey]);
+  const payload =
+    currentState?.data ??
+    currentState ??
+    {};
+  const world = payload.world ?? {};
+  const colony = payload.colony ?? {};
+  const colonists = normalizeCollection(
+    payload.colonists ??
+    colony.colonists
+  );
+  const inventory =
+    payload.inventory ??
+    colony.inventory ??
+    payload.resources ??
+    colony.resources;
+  const resources = normalizeCollection(
+    inventory?.resources ??
+    inventory
+  );
+  const buildings = normalizeCollection(
+    payload.buildings ??
+    colony.buildings
+  );
+  const population =
+    colony.population ??
+    payload.population ??
+    (
+      payload.colonists !== undefined ||
+      colony.colonists !== undefined
+        ? colonists.filter(
+            (person) => numeric(person.health) > 0
+          ).length
+        : null
+    );
+  const morale =
+    colony.morale ??
+    payload.morale;
+  const enabledBuildings = buildings.filter(
+    (building) => building.enabled === true
+  ).length;
+  const criticalResources = resources.filter(
+    (resource) => {
+      const quantity = numeric(
+        resource.quantity ??
+        resource.amount ??
+        resource.value
+      );
+      const capacity = numeric(
+        resource.capacity ??
+        resource.max_capacity
+      );
+      return (
+        quantity !== null &&
+        capacity !== null &&
+        capacity > 0 &&
+        quantity / capacity < 0.15
+      );
+    }
+  ).length;
+  async function loadMoreEvents() {
+    if (
+      eventsLoading ||
+      !basePath ||
+      loadedHistoryPath !== basePath ||
+      !eventPage?.has_more ||
+      eventPage.next_cursor == null
+    ) {
+      return;
+    }
+    setEventsLoading(true);
+    try {
+      const result = await apiGet(
+        `${basePath}/events`,
+        {
+          limit: PAGE_SIZE,
+          before_id: eventPage.next_cursor,
+        }
+      );
+      // Ignore results if the selected colony changed.
+      if (selectionRef.current !== basePath) {
+        return;
+      }
+      setEvents((previous) =>
+        deduplicate(
+          [
+            ...previous,
+            ...extractList(result, "events"),
+          ],
+          (event) => event.id
+        )
+      );
+      setEventPage(getPage(result));
+    } catch (error) {
+      if (selectionRef.current === basePath) {
+        setHistoryError(errorMessage(error));
+      }
+    } finally {
+      setEventsLoading(false);
+    }
+  }
+  async function loadMoreSnapshots() {
+    if (
+      snapshotsLoading ||
+      !basePath ||
+      loadedHistoryPath !== basePath ||
+      !snapshotPage?.has_more ||
+      snapshotPage.next_cursor == null
+    ) {
+      return;
+    }
+    setSnapshotsLoading(true);
+    try {
+      const result = await apiGet(
+        `${basePath}/snapshots`,
+        {
+          limit: PAGE_SIZE,
+          before_tick: snapshotPage.next_cursor,
+        }
+      );
+      if (selectionRef.current !== basePath) {
+        return;
+      }
+      setSnapshots((previous) =>
+        deduplicate(
+          [
+            ...previous,
+            ...extractList(result, "snapshots"),
+          ],
+          (snapshot) => snapshot.tick
+        )
+      );
+      setSnapshotPage(getPage(result));
+    } catch (error) {
+      if (selectionRef.current === basePath) {
+        setHistoryError(errorMessage(error));
+      }
+    } finally {
+      setSnapshotsLoading(false);
+    }
+  }
+  const selectionRef = React.useRef(basePath);
+  useEffect(() => {
+    selectionRef.current = basePath;
+  }, [basePath]);
+  const errors = [
+    worldsError,
+    coloniesError,
+    stateError,
+    historyError,
+  ].filter(Boolean);
+  const connected =
+    Boolean(currentState) &&
+    !stateError &&
+    !worldsError &&
+    !coloniesError;
+  const loading =
+    worldsLoading ||
+    coloniesLoading ||
+    stateLoading ||
+    historyLoading;
+  const selectedWorld = worlds.find(
+    (item) => String(getKey(item)) === worldKey
+  );
+  const selectedColony = colonies.find(
+    (item) => String(getKey(item)) === colonyKey
+  );
+  const colonyName =
+    colony.name ??
+    selectedColony?.name ??
+    humanize(colonyKey || "No colony selected");
+  const worldName =
+    world.name ??
+    selectedWorld?.name ??
+    humanize(worldKey || "Unknown world");
+  function renderOverview() {
+    return (
+      <>
+        <div className="hero">
+          <div className="planet" />
+          <div className="hero-content">
+            <div className="eyebrow">
+              Extraterrestrial colony monitoring
+            </div>
+            <h1>{colonyName}</h1>
+            <div className="hero-description">
+              {worldName} / Colony operations center
+            </div>
+            <div className="hero-meta">
+              <span>
+                WORLD
+                <strong>{worldKey}</strong>
+              </span>
+              <span>
+                COLONY
+                <strong>{colonyKey}</strong>
+              </span>
+              <span>
+                TICK
+                <strong>
+                  {formatNumber(world.tick)}
+                </strong>
+              </span>
+              <span>
+                VERSION
+                <strong>
+                  {formatNumber(world.version)}
+                </strong>
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="metrics">
+          <Metric
+            label="Population"
+            icon="♙"
+            value={formatNumber(population)}
+            description="Living colonists"
+          />
+          <Metric
+            label="Colony morale"
+            icon="♡"
+            value={
+              morale == null
+                ? "—"
+                : `${formatNumber(morale)}%`
+            }
+            description="Reported morale indicator"
+            color={getTone(numeric(morale))}
+          />
+          <Metric
+            label="Infrastructure"
+            icon="▥"
+            value={`${enabledBuildings}/${buildings.length}`}
+            description="Enabled / total buildings"
+          />
+          <Metric
+            label="Resource alerts"
+            icon="⚠"
+            value={criticalResources}
+            description="Resources below 15% capacity"
+            color={
+              criticalResources > 0
+                ? "#f5bf62"
+                : "#48d6a0"
+            }
+          />
+        </div>
+        <Resources
+          items={resources}
+          onDetails={setDetails}
+        />
+        <Buildings
+          items={buildings}
+          onDetails={setDetails}
+        />
+        <Colonists
+          items={colonists}
+          onDetails={setDetails}
+        />
+        <Events
+          items={currentEvents.slice(0, 5)}
+          onDetails={setDetails}
+          preview
+        />
+      </>
+    );
+  }
+  function renderContent() {
+    if (!basePath) {
+      return (
+        <div className="panel">
+          {loading ? (
+            <div className="loading">
+              ESTABLISHING CONNECTION...
+            </div>
+          ) : (
+            <Empty>
+              Select an available world and colony.
+            </Empty>
+          )}
+        </div>
+      );
+    }
+    if (!currentState) {
+      return (
+        <div className="panel">
+          {stateLoading ? (
+            <div className="loading">
+              RECEIVING COLONY TELEMETRY...
+            </div>
+          ) : (
+            <Empty>
+              Colony telemetry is unavailable.
+            </Empty>
+          )}
+        </div>
+      );
+    }
+    switch (activeTab) {
+      case "resources":
+        return (
+          <Resources
+            items={resources}
+            onDetails={setDetails}
+          />
+        );
+      case "colonists":
+        return (
+          <Colonists
+            items={colonists}
+            onDetails={setDetails}
+          />
+        );
+      case "buildings":
+        return (
+          <Buildings
+            items={buildings}
+            onDetails={setDetails}
+          />
+        );
+      case "events":
+        return (
+          <Events
+            items={currentEvents}
+            page={
+              loadedHistoryPath === basePath
+                ? eventPage
+                : null
+            }
+            loading={eventsLoading || historyLoading}
+            onMore={loadMoreEvents}
+            onDetails={setDetails}
+          />
+        );
+      case "snapshots":
+        return (
+          <Snapshots
+            items={currentSnapshots}
+            page={
+              loadedHistoryPath === basePath
+                ? snapshotPage
+                : null
+            }
+            loading={snapshotsLoading || historyLoading}
+            onMore={loadMoreSnapshots}
+            onDetails={setDetails}
+          />
+        );
+      case "telemetry":
+        return (
+          <Section
+            title="Raw API Telemetry"
+            action={
+              <button
+                className="button small"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(
+                      JSON.stringify(
+                        currentState,
+                        null,
+                        2
+                      )
+                    );
+                  } catch {
+                    setDetails(currentState);
+                  }
+                }}
+              >
+                Copy state JSON
+              </button>
+            }
+          >
+            <div className="panel">
+              <pre className="raw-json">
+                {JSON.stringify(
+                  {
+                    worlds,
+                    colonies,
+                    state: currentState,
+                    events: currentEvents,
+                    snapshots: currentSnapshots,
+                    pagination: {
+                      events: eventPage,
+                      snapshots: snapshotPage,
+                    },
+                  },
+                  null,
+                  2
+                )}
+              </pre>
+            </div>
+          </Section>
+        );
+      default:
+        return renderOverview();
+    }
+  }
+  return (
+    <div className="space-app">
+      <style>{CSS}</style>
+      <header className="topbar">
+        <div className="brand">
+          <div className="brand-icon">◈</div>
+          <div>
+            <div className="brand-title">
+              COLONY COMMAND
+            </div>
+            <div className="brand-subtitle">
+              Deep Space Operations Network
+            </div>
+          </div>
+        </div>
+        <div className="connection">
+          <span
+            className={
+              `connection-dot ${connected ? "" : "offline"}`
+            }
+          />
+          {connected
+            ? "TELEMETRY ONLINE"
+            : loading
+              ? "CONNECTING"
+              : "TELEMETRY OFFLINE"}
+        </div>
+      </header>
+      <div className="layout">
+        <aside className="sidebar">
+          <div className="sidebar-label">
+            Mission control
+          </div>
+          {NAVIGATION.map((item) => (
+            <button
+              key={item.id}
+              className={
+                `nav-button ${
+                  activeTab === item.id ? "active" : ""
+                }`
+              }
+              onClick={() => setActiveTab(item.id)}
+            >
+              <span className="nav-icon">
+                {item.icon}
+              </span>
+              {item.label}
+            </button>
+          ))}
+          <div className="sidebar-footer">
+            <div className="cyan">
+              OBSERVATION MODE
+            </div>
+            <div>Read-only access</div>
+            <div>REST API v1</div>
+            <div>Simulation time unaffected</div>
+          </div>
+        </aside>
+        <main className="main">
+          <div className="toolbar">
+            <div className="field">
+              <label htmlFor="world-select">
+                World
+              </label>
+              <select
+                id="world-select"
+                value={worldKey}
+                disabled={worldsLoading}
+                onChange={(event) => {
+                  setColonyKey("");
+                  setColonies([]);
+                  setWorldKey(event.target.value);
+                  setDetails(null);
+                  setStateError("");
+                  setHistoryError("");
+                }}
+              >
+                {worlds.length === 0 && (
+                  <option value="">
+                    No worlds
+                  </option>
+                )}
+                {worlds.map((item) => (
+                  <option
+                    key={getKey(item)}
+                    value={String(getKey(item))}
+                  >
+                    {item.name ??
+                      humanize(getKey(item))}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="colony-select">
+                Colony
+              </label>
+              <select
+                id="colony-select"
+                value={colonyKey}
+                disabled={
+                  coloniesLoading ||
+                  !worldKey
+                }
+                onChange={(event) => {
+                  setColonyKey(event.target.value);
+                  setDetails(null);
+                  setStateError("");
+                  setHistoryError("");
+                }}
+              >
+                {colonies.length === 0 && (
+                  <option value="">
+                    No colonies
+                  </option>
+                )}
+                {colonies.map((item) => (
+                  <option
+                    key={getKey(item)}
+                    value={String(getKey(item))}
+                  >
+                    {item.name ??
+                      humanize(getKey(item))}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="toolbar-spacer" />
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={autoRefresh}
+                onChange={(event) =>
+                  setAutoRefresh(event.target.checked)
+                }
+              />
+              Auto-refresh
+            </label>
+            <button
+              className="button primary"
+              disabled={loading}
+              onClick={() =>
+                setRefreshKey((previous) => previous + 1)
+              }
+            >
+              {loading
+                ? "Synchronizing..."
+                : "↻ Refresh telemetry"}
+            </button>
+          </div>
+          {errors.length > 0 && (
+            <div className="error" role="alert">
+              <strong>TELEMETRY WARNING</strong>
+              {errors.map((error, index) => (
+                <div key={index}>
+                  {error}
+                </div>
+              ))}
+            </div>
+          )}
+          {renderContent()}
+          <footer className="footer">
+            <span>
+              COLONY COMMAND SYSTEM / API V1
+            </span>
+            <span>
+              LAST STATE SYNC:{" "}
+              {lastUpdated
+                ? lastUpdated.toLocaleTimeString()
+                : "NOT CONNECTED"}
+            </span>
+          </footer>
+        </main>
+      </div>
+      <DetailModal
+        data={details}
+        onClose={closeDetails}
+      />
+    </div>
+  );
+}
