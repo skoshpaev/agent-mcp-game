@@ -9,6 +9,7 @@ use App\Application\Turn\AdvanceTurn;
 use App\Application\Turn\TurnPlanFactory;
 use App\Entity\Building;
 use App\Entity\Colony;
+use App\Entity\Colonist;
 use App\Entity\World;
 use App\Enum\ResourceType;
 use App\Repository\BuildingRepository;
@@ -56,10 +57,35 @@ final class ColonyApiTest extends WebTestCase
 
         self::assertSame(['key' => 'peaceful-start', 'name' => 'Peaceful Start', 'status' => 'running', 'tick' => 0, 'version' => 0], $data['world']);
         self::assertSame(['key' => 'outpost-7', 'name' => 'Outpost 7', 'population' => 12, 'morale' => 75], $data['colony']);
+        self::assertCount(12, $data['colonists']);
+        $ava = array_values(array_filter($data['colonists'], static fn (array $row): bool => $row['key'] === 'ava-chen'))[0];
+        self::assertSame('Ava Chen', $ava['name']);
+        self::assertSame('biologist', $ava['profession']);
+        self::assertSame('stable', $ava['psychological_status']);
         self::assertSame(8000, $data['resources']['food']['quantity']);
         self::assertSame(15000, $data['resources']['food']['capacity']);
         self::assertCount(8, $data['buildings']);
         self::assertSame('habitat-alpha', $data['buildings'][0]['key']);
+    }
+
+    public function testColonyPopulationAndPsychologicalStatusUseLivingColonistRecords(): void
+    {
+        $colonist = static::getContainer()->get(EntityManagerInterface::class)
+            ->getRepository(Colonist::class)
+            ->findOneBy(['key' => 'ava-chen']);
+        self::assertInstanceOf(Colonist::class, $colonist);
+        $colonist->setCondition(0, 10);
+        $this->entityManager->flush();
+
+        $this->client->request('GET', '/api/v1/worlds/peaceful-start/colonies/outpost-7');
+
+        self::assertResponseIsSuccessful();
+        $data = $this->responseData();
+        self::assertSame(11, $data['colony']['population']);
+
+        $deceased = array_values(array_filter($data['colonists'], static fn (array $row): bool => $row['key'] === 'ava-chen'))[0];
+        self::assertSame('deceased', $deceased['psychological_status']);
+        self::assertFalse($deceased['alive']);
     }
 
     public function testWorldAndColonyListsExposeStableKeys(): void
@@ -88,7 +114,9 @@ final class ColonyApiTest extends WebTestCase
         self::assertSame('outpost-7', $colonies['page']['next_cursor']);
 
         $this->client->request('GET', '/api/v1/worlds/peaceful-start/colonies?limit=1&after=outpost-7');
-        self::assertSame('outpost-8', $this->responseData()['items'][0]['key']);
+        $nextColony = $this->responseData()['items'][0];
+        self::assertSame('outpost-8', $nextColony['key']);
+        self::assertSame(0, $nextColony['population']);
     }
 
     public function testUnknownWorldReturnsStructuredNotFoundError(): void

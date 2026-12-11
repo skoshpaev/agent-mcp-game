@@ -12,7 +12,7 @@ final class ColonyRulebookResource
         uri: 'colony://rulebook',
         name: 'rulebook',
         title: 'Colony Zero rulebook',
-        description: 'Implemented colony units, buildings, turn order, resource rules, and agent boundaries.',
+        description: 'Current colony rules, target buildings, implementation status, and agent boundaries.',
         mimeType: 'text/markdown',
     )]
     public function __invoke(): string

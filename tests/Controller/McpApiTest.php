@@ -91,7 +91,10 @@ final class McpApiTest extends WebTestCase
             'world_key' => 'peaceful-start',
             'colony_key' => 'outpost-7',
         ]);
-        self::assertSame(0, $this->toolData($status)['world']['tick']);
+        $statusData = $this->toolData($status);
+        self::assertSame(0, $statusData['world']['tick']);
+        self::assertCount(12, $statusData['colonists']);
+        self::assertContains('ava-chen', array_column($statusData['colonists'], 'key'));
 
         $greenhouse = static::getContainer()->get(BuildingRepository::class)->findOneBy(['key' => 'greenhouse-alpha']);
         self::assertInstanceOf(Building::class, $greenhouse);

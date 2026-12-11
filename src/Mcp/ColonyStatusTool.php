@@ -19,7 +19,7 @@ final class ColonyStatusTool
     #[McpTool(
         name: 'get_colony_status',
         title: 'Get colony status',
-        description: 'Return the current persisted world, colony, resources, and buildings without advancing time.',
+        description: 'Return the current world, colony, colonist profiles, resources, and buildings without advancing time.',
         annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: false),
     )]
     public function __invoke(

@@ -6,10 +6,11 @@ namespace App\Entity;
 
 use App\Enum\ColonistProfession;
 use App\Enum\ColonistPsychologicalStatus;
+use App\Repository\ColonistRepository;
 use Doctrine\ORM\Mapping as ORM;
 use InvalidArgumentException;
 
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: ColonistRepository::class)]
 #[ORM\Table(name: 'colonists')]
 #[ORM\UniqueConstraint(name: 'uniq_colonists_colony_key', columns: ['colony_id', 'colonist_key'])]
 class Colonist

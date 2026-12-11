@@ -7,11 +7,13 @@ namespace App\Application\Query;
 use App\Application\Turn\TurnException\ColonyNotFound;
 use App\Application\Turn\TurnException\WorldNotFound;
 use App\Entity\Colony;
+use App\Entity\Colonist;
 use App\Entity\SimulationEventRecord;
 use App\Entity\TurnSnapshot;
 use App\Entity\World;
 use App\Enum\ResourceType;
 use App\Repository\ColonyRepository;
+use App\Repository\ColonistRepository;
 use App\Repository\SimulationEventRecordRepository;
 use App\Repository\TurnSnapshotRepository;
 use App\Repository\WorldRepository;
@@ -24,6 +26,7 @@ final class ColonyReadService
         private readonly EntityManagerInterface $entityManager,
         private readonly WorldRepository $worlds,
         private readonly ColonyRepository $colonies,
+        private readonly ColonistRepository $colonists,
         private readonly SimulationEventRecordRepository $events,
         private readonly TurnSnapshotRepository $snapshots,
     ) {
@@ -66,14 +69,29 @@ final class ColonyReadService
         $hasMore = count($rows) > $limit;
         $rows = array_slice($rows, 0, $limit);
         $last = $rows === [] ? null : $rows[array_key_last($rows)];
+        $colonyIds = [];
+
+        foreach ($rows as $colony) {
+            $id = $colony->getId();
+
+            if ($id !== null) {
+                $colonyIds[] = $id;
+            }
+        }
+
+        $livingPopulationByColony = $this->colonists->countLivingByColonyIds($colonyIds);
 
         return [
-            'items' => array_map(static fn (Colony $colony): array => [
-                'key' => $colony->getKey(),
-                'name' => $colony->getName(),
-                'population' => $colony->getPopulation(),
-                'morale' => $colony->getMorale(),
-            ], $rows),
+            'items' => array_map(static function (Colony $colony) use ($livingPopulationByColony): array {
+                $id = $colony->getId();
+
+                return [
+                    'key' => $colony->getKey(),
+                    'name' => $colony->getName(),
+                    'population' => $id !== null ? ($livingPopulationByColony[$id] ?? 0) : 0,
+                    'morale' => $colony->getMorale(),
+                ];
+            }, $rows),
             'page' => [
                 'limit' => $limit,
                 'has_more' => $hasMore,
@@ -94,7 +112,6 @@ final class ColonyReadService
                 world.version,
                 colony.colony_key,
                 colony.name AS colony_name,
-                colony.population,
                 colony.morale,
                 COALESCE((
                     SELECT jsonb_object_agg(stock.resource_type, jsonb_build_object(
@@ -133,6 +150,9 @@ final class ColonyReadService
             throw new ColonyNotFound($colonyKey);
         }
 
+        $colonists = $this->colonists->findByWorldAndColonyKeys($worldKey, $colonyKey);
+        $livingPopulation = count(array_filter($colonists, static fn (Colonist $colonist): bool => $colonist->isAlive()));
+
         $resourceData = json_decode($row['resources'], true, 512, JSON_THROW_ON_ERROR);
         $resources = [];
 
@@ -153,9 +173,10 @@ final class ColonyReadService
             'colony' => [
                 'key' => $row['colony_key'],
                 'name' => $row['colony_name'],
-                'population' => (int) $row['population'],
+                'population' => $livingPopulation,
                 'morale' => (int) $row['morale'],
             ],
+            'colonists' => array_map(self::colonistView(...), $colonists),
             'resources' => $resources,
             'buildings' => json_decode($row['buildings'], true, 512, JSON_THROW_ON_ERROR),
         ];
@@ -229,6 +250,22 @@ final class ColonyReadService
             'resource' => $event->getResource()?->value,
             'building_key' => $event->getBuildingKey(),
             'created_at' => $event->getCreatedAt()->format(DATE_ATOM),
+        ];
+    }
+
+    /** @return array<string, int|string|bool> */
+    private static function colonistView(Colonist $colonist): array
+    {
+        return [
+            'key' => $colonist->getKey(),
+            'name' => $colonist->getName(),
+            'profile' => $colonist->getProfile(),
+            'backstory' => $colonist->getBackstory(),
+            'profession' => $colonist->getProfession()->value,
+            'health' => $colonist->getHealth(),
+            'psychological_condition' => $colonist->getPsychologicalCondition(),
+            'psychological_status' => $colonist->getPsychologicalStatus()->value,
+            'alive' => $colonist->isAlive(),
         ];
     }
 

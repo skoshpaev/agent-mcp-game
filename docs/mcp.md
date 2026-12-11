@@ -8,13 +8,15 @@ To connect a compatible MCP client, choose Streamable HTTP and use `http://127.0
 
 `list_worlds(limit, after_key)` and `list_colonies(world_key, limit, after_key)` discover worlds and colonies with bounded keyset pagination.
 
-`get_colony_status(world_key, colony_key)` returns the current world tick and version, colony population and morale, all resource stocks and flows, and building settings. Energy stock and flows are included in the resource map. Event history includes warning and critical severity information.
+`get_colony_status(world_key, colony_key)` returns the current world tick and version, the count of living colonists, morale, all individual colonist profiles and condition, resource stocks and flows, and building settings. Each colonist includes a stable key, name, profile, backstory, profession, health, psychological condition, and derived status. Energy stock and flows are included in the resource map. Event history includes warning and critical severity information.
 
 `get_colony_events(world_key, colony_key, limit, before_id)` reads recent simulation events. `get_colony_history(world_key, colony_key, limit, before_tick)` reads saved turn snapshots.
 
-`forecast_colony_turn(world_key, colony_key, food_to_canteen)` simulates the next hour using current buildings and the proposed food allocation. It returns estimated stock changes, power allocation, resulting building condition, food served, morale, and events without saving anything or advancing the clock. It does not include future scheduled events, which are not yet implemented.
+`forecast_colony_turn(world_key, colony_key, food_to_canteen)` is a read-only forecast for the prototype action schema. It simulates the next hour using current buildings and the proposed food allocation. It returns estimated stock changes, power allocation, resulting building condition, food served, morale, and events without saving anything or advancing the clock.
 
-`advance_colony_turn(world_key, colony_key, expected_version, idempotency_key, food_to_canteen, buildings)` applies one authorized management plan and advances exactly one hour. `buildings` may contain up to 16 unique settings, repairs, or construction commands. Set `repair: true` on an existing building command to restore it to full condition for `(100 - condition) × level` kg of metals. The tool schema limits food allocation and building-command values; the shared game services perform final validation and resolution.
+`advance_colony_turn(world_key, colony_key, expected_version, idempotency_key, food_to_canteen, buildings)` is the current prototype action and advances exactly one hour. Its canteen allocation and eight-building catalogue are being replaced in Phase 20; do not treat them as the final Planetbase-inspired rules. The tool schema limits current inputs, and the shared game service performs final validation and resolution.
+
+The read-only rulebook and colony status now describe the target rules and current colonists. The forecast, turn-action schema, and role prompts still contain prototype instructions until Phase 20; use only currently advertised building types and inputs, and check the roadmap for implemented functionality.
 
 The first client invocation discovers the tool through the MCP protocol, then calls it:
 
@@ -31,7 +33,7 @@ Run the local MCP protocol check with `make test-mcp`. It initializes a client s
 
 ## Rulebook and role prompts
 
-The read-only `colony://rulebook` resource serves the project's implemented mechanics from `docs/game-design.md`. The `colony_status` resource template returns the current persisted state as JSON at `colony://worlds/{world_key}/colonies/{colony_key}/status`. Five prompts are available: `colony_commander`, `colony_engineer`, `colony_resource_manager`, `colony_crisis_manager`, and `colony_evaluator`. Each takes `world_key` and `colony_key` and gives the selected role a bounded task and the relevant MCP workflow. Prompts guide the agent; they do not call tools or change state.
+The read-only `colony://rulebook` resource serves the target rules and implementation status from `docs/game-design.md`. The `colony_status` resource template returns the current persisted state as JSON at `colony://worlds/{world_key}/colonies/{colony_key}/status`. Five prompts are available: `colony_commander`, `colony_engineer`, `colony_resource_manager`, `colony_crisis_manager`, and `colony_evaluator`. Each takes `world_key` and `colony_key` and gives the selected role a bounded task and the relevant MCP workflow. Prompts guide the agent; they do not call tools or change state.
 
 ## Configuration
 

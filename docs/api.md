@@ -20,7 +20,7 @@ curl --fail --silent --show-error \
   http://127.0.0.1:8080/api/v1/worlds/peaceful-start/colonies/outpost-7
 ```
 
-The state response includes the world's `tick` and `version`, colony population and morale, each resource's quantity, capacity and latest per-turn flows, and every building's enabled state, condition, priority, and level. Agents use the returned version when submitting a turn.
+The state response includes the world's `tick` and `version`, living-colonist population, morale, each colonist's stable key, name, profile, backstory, profession, health, psychological condition, and derived status, each resource's quantity, capacity and latest per-turn flows, and every building's enabled state, condition, priority, and level. Agents use the returned version when submitting a turn. Colonists are sorted by stable key. Population is counted from colonist records with health above zero.
 
 ## Pagination
 
@@ -35,6 +35,8 @@ Continue while `has_more` is true, passing the returned `next_cursor` to the sam
 ## Submit a turn
 
 Set `COLONY_COMMAND_TOKEN` in the local environment. The example value in `.env.example` is for local development only. Send it as a bearer token. Use the current `world.version` from a state observation and a new `idempotency_key` for each intended action:
+
+The turn endpoint still accepts the prototype command fields and building catalogue while Phase 20 replaces them with the Planetbase-inspired action set. Consult `docs/roadmap.md` for implemented functionality; the new target rules in `docs/game-design.md` do not imply every command is already available.
 
 ```sh
 curl --fail --silent --show-error \
