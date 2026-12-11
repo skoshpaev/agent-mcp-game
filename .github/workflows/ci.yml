@@ -30,6 +30,7 @@ jobs:
     env:
       APP_ENV: test
       APP_SECRET: ci-only-test-secret
+      DEFAULT_URI: http://localhost
       COLONY_COMMAND_TOKEN: ci-only-test-token
       DATABASE_URL: postgresql://colony_zero:colony_zero_ci@127.0.0.1:5432/colony_zero?charset=utf8
     steps:
