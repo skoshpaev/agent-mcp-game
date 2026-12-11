@@ -54,7 +54,7 @@ final class TurnPlanFactory
             $constructionType = null;
 
             if (array_key_exists('type', $rawCommand)) {
-                if (!is_string($rawCommand['type']) || ($constructionType = BuildingType::tryFrom($rawCommand['type'])) === null) {
+                if (!is_string($rawCommand['type']) || ($constructionType = BuildingType::tryFrom($rawCommand['type'])) === null || !$constructionType->hasImplementedRecipe()) {
                     throw new InvalidArgumentException(sprintf('Building command %d type must be a supported building type.', $index));
                 }
             }

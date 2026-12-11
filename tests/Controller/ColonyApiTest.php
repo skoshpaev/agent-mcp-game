@@ -11,6 +11,7 @@ use App\Entity\Building;
 use App\Entity\Colony;
 use App\Entity\Colonist;
 use App\Entity\World;
+use App\Enum\BuildingType;
 use App\Enum\ResourceType;
 use App\Repository\BuildingRepository;
 use App\Repository\ColonyRepository;
@@ -383,6 +384,15 @@ final class ColonyApiTest extends WebTestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         TurnPlanFactory::fromArray(['food_to_canteen' => 120, 'population' => 100]);
+    }
+
+    public function testTurnPlanFactoryRejectsPlanetbaseTypesWithoutImplementedRecipes(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        TurnPlanFactory::fromArray([
+            'food_to_canteen' => 120,
+            'buildings' => [['key' => 'processing-plant-alpha', 'type' => BuildingType::PROCESSING_PLANT->value]],
+        ]);
     }
 
     public function testTurnPlanFactoryRejectsNonBooleanRepairFlag(): void

@@ -66,8 +66,13 @@ final class DoctrinePersistenceTest extends KernelTestCase
         $alpha = new Building($colony, 'greenhouse-alpha', BuildingType::GREENHOUSE, true, 92, 5);
         $zeta = new Building($colony, 'greenhouse-zeta', BuildingType::GREENHOUSE, true, 88, 5);
         $disabled = new Building($colony, 'solar-array-offline', BuildingType::SOLAR_ARRAY, false, 100, 1);
+        $airlock = new Building($colony, 'airlock-alpha', BuildingType::AIRLOCK, false);
+        $catalogBuildings = array_map(
+            static fn (BuildingType $type): Building => new Building($colony, 'catalog-'.$type->value, $type, false),
+            BuildingType::planetbaseTypes(),
+        );
 
-        foreach ([$world, $colony, $colonist, $food, $alpha, $zeta, $disabled] as $entity) {
+        foreach ([$world, $colony, $colonist, $food, $alpha, $zeta, $disabled, $airlock, ...$catalogBuildings] as $entity) {
             $this->entityManager->persist($entity);
         }
 
@@ -109,6 +114,18 @@ final class DoctrinePersistenceTest extends KernelTestCase
         self::assertSame(12000, $storedFood->getCapacity());
         self::assertSame(40, $storedFood->getProductionPerTick());
         self::assertSame(120, $storedFood->getConsumptionPerTick());
+        $storedAirlock = $this->entityManager->getRepository(Building::class)->findOneBy(['key' => 'airlock-alpha', 'colony' => $storedColony]);
+        self::assertInstanceOf(Building::class, $storedAirlock);
+        self::assertSame(BuildingType::AIRLOCK, $storedAirlock->getType());
+        $storedCatalogBuildings = array_filter(
+            $this->entityManager->getRepository(Building::class)->findBy(['colony' => $storedColony]),
+            static fn (Building $building): bool => str_starts_with($building->getKey(), 'catalog-'),
+        );
+        $storedCatalogTypes = array_map(static fn (Building $building): string => $building->getType()->value, $storedCatalogBuildings);
+        $expectedCatalogTypes = array_map(static fn (BuildingType $type): string => $type->value, BuildingType::planetbaseTypes());
+        sort($storedCatalogTypes);
+        sort($expectedCatalogTypes);
+        self::assertSame($expectedCatalogTypes, $storedCatalogTypes);
         self::assertSame(['greenhouse-alpha', 'greenhouse-zeta'], array_map(
             static fn (Building $building): string => $building->getKey(),
             $buildingRepository->findEnabledByColonyInOperatingOrder($storedColony),

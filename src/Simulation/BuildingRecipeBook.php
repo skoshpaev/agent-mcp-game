@@ -6,6 +6,7 @@ namespace App\Simulation;
 
 use App\Enum\BuildingType;
 use App\Enum\ResourceType;
+use InvalidArgumentException;
 
 final class BuildingRecipeBook
 {
@@ -39,6 +40,7 @@ final class BuildingRecipeBook
                 outputs: [ResourceType::METALS->value => 10],
             ),
             BuildingType::MAINTENANCE_WORKSHOP => new BuildingRecipe(energyPerLevel: 10),
+            default => throw new InvalidArgumentException(sprintf('No simulation recipe is implemented for building type "%s".', $type->value)),
         };
     }
 }
