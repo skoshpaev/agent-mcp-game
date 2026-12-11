@@ -48,6 +48,7 @@ The owner replaced the original eight-building, aggregate-population prototype r
 - `docker compose exec -T nginx sh -ec 'wget -qO- http://127.0.0.1/api/v1/worlds/peaceful-start/colonies; wget -qO- http://127.0.0.1/api/v1/worlds/peaceful-start/colonies/outpost-7; wget -qO- http://127.0.0.1/api/v1/worlds/peaceful-start/colonies/outpost-7/events; wget -qO- http://127.0.0.1/api/v1/worlds/peaceful-start/colonies/outpost-7/snapshots'`: passed; all four read-only endpoints returned JSON for the seeded colony. No turn command was sent.
 - `docker compose ps`: Nginx, PHP, and PostgreSQL were healthy; optional n8n remained running.
 - Direct host `curl` to port 8080 was blocked by the command sandbox; the same page and API requests succeeded from the Nginx container. No browser screenshot was taken.
+- The existing local `peaceful-start` database row still contains eight prototype buildings and legacy placeholder colonist profiles. Its state was preserved; the dashboard displays the current persisted response. A new empty-start seed is separate game-data work.
 - Known limitation: the React page was built and served, and its API routes were queried, but its rendered appearance was not reviewed in a browser.
 - Next: resume Phase 20 by implementing construction costs and operational recipes for the Planetbase-inspired catalogue.
 
