@@ -18,6 +18,7 @@ use App\Repository\ColonyRepository;
 use App\Repository\ResourceStockRepository;
 use App\Repository\WorldRepository;
 use App\Simulation\TurnPlan;
+use App\Tests\Fixture\LegacyPrototypeBuildingFixture;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -37,6 +38,11 @@ final class ColonyApiTest extends WebTestCase
         $this->connection = $this->entityManager->getConnection();
         $this->connection->beginTransaction();
         static::getContainer()->get(InitialColonySeeder::class)->seed();
+        $world = static::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');
+        self::assertNotNull($world);
+        $colony = static::getContainer()->get(ColonyRepository::class)->findOneByWorldAndKey($world, 'outpost-7');
+        self::assertNotNull($colony);
+        LegacyPrototypeBuildingFixture::seed($this->entityManager, $colony);
     }
 
     protected function tearDown(): void
@@ -63,7 +69,7 @@ final class ColonyApiTest extends WebTestCase
         self::assertSame('Ava Chen', $ava['name']);
         self::assertSame('biologist', $ava['profession']);
         self::assertSame('stable', $ava['psychological_status']);
-        self::assertSame(8000, $data['resources']['food']['quantity']);
+        self::assertSame(8640, $data['resources']['food']['quantity']);
         self::assertSame(15000, $data['resources']['food']['capacity']);
         self::assertCount(8, $data['buildings']);
         self::assertSame('habitat-alpha', $data['buildings'][0]['key']);

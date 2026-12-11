@@ -6,6 +6,7 @@ namespace App\Application\Scenario;
 
 use App\Application\Query\ColonyForecastService;
 use App\Application\Query\ColonyReadService;
+use App\Simulation\GameBalance;
 
 final class ScenarioEvaluator
 {
@@ -19,7 +20,7 @@ final class ScenarioEvaluator
     public function evaluate(string $worldKey, string $colonyKey): array
     {
         $state = $this->reader->state($worldKey, $colonyKey);
-        $foodDemand = $state['colony']['population'] * 10;
+        $foodDemand = $state['colony']['population'] * GameBalance::FOOD_POINTS_PER_COLONIST_PER_TURN;
         $foodAllocation = min($foodDemand, $state['resources']['food']['quantity']);
         $forecast = $this->forecasts->nextTurn($worldKey, $colonyKey, $foodAllocation)['forecast'];
         $events = [];

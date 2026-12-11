@@ -19,6 +19,7 @@ final readonly class ScenarioDefinition
         public int $morale,
         public array $resourceQuantities,
         public array $buildingOverrides = [],
+        public bool $seedPrototypeBuildings = true,
     ) {
     }
 }

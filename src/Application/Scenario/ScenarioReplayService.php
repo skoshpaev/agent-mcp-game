@@ -6,6 +6,7 @@ namespace App\Application\Scenario;
 
 use App\Application\Query\ColonyReadService;
 use App\Application\Turn\AdvanceTurn;
+use App\Simulation\GameBalance;
 use App\Simulation\TurnPlan;
 use InvalidArgumentException;
 
@@ -30,7 +31,7 @@ final class ScenarioReplayService
         $scenario = $this->catalog->get($scenarioKey);
         $seed = $this->seeder->seed($scenarioKey, $runKey);
         $turnResults = [];
-        $plan = new TurnPlan($scenario->population * 10);
+        $plan = new TurnPlan($scenario->population * GameBalance::FOOD_POINTS_PER_COLONIST_PER_TURN);
 
         for ($turn = 1; $turn <= $turns; ++$turn) {
             $turnResults[] = $this->advanceTurn->advance(

@@ -7,6 +7,9 @@ namespace App\Tests\Controller;
 use App\Application\Scenario\InitialColonySeeder;
 use App\Entity\Building;
 use App\Repository\BuildingRepository;
+use App\Repository\ColonyRepository;
+use App\Repository\WorldRepository;
+use App\Tests\Fixture\LegacyPrototypeBuildingFixture;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -25,6 +28,12 @@ final class McpApiTest extends WebTestCase
         $this->connection = static::getContainer()->get(EntityManagerInterface::class)->getConnection();
         $this->connection->beginTransaction();
         static::getContainer()->get(InitialColonySeeder::class)->seed();
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $world = static::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');
+        self::assertNotNull($world);
+        $colony = static::getContainer()->get(ColonyRepository::class)->findOneByWorldAndKey($world, 'outpost-7');
+        self::assertNotNull($colony);
+        LegacyPrototypeBuildingFixture::seed($entityManager, $colony);
     }
 
     protected function tearDown(): void

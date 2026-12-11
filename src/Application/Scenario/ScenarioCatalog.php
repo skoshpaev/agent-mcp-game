@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace App\Application\Scenario;
 
 use App\Enum\ResourceType;
+use App\Simulation\GameBalance;
 use InvalidArgumentException;
 
 final class ScenarioCatalog
 {
+    private const int INITIAL_POPULATION = 12;
+    private const int STARTING_FOOD_RUNWAY_TURNS = 72;
+
     /** @var array<string, ScenarioDefinition> */
     private array $scenarios;
 
@@ -16,13 +20,20 @@ final class ScenarioCatalog
     {
         $this->scenarios = [
             'peaceful-start' => new ScenarioDefinition(
-                'peaceful-start',
-                'Peaceful Start',
-                'A stable twelve-colonist outpost with balanced life support and production.',
-                'Keep life support supplied and morale at or above 50.',
-                12,
-                75,
-                self::stocks(1800, 3000, 8000, 1000, 600),
+                key: 'peaceful-start',
+                name: 'Peaceful Start',
+                briefing: 'Twelve colonists have just arrived with limited supplies and no built structures.',
+                objective: 'Build life support and food production before supplies run out, then construct a Starport.',
+                population: self::INITIAL_POPULATION,
+                morale: 75,
+                resourceQuantities: self::stocks(
+                    1800,
+                    3000,
+                    self::startingFoodStock(self::INITIAL_POPULATION),
+                    1000,
+                    600,
+                ),
+                seedPrototypeBuildings: false,
             ),
             'energy-crisis' => new ScenarioDefinition(
                 'energy-crisis',
@@ -103,5 +114,10 @@ final class ScenarioCatalog
             ResourceType::MEDICAL_KITS->value => 0,
             ResourceType::ROBOTS->value => 0,
         ];
+    }
+
+    private static function startingFoodStock(int $population): int
+    {
+        return $population * GameBalance::FOOD_POINTS_PER_COLONIST_PER_TURN * self::STARTING_FOOD_RUNWAY_TURNS;
     }
 }

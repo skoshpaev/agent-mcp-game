@@ -84,6 +84,13 @@ final class ScenarioSeederTest extends KernelTestCase
             self::assertSame(5000, $state['resources'][ResourceType::IRON_ORE->value]['capacity']);
 
             $buildings = array_column($state['buildings'], null, 'key');
+            if ($scenario->key === 'peaceful-start') {
+                self::assertSame([], $state['buildings']);
+                self::assertSame(8640, $state['resources'][ResourceType::FOOD->value]['quantity']);
+            } else {
+                self::assertCount(8, $state['buildings']);
+            }
+
             if ($scenario->key === 'energy-crisis') {
                 self::assertSame(40, $buildings['solar-array-alpha']['condition']);
             } elseif ($scenario->key === 'oxygen-shortage') {

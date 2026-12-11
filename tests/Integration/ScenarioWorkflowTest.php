@@ -15,6 +15,9 @@ use App\Command\ReplayScenarioCommand;
 use App\Command\SeedScenarioCommand;
 use App\Entity\Building;
 use App\Repository\BuildingRepository;
+use App\Repository\ColonyRepository;
+use App\Repository\WorldRepository;
+use App\Tests\Fixture\LegacyPrototypeBuildingFixture;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -126,6 +129,11 @@ final class ScenarioWorkflowTest extends KernelTestCase
     public function testConsoleCanRepairBuildingThroughTheSharedTurnService(): void
     {
         $seed = self::getContainer()->get(ScenarioSeeder::class)->seed('peaceful-start', 'console-repair');
+        $world = self::getContainer()->get(WorldRepository::class)->findOneByKey($seed->worldKey);
+        self::assertNotNull($world);
+        $colony = self::getContainer()->get(ColonyRepository::class)->findOneByWorldAndKey($world, $seed->colonyKey);
+        self::assertNotNull($colony);
+        LegacyPrototypeBuildingFixture::seed(self::getContainer()->get(EntityManagerInterface::class), $colony);
         $building = self::getContainer()->get(BuildingRepository::class)->findOneBy([
             'key' => 'oxygen-generator-alpha',
         ]);

@@ -84,16 +84,18 @@ final class ScenarioSeeder
                 ));
             }
 
-            foreach (self::BUILDINGS as $definition) {
-                $overrides = $scenario->buildingOverrides[$definition['key']] ?? [];
-                $entityManager->persist(new Building(
-                    $colony,
-                    $definition['key'],
-                    $definition['type'],
-                    $overrides['enabled'] ?? true,
-                    $overrides['condition'] ?? 100,
-                    $overrides['priority'] ?? $definition['priority'],
-                ));
+            if ($scenario->seedPrototypeBuildings) {
+                foreach (self::BUILDINGS as $definition) {
+                    $overrides = $scenario->buildingOverrides[$definition['key']] ?? [];
+                    $entityManager->persist(new Building(
+                        $colony,
+                        $definition['key'],
+                        $definition['type'],
+                        $overrides['enabled'] ?? true,
+                        $overrides['condition'] ?? 100,
+                        $overrides['priority'] ?? $definition['priority'],
+                    ));
+                }
             }
 
             $entityManager->flush();

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Integration;
 
 use App\Application\Scenario\InitialColonySeeder;
-use App\Entity\Building;
 use App\Entity\ResourceStock;
 use App\Enum\ResourceType;
 use App\Repository\BuildingRepository;
@@ -71,7 +70,7 @@ final class InitialColonySeederTest extends KernelTestCase
             ['type' => 'artificial_meat', 'quantity' => 0, 'capacity' => 5000],
             ['type' => 'bioplastic', 'quantity' => 0, 'capacity' => 5000],
             ['type' => 'energy', 'quantity' => 1000, 'capacity' => 3000],
-            ['type' => 'food', 'quantity' => 8000, 'capacity' => 15000],
+            ['type' => 'food', 'quantity' => 8640, 'capacity' => 15000],
             ['type' => 'grain', 'quantity' => 0, 'capacity' => 5000],
             ['type' => 'iron_ore', 'quantity' => 0, 'capacity' => 5000],
             ['type' => 'medical_kits', 'quantity' => 0, 'capacity' => 5000],
@@ -88,27 +87,12 @@ final class InitialColonySeederTest extends KernelTestCase
         ], $stockState);
 
         $buildings = self::getContainer()->get(BuildingRepository::class)->findBy(['colony' => $colony], ['key' => 'ASC']);
-        $buildingState = array_map(static fn (Building $building): array => [
-            'key' => $building->getKey(),
-            'type' => $building->getType()->value,
-            'priority' => $building->getPriority(),
-        ], $buildings);
-
-        self::assertSame([
-            ['key' => 'battery-alpha', 'type' => 'battery_storage', 'priority' => 5],
-            ['key' => 'greenhouse-alpha', 'type' => 'greenhouse', 'priority' => 4],
-            ['key' => 'habitat-alpha', 'type' => 'habitat', 'priority' => 1],
-            ['key' => 'maintenance-workshop-alpha', 'type' => 'maintenance_workshop', 'priority' => 6],
-            ['key' => 'mining-facility-alpha', 'type' => 'mining_facility', 'priority' => 10],
-            ['key' => 'oxygen-generator-alpha', 'type' => 'oxygen_generator', 'priority' => 2],
-            ['key' => 'solar-array-alpha', 'type' => 'solar_array', 'priority' => 50],
-            ['key' => 'water-extractor-alpha', 'type' => 'water_extractor', 'priority' => 3],
-        ], $buildingState);
+        self::assertSame([], $buildings);
 
         $food = self::getContainer()->get(ResourceStockRepository::class)->findOneByColonyAndType($colony, ResourceType::FOOD);
 
         self::assertNotNull($food);
-        self::assertSame(8000, $food->getQuantity());
+        self::assertSame(8640, $food->getQuantity());
     }
 
     public function testRepeatedSeedDoesNotOverwriteExistingState(): void

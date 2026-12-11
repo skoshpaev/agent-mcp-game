@@ -20,6 +20,7 @@ use App\Repository\WorldRepository;
 use App\Simulation\SimulationEventType;
 use App\Simulation\TurnBuildingCommand;
 use App\Simulation\TurnPlan;
+use App\Tests\Fixture\LegacyPrototypeBuildingFixture;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
@@ -38,6 +39,11 @@ final class AdvanceTurnTest extends KernelTestCase
         $this->connection = $this->entityManager->getConnection();
         $this->connection->beginTransaction();
         self::getContainer()->get(InitialColonySeeder::class)->seed();
+        $world = self::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');
+        self::assertNotNull($world);
+        $colony = self::getContainer()->get(ColonyRepository::class)->findOneByWorldAndKey($world, 'outpost-7');
+        self::assertNotNull($colony);
+        LegacyPrototypeBuildingFixture::seed($this->entityManager, $colony);
     }
 
     protected function tearDown(): void
@@ -70,7 +76,7 @@ final class AdvanceTurnTest extends KernelTestCase
 
         self::assertSame(['key' => 'peaceful-start', 'tick' => 1, 'version' => 1], $result->toArray()['world']);
         self::assertSame(76, $result->toArray()['colony']['morale']);
-        self::assertSame(7880, $result->toArray()['resources']['food']['quantity']);
+        self::assertSame(8520, $result->toArray()['resources']['food']['quantity']);
         self::assertSame(38, $result->toArray()['resources']['water']['quantity']);
         self::assertSame(0, $result->toArray()['resources']['food']['production']);
         self::assertSame(120, $result->toArray()['resources']['food']['consumption']);
@@ -87,7 +93,7 @@ final class AdvanceTurnTest extends KernelTestCase
         $snapshot = self::getContainer()->get(TurnSnapshotRepository::class)->findOneByColonyAndTick($colony, 1);
         self::assertNotNull($snapshot);
         self::assertSame(1, $snapshot->getWorldVersion());
-        self::assertSame(7880, $snapshot->getResources()['food']['quantity']);
+        self::assertSame(8520, $snapshot->getResources()['food']['quantity']);
         self::assertSame(99, $snapshot->getBuildings()[0]['condition']);
         self::assertSame(99, $result->toArray()['buildings']['condition']['oxygen-generator-alpha']);
 
@@ -157,7 +163,7 @@ final class AdvanceTurnTest extends KernelTestCase
             self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
             self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_commands'));
             self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_snapshots'));
-            self::assertSame(8000, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'food'"));
+            self::assertSame(8640, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'food'"));
         }
     }
 

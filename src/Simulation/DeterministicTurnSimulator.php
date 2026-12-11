@@ -250,7 +250,7 @@ final class DeterministicTurnSimulator
             );
         }
 
-        $foodDemand = $state->population * 10;
+        $foodDemand = $state->population * GameBalance::FOOD_POINTS_PER_COLONIST_PER_TURN;
         $foodAvailable = $resources[ResourceType::FOOD->value]->quantity;
 
         if ($plan->foodToCanteen > $foodAvailable) {
