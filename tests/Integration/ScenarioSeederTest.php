@@ -7,6 +7,8 @@ namespace App\Tests\Integration;
 use App\Application\Query\ColonyReadService;
 use App\Application\Scenario\ScenarioCatalog;
 use App\Application\Scenario\ScenarioSeeder;
+use App\Entity\Colonist;
+use App\Enum\ColonistProfession;
 use App\Enum\ResourceType;
 use App\Repository\ColonyRepository;
 use App\Repository\ResourceStockRepository;
@@ -61,6 +63,18 @@ final class ScenarioSeederTest extends KernelTestCase
             self::assertSame(0, $state['world']['tick']);
             self::assertSame($scenario->population, $state['colony']['population']);
 
+            $world = self::getContainer()->get(WorldRepository::class)->findOneByKey($seed->worldKey);
+            self::assertNotNull($world);
+            $colony = self::getContainer()->get(ColonyRepository::class)->findOneByWorldAndKey($world, $seed->colonyKey);
+            self::assertNotNull($colony);
+            $colonists = $this->entityManager->getRepository(Colonist::class)->findBy(['colony' => $colony], ['key' => 'ASC']);
+            self::assertCount($scenario->population, $colonists);
+            $ava = $this->entityManager->getRepository(Colonist::class)->findOneBy(['colony' => $colony, 'key' => 'ava-chen']);
+            self::assertInstanceOf(Colonist::class, $ava);
+            self::assertSame(ColonistProfession::BIOLOGIST, $ava->getProfession());
+            self::assertNotSame('', $ava->getProfile());
+            self::assertNotSame('', $ava->getBackstory());
+
             foreach ($scenario->resourceQuantities as $resource => $quantity) {
                 self::assertSame($quantity, $state['resources'][$resource]['quantity']);
             }
@@ -92,11 +106,16 @@ final class ScenarioSeederTest extends KernelTestCase
         $energy = self::getContainer()->get(ResourceStockRepository::class)->findOneByColonyAndType($colony, ResourceType::ENERGY);
         self::assertNotNull($energy);
         $energy->setBalance(123, 3000);
+        $colonist = $this->entityManager->getRepository(Colonist::class)->findOneBy(['colony' => $colony, 'key' => 'ava-chen']);
+        self::assertInstanceOf(Colonist::class, $colonist);
+        $colonist->setCondition(80, 44);
         $this->entityManager->flush();
 
         $retry = $seeder->seed('energy-crisis', 'preserve');
         self::assertFalse($retry->created);
         self::assertSame(123, self::getContainer()->get(ColonyReadService::class)->state($first->worldKey, $first->colonyKey)['resources']['energy']['quantity']);
+        self::assertSame(80, $colonist->getHealth());
+        self::assertSame(44, $colonist->getPsychologicalCondition());
     }
 
     public function testScenarioRunKeysAreValidatedBeforeWorldCreation(): void

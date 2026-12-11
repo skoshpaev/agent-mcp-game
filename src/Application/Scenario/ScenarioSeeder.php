@@ -39,6 +39,7 @@ final class ScenarioSeeder
         private readonly EntityManagerInterface $entityManager,
         private readonly WorldRepository $worlds,
         private readonly ScenarioCatalog $catalog,
+        private readonly InitialColonistRoster $colonistRoster,
     ) {
     }
 
@@ -57,6 +58,10 @@ final class ScenarioSeeder
             $colony = new Colony($world, $colonyKey, 'Outpost 7', $scenario->population, $scenario->morale);
             $entityManager->persist($world);
             $entityManager->persist($colony);
+
+            foreach ($this->colonistRoster->create($colony, $scenario->population) as $colonist) {
+                $entityManager->persist($colonist);
+            }
 
             foreach (ResourceType::cases() as $type) {
                 $entityManager->persist(new ResourceStock(
