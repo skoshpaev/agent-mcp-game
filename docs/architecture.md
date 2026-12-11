@@ -76,6 +76,10 @@ One accepted turn uses a PostgreSQL transaction and a world row lock. The engine
 - PostgreSQL stores worlds, colonies, individual colonists, stocks, buildings, events, snapshots, command history, and idempotency results.
 - Read projections and analytics are derived from PostgreSQL. The MVP does not need a second state store or cache.
 
+## Initial colony seed
+
+A newly created `peaceful-start` world represents a fresh landing: it seeds the colonists and bounded supply stocks, but no buildings. The seed operation is idempotent and never rewrites an existing world, so changing seed defaults does not alter a previously created save.
+
 ## Agent interoperability
 
 MCP is the primary agent interface, while REST and Console expose the same use cases for humans, scripts, and operational work. The official PHP SDK and Symfony MCP Bundle provide protocol handling; tool schemas bound inputs, while shared application services enforce authorization and game rules. No model provider or n8n installation is required for the simulation to run.

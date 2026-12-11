@@ -16,6 +16,12 @@ The simulation is deterministic. PostgreSQL stores the authoritative world, colo
 - A meteorite can disable a building, but cannot kill or injure colonists.
 - A storm increases energy output according to the affected generator and storm rules. Those integer multipliers are balance data and must be documented and tested when weather is implemented.
 
+## Initial colony
+
+A new `Peaceful Start` save begins with 12 colonists and no buildings. The colony has 1,800 oxygen units, 3,000 deciliters of water, 8,640 food points, 1,000 energy units, and 600 kilograms of refined metal. Other resource stocks start empty.
+
+At the current prototype food rate of 10 points per colonist per turn, 8,640 food points cover 72 turns for 12 colonists when the full demand is allocated. A turn is one fictional hour. This is a stock estimate, not yet a survival guarantee: food still uses the prototype allocation rule, and individual hunger, health loss, death, and defeat are Phase 21 work. Existing seeded saves are preserved; the empty state applies to newly created worlds.
+
 ## Colonists
 
 Each colonist is an independently persisted character with a stable identity, profile, backstory, profession, physical health, and psychological condition/status. Health and psychological condition use bounded integer values from 0 to 100. Condition 60–100 is `stable`, 30–59 is `strained`, and 0–29 is `critical`; health zero overrides the psychological category with `deceased`. Death is terminal for that character. Population shown in observations is derived from living colonists, not independently edited by an agent.
@@ -122,4 +128,4 @@ Only validated commands can mutate state. A failed action rolls back completely.
 
 ## Implementation status
 
-This ruleset supersedes the original eight-building, aggregate-population prototype. Existing code and completed roadmap phases remain historical evidence of the prototype; they do not imply that the new catalogue, individual survival rules, or campaign outcomes are implemented. Phase 19 now persists individual colonist profiles. Phase 20 is in progress: the resource vocabulary, multi-resource recipe foundation, and 28 stable building identifiers are present. Construction costs and operating recipes for the new structures remain to be implemented, so unfinished building types are rejected in turn plans.
+This ruleset supersedes the original eight-building, aggregate-population prototype. Existing code and completed roadmap phases remain historical evidence of the prototype; they do not imply that the new catalogue, individual survival rules, or campaign outcomes are implemented. Phase 19 now persists individual colonist profiles. Phase 20 is in progress: the resource vocabulary, multi-resource recipe foundation, 28 stable building identifiers, and an empty Peaceful Start seed with a 72-hour food reserve are present. Construction costs and operating recipes for the new structures remain to be implemented, so unfinished building types are rejected in turn plans.
