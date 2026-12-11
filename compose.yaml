@@ -29,7 +29,10 @@ services:
       start_period: 15s
 
   nginx:
-    image: nginx:1.30.9-alpine3.24
+    image: colony-zero-nginx:local
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile
     restart: unless-stopped
     ports:
       - "127.0.0.1:${HTTP_PORT:-8080}:80"

@@ -1,6 +1,6 @@
 COMPOSE := docker compose
 
-.PHONY: help init config build install up down status logs smoke migrate seed tick n8n-up n8n-import test-unit test-functional test-integration test-simulation test-mcp
+.PHONY: help init config build install up down status logs smoke migrate seed tick frontend-install frontend-build frontend-dev n8n-up n8n-import test-unit test-functional test-integration test-simulation test-mcp
 
 help:
 	@printf '%s\n' \
@@ -8,6 +8,9 @@ help:
 		'config       Validate the Compose configuration' \
 		'build        Build local service images' \
 		'install      Install locked PHP dependencies before app startup' \
+		'frontend-install  Install locked frontend dependencies' \
+		'frontend-build  Build the command center frontend' \
+		'frontend-dev  Run the command center frontend with the local API proxy' \
 		'up           Build and start local services' \
 		'down         Stop services and preserve the PostgreSQL volume' \
 		'status       Show service status' \
@@ -36,6 +39,15 @@ build: init
 install: init
 	$(COMPOSE) run --build --rm --no-deps php composer install --no-interaction --prefer-dist --no-progress
 
+frontend-install:
+	npm ci --prefix frontend
+
+frontend-build:
+	npm run build --prefix frontend
+
+frontend-dev:
+	npm run dev --prefix frontend
+
 up: install
 	$(COMPOSE) up --detach --build --remove-orphans
 
@@ -52,7 +64,7 @@ smoke: up
 	$(COMPOSE) exec -T postgres sh -ec 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 	$(COMPOSE) exec -T php php -r 'echo PHP_VERSION, PHP_EOL; foreach (["intl", "mbstring", "pcntl", "pdo_pgsql", "zip"] as $$extension) { if (!extension_loaded($$extension)) { fwrite(STDERR, $$extension . " missing\n"); exit(1); } } if (!function_exists("opcache_get_status")) { fwrite(STDERR, "opcache missing\n"); exit(1); }'
 	$(COMPOSE) exec -T php composer --version
-	$(COMPOSE) exec -T nginx sh -ec 'test "$$(wget -qO- http://127.0.0.1/healthz)" = ok && wget -qO- http://127.0.0.1/ | grep -q "MISSION CONTROL" && wget -qO- http://127.0.0.1/health/live | grep -q status && wget -qO- http://127.0.0.1/health/ready | grep -q ready'
+	$(COMPOSE) exec -T nginx sh -ec 'test "$$(wget -qO- http://127.0.0.1/healthz)" = ok && wget -qO- http://127.0.0.1/ | grep -q "MISSION CONTROL" && wget -qO- http://127.0.0.1/command-center/ | grep -q "Colony Zero Command Center" && wget -qO- http://127.0.0.1/health/live | grep -q status && wget -qO- http://127.0.0.1/health/ready | grep -q ready'
 
 migrate: up
 	$(COMPOSE) exec -T php php bin/console doctrine:migrations:migrate --no-interaction
