@@ -4,7 +4,7 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 
 ## Ruleset pivot — 2026-12-11
 
-The owner replaced the original eight-building, aggregate-population prototype rules with a headless Planetbase-inspired colony simulation. Phases 0–18 remain historical implementation and verification records for that prototype; they do not mean the new building catalogue, individual colonist survival rules, storms, meteorites, or campaign outcomes are implemented. The prototype's last commit, `2a993c0`, was pushed to `origin/main` at the owner's request before this pivot. The unfinished scheduled-events phase has been re-scoped into the new hazards phase below. New work starts with individual colonists, then proceeds through the catalogue and survival systems in order.
+The owner replaced the original eight-building, aggregate-population prototype rules with a headless Planetbase-inspired colony simulation. Phases 0–18 remain historical implementation and verification records for that prototype; they do not mean the new building catalogue, individual colonist survival rules, storms, meteorites, or campaign outcomes are implemented. The prototype's last commit, `2a993c0`, was pushed to `origin/main` at the owner's request before this pivot. The unfinished scheduled-events phase has been re-scoped into the new hazards phase below. Work restarted with individual colonists; Phase 20 has begun with the resource vocabulary.
 
 ## Phase status
 
@@ -30,7 +30,7 @@ The owner replaced the original eight-building, aggregate-population prototype r
 | 17. Documentation and demonstration | Complete | Reproducible setup, API/MCP instructions, diagrams, adaptive crisis demonstration, and final end-to-end verification. |
 | 18. Building maintenance | Complete | Deterministic wear and resource-costed repairs persist through turns and are available to REST, MCP, and Console clients. |
 | 19. Individual colonist records | Complete | Persist and expose each colonist's profile, backstory, profession, health, and psychological condition. |
-| 20. Planetbase building catalogue | Planned | Replace the prototype's eight types with the 28 requested base and exterior structures and their production chains. |
+| 20. Planetbase building catalogue | In progress | Add the 17-type resource vocabulary and empty stocks first; then replace the prototype's eight types with the 28 requested structures and production chains. |
 | 21. Survival and campaign outcomes | Planned | Simulate individual needs, health, psychological changes, deaths, defeat when all colonists die, and victory on Starport construction. |
 | 22. Weather, hazards, and alerts | Planned | Add storm power modifiers, meteorite damage without casualties, protective systems, forecasts, and transition alerts. |
 
@@ -548,6 +548,25 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 ## Phase 20 — Planetbase building catalogue
 
 Replace the prototype's eight building types with the 16 base modules and 12 exterior structures in `docs/game-design.md`. Record integer construction costs, resource inputs/outputs, power, staffing, storage, capacity, and network rules before enabling each type. A build command constructs immediately when affordable and never asks for visual coordinates. Add each recipe and command case with focused simulation, persistence, REST, and MCP coverage.
+
+- Status: in progress; the first data-model slice adds the requested raw-material and manufactured-resource vocabulary.
+- Prerequisites: PostgreSQL persistence, bounded resource stocks, deterministic scenario seeding, and the shared integer-based turn simulator are already implemented and passed their existing verification. No new package or infrastructure is needed for this slice.
+- Progress: added 12 resource types (`vegetables`, `grain`, `artificial_meat`, `starch`, `iron_ore`, `bioplastic`, `spare_parts`, `semiconductors`, `weapons`, `medicinal_plants`, `medical_kits`, and `robots`) alongside the prototype's five types. The migration widens the database check and creates empty 5,000-unit stocks for every existing colony. New scenario seeds and API projections include all 17 resources. Commit: `4f515d9` `feat: add Planetbase resource inventory`.
+- Verification: `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction --env=test` passed and applied one migration; `docker compose exec -T php php bin/console doctrine:schema:validate --env=test` reported correct mappings and an in-sync schema; `docker compose exec -T php php bin/phpunit tests/Simulation/DeterministicTurnSimulatorTest.php` passed, 12 tests and 51 assertions; `docker compose exec -T php php bin/phpunit tests/Integration/ScenarioSeederTest.php` passed, 3 tests and 172 assertions; `docker compose exec -T php php bin/phpunit` passed, 58 tests and 579 assertions; `docker compose exec -T php composer analyse` passed with no errors; `docker compose exec -T php composer style:check` found 0 of 95 files needing changes; `docker compose exec -T php php -l migrations/Version20261211105900.php` reported no syntax errors; and `git diff --check` passed. `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction` applied the migration to the existing development database. A read-only query confirmed `outpost-7` retained its five old balances and has 12 new stocks at quantity 0 and capacity 5,000:
+
+  ```sh
+  docker compose exec -T postgres sh -ec 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' <<'SQL'
+  SELECT resource_type || '|' || quantity || '|' || capacity
+  FROM resource_stocks
+  JOIN colonies ON resource_stocks.colony_id = colonies.id
+  WHERE colony_key = 'outpost-7'
+  ORDER BY resource_type;
+  SQL
+  ```
+
+- Limitations: these resource stocks do not yet have building recipes or production flows. The eight-building catalogue and legacy canteen action remain in place until their replacement slices are implemented.
+- Blockers: none for the resource-vocabulary slice.
+- Next: define and persist the 28 requested building types, with focused tests for the catalogue before adding construction rules.
 
 ## Phase 21 — Survival and campaign outcomes
 
