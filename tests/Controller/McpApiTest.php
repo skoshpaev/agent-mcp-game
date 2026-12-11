@@ -122,7 +122,8 @@ final class McpApiTest extends WebTestCase
             'method' => 'resources/read',
             'params' => ['uri' => 'colony://rulebook'],
         ], $initialize['session_id'], $initialize['protocol_version']);
-        self::assertStringContainsString('Resource units', $rulebook['message']['result']['contents'][0]['text']);
+        self::assertStringContainsString('## Resources and production', $rulebook['message']['result']['contents'][0]['text']);
+        self::assertStringContainsString('Starport', $rulebook['message']['result']['contents'][0]['text']);
 
         $resourceTemplates = $this->postMessage([
             'jsonrpc' => '2.0',
