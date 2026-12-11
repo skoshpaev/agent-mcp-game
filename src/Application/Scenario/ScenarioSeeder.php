@@ -22,6 +22,18 @@ final class ScenarioSeeder
         'food' => 15000,
         'energy' => 3000,
         'metals' => 5000,
+        'vegetables' => 5000,
+        'grain' => 5000,
+        'artificial_meat' => 5000,
+        'starch' => 5000,
+        'iron_ore' => 5000,
+        'bioplastic' => 5000,
+        'spare_parts' => 5000,
+        'semiconductors' => 5000,
+        'weapons' => 5000,
+        'medicinal_plants' => 5000,
+        'medical_kits' => 5000,
+        'robots' => 5000,
     ];
 
     private const BUILDINGS = [

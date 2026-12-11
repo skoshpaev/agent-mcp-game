@@ -68,7 +68,29 @@ The simulation does not ask for coordinates or render a base. The initial implem
 
 ## Resources and production
 
-All authoritative quantities are non-negative integers with explicit storage capacities. The ruleset includes oxygen, water, food, starch, iron ore, metal, energy, bioplastic, spare parts, semiconductors, weapons, medicinal plants, medical kits, and robots. Recipe quantities, power draws, capacities, staffing, and construction costs are balance data; each will be versioned in the code and recorded here before its feature is marked complete.
+All authoritative quantities are non-negative integers with explicit storage capacities. The ruleset includes:
+
+| Resource key | Stored unit |
+| --- | --- |
+| `oxygen` | Oxygen unit |
+| `water` | Deciliter |
+| `food` | Food point (0.01 ration; retained from the prototype while the meal system is rebuilt) |
+| `energy` | Energy unit |
+| `metals` | Kilogram of refined metal |
+| `vegetables` | Kilogram |
+| `grain` | Kilogram |
+| `artificial_meat` | Kilogram |
+| `starch` | Kilogram |
+| `iron_ore` | Kilogram |
+| `bioplastic` | Kilogram |
+| `spare_parts` | Item |
+| `semiconductors` | Item |
+| `weapons` | Item |
+| `medicinal_plants` | Kilogram |
+| `medical_kits` | Item |
+| `robots` | Unit |
+
+New raw-material and manufactured-resource stocks start empty with a capacity of 5,000 units each. Recipe quantities, power draws, staffing, and construction costs are balance data; each will be versioned in the code and recorded here before its feature is marked complete.
 
 Production chains are server-owned. In particular:
 
@@ -100,4 +122,4 @@ Only validated commands can mutate state. A failed action rolls back completely.
 
 ## Implementation status
 
-This ruleset supersedes the original eight-building, aggregate-population prototype. Existing code and completed roadmap phases remain historical evidence of the prototype; they do not imply that the new catalogue, individual survival rules, or campaign outcomes are implemented. The next implementation phase starts with persisted individual colonist profiles and continues through the roadmap's ordered gates.
+This ruleset supersedes the original eight-building, aggregate-population prototype. Existing code and completed roadmap phases remain historical evidence of the prototype; they do not imply that the new catalogue, individual survival rules, or campaign outcomes are implemented. Phase 19 now persists individual colonist profiles. Phase 20 is in progress: the resource vocabulary and empty raw-material/manufactured stocks have been added, while the Planetbase building catalogue, construction actions, and production recipes remain to be implemented.

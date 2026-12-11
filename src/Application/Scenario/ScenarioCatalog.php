@@ -90,6 +90,18 @@ final class ScenarioCatalog
             ResourceType::FOOD->value => $food,
             ResourceType::ENERGY->value => $energy,
             ResourceType::METALS->value => $metals,
+            ResourceType::VEGETABLES->value => 0,
+            ResourceType::GRAIN->value => 0,
+            ResourceType::ARTIFICIAL_MEAT->value => 0,
+            ResourceType::STARCH->value => 0,
+            ResourceType::IRON_ORE->value => 0,
+            ResourceType::BIOPLASTIC->value => 0,
+            ResourceType::SPARE_PARTS->value => 0,
+            ResourceType::SEMICONDUCTORS->value => 0,
+            ResourceType::WEAPONS->value => 0,
+            ResourceType::MEDICINAL_PLANTS->value => 0,
+            ResourceType::MEDICAL_KITS->value => 0,
+            ResourceType::ROBOTS->value => 0,
         ];
     }
 }
