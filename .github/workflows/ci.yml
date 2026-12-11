@@ -46,6 +46,9 @@ jobs:
       - name: Validate Composer configuration
         run: composer validate
 
+      - name: Prepare local environment file
+        run: cp .env.example .env
+
       - name: Install locked dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 

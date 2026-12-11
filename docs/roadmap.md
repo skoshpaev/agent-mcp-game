@@ -455,9 +455,11 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 - `docker compose exec -T php composer analyse`: PHPStan level 6 passed with no errors.
 - `docker compose exec -T php composer style:check`: passed; no files needed changes.
 - `ruby -ryaml -e 'workflow = YAML.load_file(".github/workflows/ci.yml"); abort "workflow is not a mapping" unless workflow.is_a?(Hash); puts "workflow YAML parsed"'`: workflow YAML parsed.
+- A user-provided GitHub Actions log showed Composer's post-install `cache:clear` failing because the clean checkout had no `.env`. The workflow now copies `.env.example` to `.env` before installing dependencies. In a clean temporary project, the copy step and Composer `post-install-cmd` both passed; the remote rerun after the fix push remains to be checked.
+- Verification of the correction: `docker compose exec -T php php bin/console lint:yaml .github/workflows/ci.yml` passed; `docker compose exec -T php composer validate --no-check-publish` found valid Composer configuration with the existing no-license warning. In an isolated temporary copy without `.env`, `cp .env.example .env` followed by `composer run-script post-install-cmd` with the workflow environment passed both `cache:clear` and `assets:install`.
 - The REST and MCP mutation tools require a bearer token; the verifier uses `hash_equals`. REST actions reject bodies over 65,536 bytes and unknown fields. Reads are paginated to at most 100 records, MCP Host access is limited to localhost, and all local service ports bind to loopback.
 - Limitations: mutations use one shared `COLONY_COMMAND_TOKEN`; there are no per-agent identities or rate limits. A public deployment needs a trusted access boundary. Composer validation also warns that no software license is declared; no legal choice was inferred.
-- Remote CI has not run because no push or pull request was made.
+- Remote CI initially failed during Composer post-install because `.env` was missing; the failure and local correction are recorded above.
 - Commits: `3199866 build: add PHP static analysis and style checks`; `ea49520 test: reject oversized colony turn requests`; `ac5671b ci: configure PHP and PostgreSQL quality workflow`.
 - Next: Phase 17, finish user-facing documentation and perform the final end-to-end verification.
 
