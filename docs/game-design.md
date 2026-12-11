@@ -18,7 +18,7 @@ The simulation is deterministic. PostgreSQL stores the authoritative world, colo
 
 ## Colonists
 
-Each colonist is an independently persisted character with a stable identity, profile, backstory, profession, physical health, and psychological condition/status. Health and psychological condition use bounded integer values from 0 to 100. Death is terminal for that character; health zero marks a deceased colonist. Population shown in observations is derived from living colonists, not independently edited by an agent.
+Each colonist is an independently persisted character with a stable identity, profile, backstory, profession, physical health, and psychological condition/status. Health and psychological condition use bounded integer values from 0 to 100. Condition 60–100 is `stable`, 30–59 is `strained`, and 0–29 is `critical`; health zero overrides the psychological category with `deceased`. Death is terminal for that character. Population shown in observations is derived from living colonists, not independently edited by an agent.
 
 Professions determine which production and service jobs a colonist can staff. The first supported job families are workers, biologists, engineers, medics, guards, and roboticists. Staffing, individual needs, health changes, psychological status transitions, and death rules are introduced in later roadmap phases; the agent cannot set any of these values directly.
 

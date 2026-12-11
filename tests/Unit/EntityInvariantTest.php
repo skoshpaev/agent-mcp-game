@@ -6,9 +6,12 @@ namespace App\Tests\Unit;
 
 use App\Entity\Building;
 use App\Entity\Colony;
+use App\Entity\Colonist;
 use App\Entity\ResourceStock;
 use App\Entity\World;
 use App\Enum\BuildingType;
+use App\Enum\ColonistProfession;
+use App\Enum\ColonistPsychologicalStatus;
 use App\Enum\ResourceType;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
@@ -47,5 +50,34 @@ final class EntityInvariantTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         $building->setOperations(true, 100, 0, 1);
+    }
+
+    public function testColonistConditionMustStayWithinDefinedBounds(): void
+    {
+        $colony = new Colony(new World('unit-world-colonist', 'Unit World'), 'unit-colony-colonist', 'Unit Colony', 1);
+        $colonist = new Colonist(
+            $colony,
+            'unit-colonist',
+            'Unit Colonist',
+            'A careful technician.',
+            'Maintained life-support systems on the orbital station.',
+            ColonistProfession::ENGINEER,
+        );
+
+        self::assertTrue($colonist->isAlive());
+        self::assertSame(ColonistPsychologicalStatus::STABLE, $colonist->getPsychologicalStatus());
+
+        $this->expectException(InvalidArgumentException::class);
+        $colonist->setCondition(101, 75);
+    }
+
+    public function testPsychologicalStatusIsDerivedFromBoundedConditionAndDeath(): void
+    {
+        self::assertSame(ColonistPsychologicalStatus::STRAINED, ColonistPsychologicalStatus::fromCondition(100, 45));
+        self::assertSame(ColonistPsychologicalStatus::CRITICAL, ColonistPsychologicalStatus::fromCondition(100, 10));
+        self::assertSame(ColonistPsychologicalStatus::DECEASED, ColonistPsychologicalStatus::fromCondition(0, 100));
+
+        $this->expectException(InvalidArgumentException::class);
+        ColonistPsychologicalStatus::fromCondition(100, 101);
     }
 }

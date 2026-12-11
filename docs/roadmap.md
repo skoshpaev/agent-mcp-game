@@ -29,7 +29,7 @@ The owner replaced the original eight-building, aggregate-population prototype r
 | 16. CI and hardening | Complete | PHPStan, PSR-12 style checks, Composer audit, Symfony and Compose lint, and PostgreSQL-backed GitHub Actions are configured. |
 | 17. Documentation and demonstration | Complete | Reproducible setup, API/MCP instructions, diagrams, adaptive crisis demonstration, and final end-to-end verification. |
 | 18. Building maintenance | Complete | Deterministic wear and resource-costed repairs persist through turns and are available to REST, MCP, and Console clients. |
-| 19. Individual colonist records | In progress | Persist each colonist's profile, backstory, profession, health, and psychological condition. |
+| 19. Individual colonist records | In progress | Persist and expose each colonist's profile, backstory, profession, health, and psychological condition. |
 | 20. Planetbase building catalogue | Planned | Replace the prototype's eight types with the 28 requested base and exterior structures and their production chains. |
 | 21. Survival and campaign outcomes | Planned | Simulate individual needs, health, psychological changes, deaths, defeat when all colonists die, and victory on Starport construction. |
 | 22. Weather, hazards, and alerts | Planned | Add storm power modifiers, meteorite damage without casualties, protective systems, forecasts, and transition alerts. |
@@ -532,17 +532,18 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 
 - Each colonist has a stable key, profile, backstory, profession, health from 0 to 100, and psychological condition from 0 to 100.
 - Scenario seeding creates the same colonist records on every clean replay and remains a no-op for existing worlds.
-- Population is the count of living colonists; health and psychological values cannot leave their documented bounds.
+- Health and psychological values cannot leave their documented bounds; psychological status is derived using the documented thresholds.
+- Read-only REST and MCP views expose each profile without allowing direct agent mutation.
 - Unit and PostgreSQL integration tests cover domain invariants, persistence, deterministic seeding, and read-only projection.
 
 ### Progress and evidence
 
-- Status: in progress; rules and architecture were updated for the owner-approved Planetbase-inspired design. Colonist persistence has not yet been implemented.
+- Status: in progress; added a bounded Doctrine colonist entity, profession and psychological-status enums, domain invariant tests, and a PostgreSQL migration. The migration preserves the old aggregate population by creating placeholder colonist records for existing colonies.
 - Prerequisites: PostgreSQL/Doctrine persistence (Phase 3), deterministic scenario seeding (Phase 4), transactional turn resolution (Phase 6), read-only state projections (Phase 8), and authenticated MCP mutations (Phase 12) are present in the repository. The ruleset pivot does not require new infrastructure or dependencies.
-- Verification: `git status --short --branch`, `git log -6 --oneline --decorate`, configured Git identity, and `git remote -v` were inspected before editing; the worktree was clean on `main`, tracking `origin/main`, at `2a993c0`.
-- Limitations: runtime still uses aggregate population and the prototype building list until the implementation phases replace them. No new runtime behavior is claimed by this documentation change.
-- Blockers: none.
-- Next: add the individual colonist entity, migration, deterministic scenario profiles, and bounded read projection; verify and commit that code as a separate change.
+- Verification: `docker compose exec -T php php bin/phpunit`: passed, 57 tests and 450 assertions. `docker compose exec -T php php bin/console doctrine:schema:validate --env=test`: mapping and schema passed. `docker compose exec -T php composer analyse`: passed with no errors. `docker compose exec -T php composer style:check`: passed; 0 of 92 files needed changes. `git diff --check`: passed. To verify the migration from an empty test database, ran `docker compose exec -T php php bin/console doctrine:database:drop --force --env=test`, `docker compose exec -T php php bin/console doctrine:database:create --if-not-exists --env=test`, `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction --env=test`, and `docker compose exec -T php php bin/phpunit --testsuite Integration`; the migration applied and integration tests passed, 20 tests and 197 assertions. The development migration command `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction` also applied successfully; a read-only SQL query confirmed the existing `outpost-7` row stayed at population 12 and has 12 colonist records.
+- Limitations: migrated colonists receive explicit placeholder profiles because the old save contained no personal data. New scenario seeds and read-only colonist projections are not implemented yet, and the turn simulator still uses aggregate population.
+- Blockers: development `doctrine:schema:validate` reports a mismatch because the shared development database includes unrelated `n8n` schema objects; the read-only schema diff proposed dropping those objects, and no schema update was applied. The isolated test schema validates cleanly.
+- Next: add a stable 12-person scenario roster and expose colonist records through read-only REST and MCP state views.
 
 ## Phase 20 — Planetbase building catalogue
 
