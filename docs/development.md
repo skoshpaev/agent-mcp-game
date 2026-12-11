@@ -43,6 +43,8 @@ For a complete MCP-managed recovery from a replayed energy crisis, see the [agen
 
 n8n is not required by the simulator or MCP server. Its optional Compose profile uses the existing PostgreSQL server in a separate `n8n` schema and keeps instance data and encryption keys in the `n8n_data` volume. No Redis service is used.
 
+The normal `make up` command leaves optional-profile containers alone. Use `make n8n-up` to start Colony Zero and n8n together; it enables the profile in the same Compose operation.
+
 Start n8n, import the example workflow, then open `http://127.0.0.1:5678`, review the imported draft, and publish it in the editor:
 
 ```sh
