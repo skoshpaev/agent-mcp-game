@@ -1,149 +1,103 @@
 # Game design
 
-## Premise and player role
+## Active ruleset
 
-The game begins in fictional year 2187. A player or AI agent acts as commander of a remote colony. The simulation is useful without an AI model: compatible agents observe, plan, and issue commands, while the server owns every calculation and result.
+Colony Zero is a headless, turn-based colony survival simulation inspired by [Planetbase](https://store.playstation.com/en-au/product/EP2502-CUSA09873_00-MADWPLANETBASE00). The PlayStation Store describes Planetbase as a strategy game about keeping settlers supplied with oxygen, food, and water while they gather energy, mine metal, grow food, make robots, and establish a self-sufficient outpost. Colony Zero uses the building catalogue and custom rules specified below; this document describes the target rules, while `docs/roadmap.md` records what the code currently implements.
 
-The first playable slice focuses on one world and one colony. Additional colonies can be seeded as independent examples, but interplanetary trade, individual colonists, research trees, multiplayer, and spacecraft management are future extensions.
+There is no visual map, placement grid, or construction animation. An authorized MCP, REST, or Console build command names a building and the server constructs it immediately if the colony can pay its costs. Construction and every other accepted management action resolve one fictional hour. Observation remains read-only.
 
-## The agent's management loop
+The simulation is deterministic. PostgreSQL stores the authoritative world, colonies, individual colonists, stocks, buildings, events, snapshots, and idempotency records. The agent submits intentions; Symfony validates and resolves all game effects.
 
-The world advances in discrete turns. One turn is one fictional hour.
+## Objectives and failure
 
-1. **Observe:** inspect stocks, production and consumption rates, power budget, buildings, morale, alerts, and history. Observation does not advance time.
-2. **Plan:** choose food for the canteen and optionally change up to 16 building settings or construct one building. Building settings let the agent enable or disable an existing building and set its power priority.
-3. **Resolve:** submit one turn action. The server validates the plan, performs the power allocation, produces and consumes resources, updates condition and morale, records events and a snapshot, then advances the clock once.
-4. **Reassess:** inspect the committed result and make the next decision from the new state.
+- The agent wins when it constructs a Starport.
+- The agent loses when every colonist in the colony is dead.
+- A colony cannot continue advancing after either terminal outcome.
+- A meteorite can disable a building, but cannot kill or injure colonists.
+- A storm increases energy output according to the affected generator and storm rules. Those integer multipliers are balance data and must be documented and tested when weather is implemented.
 
-An agent can make several observation calls before acting. Only the accepted turn action changes the game clock. Stale plans are rejected using the expected world version; retries return the prior result when the same idempotency key is used.
+## Colonists
 
-## Resource units
+Each colonist is an independently persisted character with a stable identity, profile, backstory, profession, physical health, and psychological condition/status. Health and psychological condition use bounded integer values from 0 to 100. Death is terminal for that character; health zero marks a deceased colonist. Population shown in observations is derived from living colonists, not independently edited by an agent.
 
-Authoritative amounts use integers. Fixed-point quantities name their scale explicitly; no floating-point accumulation is allowed.
+Professions determine which production and service jobs a colonist can staff. The first supported job families are workers, biologists, engineers, medics, guards, and roboticists. Staffing, individual needs, health changes, psychological status transitions, and death rules are introduced in later roadmap phases; the agent cannot set any of these values directly.
 
-| Resource | Stored unit | Population use | Other use |
-| --- | --- | --- | --- |
-| Oxygen | Oxygen unit | 1 unit per colonist per turn | Life support |
-| Water | Deciliter (0.1 L) | 1 deciliter per colonist per turn | Greenhouse recipes |
-| Food | Food point (0.01 ration) | 10 points per colonist per turn | Sent from storage to the canteen |
-| Energy | Energy unit | None directly | Buildings draw their full per-turn requirement |
-| Metals | Kilogram | None | Construction; repair costs are not implemented yet |
+## Buildings
 
-These are simplified game units, not claims of scientific accuracy. The food scale corresponds to 0.1 ration per colonist-hour; the water scale is stored as an integer deciliter so hourly calculations remain exact.
+The catalogue has two groups. Building names below are stable API concepts; snake-case identifiers are used in commands. The descriptions are the Colony Zero requirements supplied by the project owner.
 
-Each stock has a capacity. Production is capped at capacity; consumption and action costs cannot take a stock below zero. Any overflow is reported as a storage event and discarded for that turn.
+### Base modules
 
-## Canteen allocation and hunger
+| Building | Role |
+| --- | --- |
+| Airlock | Only surface entrance and exit for the pressurized base. |
+| Connection | Sealed passage that joins base modules and carries oxygen, water, and power. |
+| Oxygen Generator | Produces breathable air; consumes power and water. |
+| Canteen | Provides drinking water, prepared meals, and television-based morale recovery. |
+| Bio-Dome | Lets biologists grow vegetables and grain; produces food and starch. |
+| Dorm | Shared bunks provide high-capacity sleeping space. |
+| Cabin | Private one-person room; restores rest faster than a dorm bunk. |
+| Sick Bay | Medics treat injury, radiation exposure, and illness using medical kits. |
+| Storage | Protects stored materials from outdoor spoilage and speeds cargo loading. |
+| Processing Plant | Workers refine iron ore into metal and starch into bioplastic. |
+| Factory | Engineers produce spare parts, semiconductors, and weapons. |
+| Lab | Biologists synthesize meat and make medical kits from medicinal plants. |
+| Control Center | Operates the power grid, meteor radar, defense turrets, and landing pads. |
+| Robotics Facility | Builds and repairs transport, mining, and construction robots. |
+| Bar | Drinks and arcade machines restore psychological well-being. |
+| Multi-Dome | Large recreation complex that improves mood and health through sport, plants, and rest areas. |
 
-The agent submits `food_to_canteen` as an integer number of food points for the next turn. It cannot allocate more than the colony has after that turn's production. The engine calculates demand as `population × 10` points. It consumes the smaller of allocation and demand, leaving any excess allocation in storage. Under-allocation or insufficient inventory creates a food-shortage event and reduces morale.
+### Exterior structures
 
-The action selects a destination and an upper bound; it does not assert that people were fed. The server calculates the actual amount served and resulting morale. Water and oxygen demand are also derived from population and resolved by the server. Shortages never create negative stocks.
+| Building | Role |
+| --- | --- |
+| Solar Panel | Generates power during daylight; output depends on distance from the star. |
+| Wind Turbine | Generates power from wind, including during the night and storms on windy worlds. |
+| Power Collector | Stores surplus energy for night or calm periods. |
+| Water Extractor | Pumps groundwater for life support, cultivation, and drinking fountains. |
+| Water Tank | Stores water for droughts or power shortages. |
+| Mine | Workers and mining robots extract iron ore from a rocky deposit. |
+| Landing Pad | Receives small colonist, trader, and visitor ships. |
+| Starport | Receives large trade and passenger ships; its construction wins the game. |
+| Radio Antenna | Increases the frequency of trade and colonist ships. |
+| Telescope | Warns of incoming meteorites and solar flares when linked to a Control Center. |
+| Anti-Meteor Laser | Automatically intercepts meteorites in range when operated from a Control Center. |
+| Lightning Rod | Protects exterior structures from lightning on storm worlds and routes discharge energy to batteries. |
 
-The turn service applies the food plan and building commands, resolves current recipes and population needs, updates the world version and tick, and persists the resulting stocks, building settings, morale, events, snapshot, and idempotency response in one transaction. Scheduled events, building wear, repairs, and threshold-based alerts are future mechanics.
+The simulation does not ask for coordinates or render a base. The initial implementation will model connections and operating coverage as explicit, deterministic game state rather than infer them from a visual layout.
 
-## Buildings and power
+## Resources and production
 
-The initial catalogue contains eight types:
+All authoritative quantities are non-negative integers with explicit storage capacities. The ruleset includes oxygen, water, food, starch, iron ore, metal, energy, bioplastic, spare parts, semiconductors, weapons, medicinal plants, medical kits, and robots. Recipe quantities, power draws, capacities, staffing, and construction costs are balance data; each will be versioned in the code and recorded here before its feature is marked complete.
 
-| Building | Main role | Example inputs or outputs |
-| --- | --- | --- |
-| Habitat | Population capacity and habitation load | Capacity; energy demand |
-| Solar Array | Primary energy generation | Energy output varies with condition and scheduled events |
-| Battery Storage | Buffers generation and demand | Stored energy, charge/discharge limits |
-| Oxygen Generator | Life support | Energy in; oxygen units out |
-| Water Extractor | Life support and cultivation | Energy in; deciliters out |
-| Greenhouse | Food production | Energy and water in; food points out |
-| Mining Facility | Industrial materials | Energy in; kilograms of metals out |
-| Maintenance Workshop | Infrastructure upkeep | Energy in; improves maintenance efficiency |
+Production chains are server-owned. In particular:
 
-Building definitions hold recipes and limits; building instances hold colony, condition, state, priority, and level. Disabled buildings produce nothing. A building is powered only when the engine can supply its full requirement. Power is assigned by ascending numeric priority (1 is highest), then stable building identifier, so ties resolve deterministically. If generation is short, the battery discharges within its stored energy and per-turn limit before lower-priority buildings are denied power. Surplus generation charges batteries within capacity and charge limits.
+- Oxygen generators consume power and water to supply breathable air.
+- Bio-Domes consume water and staffed growing time to produce vegetables, grain, and starch.
+- Processing Plants convert iron ore to metal and starch to bioplastic.
+- Factories produce spare parts, semiconductors, and weapons from documented inputs.
+- Labs produce artificial meat and medical kits from documented inputs.
+- Mines require a rocky deposit and workers or mining robots.
+- Power Collectors and Water Tanks buffer energy and water without creating either resource.
 
-For an operating building, output is `floor(base_output × condition / 100)`, after any scheduled event modifier. Condition is an integer from 0 to 100. A building at zero condition is non-operational. Each powered building loses one condition point after its turn; disabled and unpowered buildings do not wear. Repair restores a damaged building to condition 100 for `(100 - condition) × level` kg of metals and prevents wear for that turn. A continuously powered building therefore needs maintenance after 100 operating turns.
+The engine calculates production, consumption, shortages, spoilage, overflow, staffing, and resource caps. Agents cannot claim output or directly edit balances.
 
-An agent can set an existing building's `enabled` value and/or `priority` (integer 1–100) in a turn. Lower priority numbers receive power first, with building key as the deterministic tie-breaker. A plan can contain at most 16 unique building keys. A repair command restores an existing building to condition 100 before power allocation and production. It costs `(100 - condition) × level` kilograms of metals, is charged before production, and the repaired building does not accrue wear during that turn. Repairing a full-condition building is rejected. A repair can share a command with enablement or priority changes, but not construction. A plan can construct at most one building in a turn by providing a new key, catalogue `type`, and level from 1 to 5. Construction costs 100 kg of metals per level, is paid before production, and the new building participates in that same turn's power allocation and recipes. A colony may contain at most 32 buildings. The snapshot records the resulting building configuration.
+## Environment and damage
 
-The initial balance values are integer amounts per level per turn:
+Storms are deterministic scheduled conditions. They accelerate energy generation under the documented storm and generator rules. Lightning affects exterior structures and can be redirected by a Lightning Rod into battery storage. Solar flares and meteorites can be forecast by a Telescope connected to an operating Control Center.
 
-| Building | Energy required | Input | Output | Battery transfer limit |
-| --- | ---: | --- | --- | ---: |
-| Habitat | 15 | — | — | — |
-| Solar Array | 0 | — | 120 energy units | — |
-| Battery Storage | 0 | — | — | 100 energy units |
-| Oxygen Generator | 15 | — | 20 oxygen units | — |
-| Water Extractor | 15 | — | 40 deciliters | — |
-| Greenhouse | 30 | 20 deciliters of water | 150 food points | — |
-| Mining Facility | 20 | — | 10 kilograms of metals | — |
-| Maintenance Workshop | 10 | — | — | — |
+A meteorite strike disables one eligible building until repaired. It never harms colonists. Anti-Meteor Lasers may prevent strikes only when their power, range, ammunition/operating costs, and Control Center requirements are satisfied. Weather, warnings, strike selection, and repairs are resolved by the server in a stable order.
 
-Outputs are `floor(base output × level × condition / 100)`. Enabled buildings with condition above zero draw their full energy requirement multiplied by level; damaged condition reduces output but not the draw. The server first adds available solar generation and up to the battery's discharge limit, then considers loads in ascending priority and stable key order. A building runs only if its full energy requirement is available. Surplus solar energy charges storage up to the battery's charge limit and the energy stock capacity; remaining excess is discarded and reported.
+## Agent turn and security boundary
 
-Recipe inputs are checked against stock from the start of the turn, before any building output is added. A greenhouse cannot consume water extracted during that same turn. A powered recipe without enough input produces nothing and records an input-shortage event; its allocated energy is still consumed. These constants are balance data and are pinned by deterministic simulation tests.
+1. The agent reads colony status, colonist profiles and condition, resource stocks, buildings, forecasts, and event history. These calls never advance time.
+2. The agent submits a bounded management action such as constructing a building, changing its operation, assigning a supported policy, or repairing damage.
+3. The application authenticates and validates the request, locks the world row, checks the expected version and affordability, and calls the shared simulation service.
+4. The simulation resolves one hour in a documented deterministic order and persists resources, colonist state, buildings, events, snapshots, and the idempotency result in one PostgreSQL transaction.
+5. The agent inspects the committed result and chooses its next action.
 
-## Turn resolution order
+Only validated commands can mutate state. A failed action rolls back completely. Repeated requests with the same idempotency key return the original result. Identical initial state, seed, and accepted command sequence produce identical outcomes.
 
-One database transaction resolves the following sequence:
+## Implementation status
 
-1. Lock and load the current world, verify it is running, and compare the expected version.
-2. Validate the agent's command and plan; apply priority/enablement changes and repairs, then charge repair and construction metals.
-3. Apply any scheduled events for the next tick (none are currently configured).
-4. Calculate generation and available battery discharge.
-5. Allocate energy in deterministic priority order.
-6. Calculate powered building output using current condition and event modifiers.
-7. Add output within storage capacities and record overflow.
-8. Calculate and consume greenhouse inputs, population oxygen/water demand, and the agent's canteen allocation. A greenhouse cannot use a resource it produces in that same turn unless a recipe explicitly defines that ordering.
-9. Apply morale and colony status rules, then reduce the condition of each powered building by one point unless that building was repaired this turn.
-10. Persist stocks, building state, command result, events, and the historical snapshot; increment tick and world version once.
-11. Commit the resulting state, events, command record, and historical snapshot in PostgreSQL.
-
-If any validation, rule, or persistence step fails, the entire turn rolls back. Identical state, seed, scheduled events, and command sequence produce identical output.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant Transport as REST, MCP, or Console
-    participant Turn as Turn application service
-    participant DB as PostgreSQL
-    participant Engine as Simulation engine
-    Transport->>Turn: submit one bounded plan
-    Turn->>DB: begin transaction and lock world
-    DB-->>Turn: persisted state and expected version
-    Turn->>Turn: validate plan and charge construction cost
-    Turn->>Engine: resolve energy, production, consumption, and morale
-    Engine-->>Turn: bounded stocks, events, and flows
-    Turn->>DB: save result, event history, and snapshot
-    Turn->>DB: increment tick and version; commit
-    DB-->>Turn: committed state
-    Turn-->>Transport: result for the agent's next observation
-```
-
-## Morale, status, and alerts
-
-Morale is an integer from 0 to 100. If oxygen, water, and food demand are all met, morale recovers one point. An oxygen shortage costs 15 points, while a water or food shortage costs 5 each; penalties stack and morale is clamped to its bounds. These values and the matching `CRITICAL` oxygen and `WARNING` water/food events are covered by simulation tests.
-
-Alerts are created from state transitions or threshold crossings, not repeated unchanged every hour. Severity is `INFO`, `WARNING`, or `CRITICAL`. Oxygen shortfall, loss of habitat support, and repeated essential-resource failure are critical; a temporary deficit or capacity overflow is a warning; recovery and scheduled event transitions are informational. Exact thresholds are versioned balance rules, not model-generated judgments.
-
-Population and morale never become negative, and MVP shortages do not simulate individual deaths. Critical events remain visible to agents so they can choose recovery actions.
-
-## Scenarios
-
-Available deterministic starting scenarios are:
-
-| Key | Initial condition | Objective |
-| --- | --- | --- |
-| `peaceful-start` | Healthy stocks, morale 75, and all eight buildings enabled at full condition. | Keep life support supplied and morale at or above 50. |
-| `energy-crisis` | Empty battery stock and solar array condition 40. | Restore enough power for life support without a critical shortage. |
-| `oxygen-shortage` | Empty oxygen stock and a disabled oxygen generator. | Restore oxygen production before the critical shortage worsens. |
-| `solar-storm` | Empty battery stock and solar array condition 20. | Maintain life support through reduced solar output. |
-| `infrastructure-breakdown` | Six oxygen units and six deciliters of water; the oxygen generator and water extractor have zero condition. | Restore oxygen and water before shortages further reduce morale. |
-
-Every scenario begins at tick 0 with 12 colonists and the same eight building keys, except for the listed condition or enablement changes. `peaceful-start` begins with morale 75 and stocks of oxygen 1,800/5,000 units, water 3,000/10,000 deciliters, food 8,000/15,000 points, energy 1,000/3,000 units, and metals 600/5,000 kilograms (quantity/capacity). Scenario stocks and building overrides are defined in `ScenarioCatalog`; `ScenarioSeeder` writes them to PostgreSQL.
-
-The solar-storm scenario represents storm damage as a fixed starting condition on the solar array. It does not schedule or simulate a changing weather event. Powered-building wear and repair actions are implemented. The maintenance workshop consumes power but does not currently reduce wear or repair costs. The scenario seed commands create a world only when its key is absent; they never reset or overwrite an existing world. Supplying a run key creates a separate world whose key is `<scenario>-<run-key>`.
-
-`app:scenario:replay` runs a fixed, reproducible baseline plan: allocate up to 10 food points per colonist each turn and leave building settings unchanged. It accepts a total target of 1–24 turns and uses stable idempotency keys. Repeating the same scenario and run key returns the recorded turn results without applying a turn twice. Use a different run key for an independent replay.
-
-`app:scenario:evaluate` is read-only. It forecasts one turn using the current affordable canteen allocation and checks oxygen, water, food, power, and a minimum morale of 50. Its result describes the forecast; it does not advance the colony.
-
-## Agent trust boundary
-
-Agents may inspect state and submit bounded intentions. They cannot directly set stock balances, claim production, edit population, execute SQL, or bypass action validation. The simulation returns both the accepted plan and the actual calculated outcome.
+This ruleset supersedes the original eight-building, aggregate-population prototype. Existing code and completed roadmap phases remain historical evidence of the prototype; they do not imply that the new catalogue, individual survival rules, or campaign outcomes are implemented. The next implementation phase starts with persisted individual colonist profiles and continues through the roadmap's ordered gates.

@@ -18,17 +18,17 @@ flowchart LR
 
 ## Agent request and turn lifecycle
 
-1. An agent uses read-only MCP tools to inspect worlds, colonies, current stocks, buildings, event severities, and snapshots. It can forecast one turn with a proposed canteen allocation.
-2. The agent chooses a plan. A plan may set the food quantity to send to the canteen and change allowed building priorities or enablement, or construct one building.
+1. An agent uses read-only MCP tools to inspect worlds, colonies, individual colonist profiles and condition, resource stocks, buildings, forecasts, events, and snapshots.
+2. The agent chooses a bounded management action, such as constructing a building, changing its operation, or repairing damage. A build request has no coordinates: the server constructs the building immediately when its costs are available.
 3. The agent submits one MCP or REST turn command with its bearer token, expected world version, and an idempotency key.
 4. The application validates the actor, colony, plan, available stock, limits, and expected version.
-5. The simulation acquires database-level protection, applies the plan, resolves one fictional hour, records events and a snapshot, increments the tick/version, and commits atomically.
+5. The simulation acquires database-level protection, applies the action, resolves one fictional hour, updates resource and colonist state, records events and a snapshot, increments the tick/version, and commits atomically.
 6. The action response includes the resolved tick, resulting version, state summary, and any rejected or adjusted allocations.
 7. The agent reads the new state and decides whether another action is useful.
 
-Read requests, including multiple observations during one agent reasoning cycle, never advance time. The agent supplies intentions and allocations; it never supplies calculated production, consumption, morale, or resulting stock totals.
+Read requests, including multiple observations during one agent reasoning cycle, never advance time. The agent supplies intentions; it never supplies calculated production, consumption, health changes, psychological changes, or resulting stock totals.
 
-REST and MCP commands share the same `TurnPlanFactory` and transactional `AdvanceTurn` service. Console can also advance one turn with the simpler food-allocation command. Scheduled events and threshold-based alerts remain future mechanics; event tools return the warning and critical simulation events the engine currently records.
+REST, MCP, and Console commands share the same application services and transactional turn boundary. Planetbase-inspired construction, individual colonist simulation, environmental hazards, and terminal outcomes are introduced in roadmap order; transport adapters do not implement game rules.
 
 An agent-driven action advances one tick per accepted request. Bounded multi-tick console runs are an operator convenience and must use an explicit documented policy or replay the same validated plan; they are not the default MCP interaction.
 
@@ -61,7 +61,7 @@ sequenceDiagram
 
 - **Transport:** HTTP controllers, MCP tools/resources/prompts, and Console commands parse bounded inputs and format outputs.
 - **Application:** command/query handlers coordinate validation, transactions, authorization, and shared use cases.
-- **Simulation:** pure deterministic rules calculate power, production, consumption, condition, morale, events, and alerts.
+- **Simulation:** pure deterministic rules calculate power, production, consumption, building condition, colonist health and psychological state, events, and campaign outcomes.
 - **Persistence:** Doctrine entities and repositories load/save PostgreSQL state and history.
 - **Infrastructure:** Docker services and PostgreSQL migrations.
 
@@ -73,7 +73,7 @@ One accepted turn uses a PostgreSQL transaction and a world row lock. The engine
 
 ## State ownership
 
-- PostgreSQL stores worlds, colonies, stocks, buildings, events, snapshots, command history, and idempotency results.
+- PostgreSQL stores worlds, colonies, individual colonists, stocks, buildings, events, snapshots, command history, and idempotency results.
 - Read projections and analytics are derived from PostgreSQL. The MVP does not need a second state store or cache.
 
 ## Agent interoperability

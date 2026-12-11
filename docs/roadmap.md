@@ -2,6 +2,10 @@
 
 Colony Zero is built in strict dependency order. Status describes this repository, not intended future behavior. Verification entries contain only commands that have actually been run.
 
+## Ruleset pivot — 2026-12-11
+
+The owner replaced the original eight-building, aggregate-population prototype rules with a headless Planetbase-inspired colony simulation. Phases 0–18 remain historical implementation and verification records for that prototype; they do not mean the new building catalogue, individual colonist survival rules, storms, meteorites, or campaign outcomes are implemented. The prototype's last commit, `2a993c0`, was pushed to `origin/main` at the owner's request before this pivot. The unfinished scheduled-events phase has been re-scoped into the new hazards phase below. New work starts with individual colonists, then proceeds through the catalogue and survival systems in order.
+
 ## Phase status
 
 | Phase | Status | Summary |
@@ -25,7 +29,10 @@ Colony Zero is built in strict dependency order. Status describes this repositor
 | 16. CI and hardening | Complete | PHPStan, PSR-12 style checks, Composer audit, Symfony and Compose lint, and PostgreSQL-backed GitHub Actions are configured. |
 | 17. Documentation and demonstration | Complete | Reproducible setup, API/MCP instructions, diagrams, adaptive crisis demonstration, and final end-to-end verification. |
 | 18. Building maintenance | Complete | Deterministic wear and resource-costed repairs persist through turns and are available to REST, MCP, and Console clients. |
-| 19. Scheduled events and transition alerts | Planned | Deterministic scheduled effects and threshold-crossing alerts remain unimplemented. |
+| 19. Individual colonist records | In progress | Persist each colonist's profile, backstory, profession, health, and psychological condition. |
+| 20. Planetbase building catalogue | Planned | Replace the prototype's eight types with the 28 requested base and exterior structures and their production chains. |
+| 21. Survival and campaign outcomes | Planned | Simulate individual needs, health, psychological changes, deaths, defeat when all colonists die, and victory on Starport construction. |
+| 22. Weather, hazards, and alerts | Planned | Add storm power modifiers, meteorite damage without casualties, protective systems, forecasts, and transition alerts. |
 
 ## Phase 0 — Repository foundation
 
@@ -510,27 +517,44 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 - Updated the MCP demonstration to rely on live forecasts because wear changes crisis outcomes turn by turn; its previous numeric values remain historical Phase 17 evidence.
 - Limitation: the maintenance workshop does not reduce wear or repair costs. Scheduled events and threshold-based alerts remain unimplemented.
 - Blockers: none.
-- Next: Phase 19, implement deterministic scheduled effects and transition-based alerts.
+- Next at the time: prototype Phase 19, deterministic scheduled effects and transition-based alerts. After the ruleset pivot, the active Phase 19 is individual colonist records below.
 
-## Phase 19 — Scheduled events and transition alerts
+## Phase 19 — Individual colonist records
 
 ### Work
 
-- Define deterministic scheduled events that modify the documented turn rules at a specified tick.
-- Add threshold-crossing alerts that persist once per transition and remain visible through REST and MCP observations.
+- Add a durable colonist entity and bounded profile fields for identity, backstory, profession, health, and psychological condition.
+- Seed stable, reproducible colonist records for each new scenario without overwriting existing worlds.
+- Derive the displayed living population from colonist records while preserving transactional turn handling.
+- Expose individual records through read-only REST and MCP observations without allowing agents to edit health or psychological state.
 
 ### Acceptance criteria
 
-- The event schedule and seed are authoritative, bounded, and replay identically for the same world and accepted command sequence.
-- Event effects resolve in the documented turn order and roll back with a failed turn.
-- Alerts are emitted on defined state transitions or threshold crossings, not repeated while state remains unchanged.
-- Unit, persistence, REST, MCP, and replay tests cover scheduled effects and alert history.
+- Each colonist has a stable key, profile, backstory, profession, health from 0 to 100, and psychological condition from 0 to 100.
+- Scenario seeding creates the same colonist records on every clean replay and remains a no-op for existing worlds.
+- Population is the count of living colonists; health and psychological values cannot leave their documented bounds.
+- Unit and PostgreSQL integration tests cover domain invariants, persistence, deterministic seeding, and read-only projection.
 
 ### Progress and evidence
 
-- Status: planned; implementation has not started.
+- Status: in progress; rules and architecture were updated for the owner-approved Planetbase-inspired design. Colonist persistence has not yet been implemented.
+- Prerequisites: PostgreSQL/Doctrine persistence (Phase 3), deterministic scenario seeding (Phase 4), transactional turn resolution (Phase 6), read-only state projections (Phase 8), and authenticated MCP mutations (Phase 12) are present in the repository. The ruleset pivot does not require new infrastructure or dependencies.
+- Verification: `git status --short --branch`, `git log -6 --oneline --decorate`, configured Git identity, and `git remote -v` were inspected before editing; the worktree was clean on `main`, tracking `origin/main`, at `2a993c0`.
+- Limitations: runtime still uses aggregate population and the prototype building list until the implementation phases replace them. No new runtime behavior is claimed by this documentation change.
 - Blockers: none.
-- Next: define versioned event data and alert thresholds before implementing simulation changes.
+- Next: add the individual colonist entity, migration, deterministic scenario profiles, and bounded read projection; verify and commit that code as a separate change.
+
+## Phase 20 — Planetbase building catalogue
+
+Replace the prototype's eight building types with the 16 base modules and 12 exterior structures in `docs/game-design.md`. Record integer construction costs, resource inputs/outputs, power, staffing, storage, capacity, and network rules before enabling each type. A build command constructs immediately when affordable and never asks for visual coordinates. Add each recipe and command case with focused simulation, persistence, REST, and MCP coverage.
+
+## Phase 21 — Survival and campaign outcomes
+
+Move from a population scalar to per-colonist needs, profession staffing, health and psychological transitions. Implement death from documented non-meteorite causes, a defeat state when the final colonist dies, and a victory state when the Starport is constructed. Terminal worlds reject further mutating actions. Persist all state transitions atomically and test idempotent retries.
+
+## Phase 22 — Weather, hazards, and alerts
+
+Add seeded deterministic storm periods, generator-specific storm power output, lightning protection and energy routing, telescope warnings linked to an operating Control Center, and meteorite strikes that disable buildings without harming colonists. Add powered/range-limited Anti-Meteor Laser behavior and transition-based alerts. Effects and alerts must replay identically and roll back with failed turns.
 
 ## Phase completion record
 
