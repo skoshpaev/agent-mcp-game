@@ -9,6 +9,8 @@ const CSS = `
   :root {
     color-scheme: dark;
     font-family: Inter, "Segoe UI", Arial, sans-serif;
+    font-size: 18px;
+    line-height: 1.5;
     background: #060a12;
     color: #dce7f3;
     font-synthesis: none;
@@ -78,7 +80,7 @@ const CSS = `
     height: 43px;
     display: grid;
     place-items: center;
-    font-size: 27px;
+    font-size: 31px;
     color: var(--cyan);
     border: 1px solid #31566b;
     background: #102331;
@@ -86,14 +88,14 @@ const CSS = `
     box-shadow: 0 0 25px #53d8f51a;
   }
   .brand-title {
-    font-size: 17px;
+    font-size: 20px;
     font-weight: 700;
     letter-spacing: 2px;
   }
   .brand-subtitle {
     margin-top: 5px;
     color: var(--muted);
-    font-size: 10px;
+    font-size: 15px;
     letter-spacing: 2px;
     text-transform: uppercase;
   }
@@ -101,7 +103,7 @@ const CSS = `
     display: flex;
     align-items: center;
     gap: 9px;
-    font-size: 11px;
+    font-size: 16px;
     letter-spacing: 1px;
     color: var(--muted);
   }
@@ -128,7 +130,7 @@ const CSS = `
   }
   .sidebar-label {
     margin: 20px 12px 12px;
-    font-size: 10px;
+    font-size: 15px;
     color: var(--muted);
     letter-spacing: 2px;
     text-transform: uppercase;
@@ -145,7 +147,7 @@ const CSS = `
     border: 1px solid transparent;
     border-radius: 7px;
     text-align: left;
-    font-size: 13px;
+    font-size: 18px;
     transition: 0.15s;
   }
   .nav-button:hover {
@@ -160,14 +162,14 @@ const CSS = `
   .nav-icon {
     width: 20px;
     text-align: center;
-    font-size: 17px;
+    font-size: 20px;
   }
   .sidebar-footer {
     margin-top: 35px;
     padding: 16px 12px;
     border-top: 1px solid var(--border);
     color: var(--muted);
-    font-size: 11px;
+    font-size: 16px;
     line-height: 1.9;
   }
   .main {
@@ -188,7 +190,7 @@ const CSS = `
   }
   .field label {
     color: var(--muted);
-    font-size: 10px;
+    font-size: 15px;
     letter-spacing: 1.5px;
     text-transform: uppercase;
   }
@@ -199,7 +201,7 @@ const CSS = `
     border: 1px solid #2a4056;
     color: #dce7f3;
     border-radius: 6px;
-    font-size: 12px;
+    font-size: 17px;
   }
   select {
     min-width: 180px;
@@ -216,7 +218,7 @@ const CSS = `
   .button.small {
     min-height: 28px;
     padding: 5px 9px;
-    font-size: 10px;
+    font-size: 15px;
   }
   .toolbar-spacer {
     flex: 1;
@@ -225,7 +227,7 @@ const CSS = `
     display: flex;
     align-items: center;
     gap: 7px;
-    font-size: 12px;
+    font-size: 17px;
     color: var(--muted);
     min-height: 39px;
   }
@@ -254,19 +256,19 @@ const CSS = `
   }
   .eyebrow {
     color: var(--cyan);
-    font-size: 10px;
+    font-size: 15px;
     letter-spacing: 3px;
     text-transform: uppercase;
   }
   .hero h1 {
     margin: 15px 0 8px;
-    font-size: clamp(26px, 4vw, 38px);
+    font-size: clamp(32px, 4vw, 44px);
     font-weight: 600;
     letter-spacing: 1px;
   }
   .hero-description {
     color: #8fa6bd;
-    font-size: 13px;
+    font-size: 18px;
     line-height: 1.6;
   }
   .hero-meta {
@@ -275,7 +277,7 @@ const CSS = `
     gap: 20px;
     margin-top: 23px;
     color: #8fa6bd;
-    font-size: 11px;
+    font-size: 16px;
     letter-spacing: 1px;
   }
   .hero-meta strong {
@@ -340,24 +342,24 @@ const CSS = `
     align-items: center;
     gap: 8px;
     color: var(--muted);
-    font-size: 10px;
+    font-size: 15px;
     letter-spacing: 1.4px;
     text-transform: uppercase;
   }
   .metric-icon {
     color: var(--cyan);
-    font-size: 18px;
+    font-size: 22px;
   }
   .metric-value {
     margin: 16px 0 8px;
-    font-size: 30px;
+    font-size: 34px;
     font-weight: 600;
     color: #edf7ff;
     font-variant-numeric: tabular-nums;
   }
   .metric-description {
     color: var(--muted);
-    font-size: 11px;
+    font-size: 16px;
   }
   .section {
     margin-bottom: 28px;
@@ -371,13 +373,13 @@ const CSS = `
   }
   .section-title {
     margin: 0;
-    font-size: 16px;
+    font-size: 19px;
     font-weight: 600;
     letter-spacing: 0.5px;
   }
   .section-count {
     color: var(--muted);
-    font-size: 11px;
+    font-size: 16px;
     letter-spacing: 1px;
   }
   .panel {
@@ -416,26 +418,26 @@ const CSS = `
     background: #152a39;
     border: 1px solid #28465b;
     color: var(--cyan);
-    font-size: 21px;
+    font-size: 25px;
     flex-shrink: 0;
   }
   .resource-name {
-    font-size: 13px;
+    font-size: 18px;
     font-weight: 600;
     text-transform: capitalize;
   }
   .resource-subtitle {
     margin-top: 5px;
-    font-size: 10px;
+    font-size: 15px;
     color: var(--muted);
   }
   .resource-amount {
-    font-size: 25px;
+    font-size: 29px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
   .resource-capacity {
-    font-size: 12px;
+    font-size: 17px;
     font-weight: normal;
     color: var(--muted);
   }
@@ -457,7 +459,7 @@ const CSS = `
     justify-content: space-between;
     gap: 10px;
     color: var(--muted);
-    font-size: 11px;
+    font-size: 16px;
   }
   .resource-flows {
     display: flex;
@@ -467,7 +469,7 @@ const CSS = `
     padding-top: 14px;
     margin-top: 14px;
     border-top: 1px solid var(--border);
-    font-size: 11px;
+    font-size: 16px;
   }
   .positive {
     color: var(--green);
@@ -492,13 +494,13 @@ const CSS = `
     border-collapse: collapse;
     text-align: left;
     white-space: nowrap;
-    font-size: 12px;
+    font-size: 17px;
   }
   th {
     padding: 14px 16px;
     background: #111e2d;
     color: var(--muted);
-    font-size: 10px;
+    font-size: 15px;
     font-weight: 500;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -528,7 +530,7 @@ const CSS = `
     background: #193343;
     border: 1px solid #2c4e61;
     color: var(--cyan);
-    font-size: 11px;
+    font-size: 16px;
     font-weight: 600;
   }
   .person-name {
@@ -536,7 +538,7 @@ const CSS = `
   }
   .person-key {
     margin-top: 4px;
-    font-size: 10px;
+    font-size: 15px;
     color: var(--muted);
   }
   .badge {
@@ -548,7 +550,7 @@ const CSS = `
     border-radius: 4px;
     background: #172330;
     color: #9bb1c7;
-    font-size: 10px;
+    font-size: 15px;
     text-transform: uppercase;
     letter-spacing: 0.5px;
   }
@@ -598,17 +600,17 @@ const CSS = `
     margin-bottom: 18px;
   }
   .building-symbol {
-    font-size: 30px;
+    font-size: 34px;
     color: var(--cyan);
   }
   .building-name {
     margin: 0 0 6px;
-    font-size: 14px;
+    font-size: 18px;
     font-weight: 600;
     overflow-wrap: anywhere;
   }
   .building-type {
-    font-size: 11px;
+    font-size: 16px;
     color: var(--muted);
   }
   .building-stats {
@@ -624,14 +626,14 @@ const CSS = `
     border-radius: 5px;
   }
   .building-stat-label {
-    font-size: 9px;
+    font-size: 15px;
     letter-spacing: 1px;
     color: var(--muted);
     text-transform: uppercase;
   }
   .building-stat-value {
     margin-top: 7px;
-    font-size: 17px;
+    font-size: 20px;
   }
   .event {
     display: flex;
@@ -663,21 +665,21 @@ const CSS = `
     min-width: 0;
   }
   .event-title {
-    font-size: 13px;
+    font-size: 18px;
     font-weight: 600;
     overflow-wrap: anywhere;
   }
   .event-message {
     margin-top: 7px;
     color: #8fa5bb;
-    font-size: 12px;
+    font-size: 17px;
     line-height: 1.6;
     overflow-wrap: anywhere;
   }
   .event-meta {
     margin-top: 8px;
     color: var(--muted);
-    font-size: 10px;
+    font-size: 15px;
   }
   .pagination {
     display: flex;
@@ -688,7 +690,7 @@ const CSS = `
     padding: 35px;
     text-align: center;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 18px;
   }
   .error {
     padding: 15px 18px;
@@ -697,14 +699,14 @@ const CSS = `
     background: #281622;
     border: 1px solid #643044;
     border-radius: 7px;
-    font-size: 12px;
+    font-size: 17px;
     line-height: 1.7;
   }
   .loading {
     padding: 35px;
     text-align: center;
     color: var(--cyan);
-    font-size: 13px;
+    font-size: 18px;
     letter-spacing: 2px;
   }
   .raw-json {
@@ -715,7 +717,7 @@ const CSS = `
     color: #91d7e5;
     background: #080f19;
     font-family: monospace;
-    font-size: 12px;
+    font-size: 17px;
     line-height: 1.7;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -752,7 +754,7 @@ const CSS = `
   }
   .modal-header h2 {
     margin: 0;
-    font-size: 17px;
+    font-size: 20px;
   }
   .modal-body {
     padding: 20px;
@@ -763,7 +765,7 @@ const CSS = `
     gap: 15px;
     padding: 12px 0;
     border-bottom: 1px solid var(--border);
-    font-size: 12px;
+    font-size: 17px;
     line-height: 1.6;
   }
   .detail-label {
@@ -779,7 +781,7 @@ const CSS = `
     padding: 20px 0 0;
     border-top: 1px solid var(--border);
     color: var(--muted);
-    font-size: 10px;
+    font-size: 15px;
     letter-spacing: 1px;
     display: flex;
     justify-content: space-between;
@@ -822,10 +824,10 @@ const CSS = `
       padding: 14px;
     }
     .brand-title {
-      font-size: 12px;
+      font-size: 17px;
     }
     .brand-subtitle {
-      font-size: 8px;
+      font-size: 14px;
     }
     .main {
       padding: 14px;
@@ -841,7 +843,7 @@ const CSS = `
       padding: 14px;
     }
     .metric-value {
-      font-size: 24px;
+      font-size: 28px;
     }
     .field {
       flex: 1;
@@ -851,7 +853,7 @@ const CSS = `
       width: 100%;
     }
     .connection {
-      font-size: 9px;
+      font-size: 15px;
     }
     .toolbar-spacer {
       display: none;
