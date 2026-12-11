@@ -15,8 +15,7 @@ final class BuildingRecipeBook
             BuildingType::HABITAT => new BuildingRecipe(energyPerLevel: 15),
             BuildingType::SOLAR_ARRAY => new BuildingRecipe(
                 energyPerLevel: 0,
-                outputType: ResourceType::ENERGY,
-                outputPerLevel: 120,
+                outputs: [ResourceType::ENERGY->value => 120],
             ),
             BuildingType::BATTERY_STORAGE => new BuildingRecipe(
                 energyPerLevel: 0,
@@ -24,25 +23,20 @@ final class BuildingRecipeBook
             ),
             BuildingType::OXYGEN_GENERATOR => new BuildingRecipe(
                 energyPerLevel: 15,
-                outputType: ResourceType::OXYGEN,
-                outputPerLevel: 20,
+                outputs: [ResourceType::OXYGEN->value => 20],
             ),
             BuildingType::WATER_EXTRACTOR => new BuildingRecipe(
                 energyPerLevel: 15,
-                outputType: ResourceType::WATER,
-                outputPerLevel: 40,
+                outputs: [ResourceType::WATER->value => 40],
             ),
             BuildingType::GREENHOUSE => new BuildingRecipe(
                 energyPerLevel: 30,
-                outputType: ResourceType::FOOD,
-                outputPerLevel: 150,
-                inputType: ResourceType::WATER,
-                inputPerLevel: 20,
+                inputs: [ResourceType::WATER->value => 20],
+                outputs: [ResourceType::FOOD->value => 150],
             ),
             BuildingType::MINING_FACILITY => new BuildingRecipe(
                 energyPerLevel: 20,
-                outputType: ResourceType::METALS,
-                outputPerLevel: 10,
+                outputs: [ResourceType::METALS->value => 10],
             ),
             BuildingType::MAINTENANCE_WORKSHOP => new BuildingRecipe(energyPerLevel: 10),
         };

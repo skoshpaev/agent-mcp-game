@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Simulation;
 
-use App\Enum\BuildingType;
 use App\Enum\ResourceType;
 use InvalidArgumentException;
 
@@ -61,7 +60,7 @@ final class DeterministicTurnSimulator
         $consumption = $this->emptyResourceMap();
         $overflow = $this->emptyResourceMap();
         $events = [];
-        $solarGeneration = 0;
+        $powerGeneration = 0;
         $batteryDischargeLimit = 0;
         $batteryChargeLimit = 0;
         $constructionCost = $plan->constructionMetalCost();
@@ -88,20 +87,22 @@ final class DeterministicTurnSimulator
 
             $recipe = $this->recipes->for($building->type);
 
-            if ($building->type === BuildingType::SOLAR_ARRAY) {
-                $solarGeneration += $this->conditionAdjusted($recipe->outputPerLevel, $building);
+            $generatedPower = $recipe->outputs[ResourceType::ENERGY->value] ?? 0;
+
+            if ($generatedPower > 0) {
+                $powerGeneration += $this->conditionAdjusted($generatedPower, $building);
             }
 
-            if ($building->type === BuildingType::BATTERY_STORAGE) {
+            if ($recipe->batteryTransferPerLevel > 0) {
                 $transferLimit = $this->conditionAdjusted($recipe->batteryTransferPerLevel, $building);
                 $batteryDischargeLimit += $transferLimit;
                 $batteryChargeLimit += $transferLimit;
             }
         }
 
-        $production[ResourceType::ENERGY->value] = $solarGeneration;
+        $production[ResourceType::ENERGY->value] = $powerGeneration;
         $energyStock = $resources[ResourceType::ENERGY->value];
-        $availablePower = $solarGeneration + min($energyStock->quantity, $batteryDischargeLimit);
+        $availablePower = $powerGeneration + min($energyStock->quantity, $batteryDischargeLimit);
         $poweredBuildingKeys = [];
         $unpoweredBuildingKeys = [];
         $poweredBuildingSet = [];
@@ -115,14 +116,16 @@ final class DeterministicTurnSimulator
                 continue;
             }
 
-            if (in_array($building->type, [BuildingType::SOLAR_ARRAY, BuildingType::BATTERY_STORAGE], true)) {
+            $recipe = $this->recipes->for($building->type);
+
+            if (($recipe->outputs[ResourceType::ENERGY->value] ?? 0) > 0 || $recipe->batteryTransferPerLevel > 0) {
                 $poweredBuildingKeys[] = $building->key;
                 $poweredBuildingSet[$building->key] = true;
 
                 continue;
             }
 
-            $energyRequired = $this->recipes->for($building->type)->energyPerLevel * $building->level;
+            $energyRequired = $recipe->energyPerLevel * $building->level;
 
             if ($availablePower >= $energyRequired) {
                 $availablePower -= $energyRequired;
@@ -147,37 +150,38 @@ final class DeterministicTurnSimulator
         }
 
         $batteryDischarged = min(
-            max(0, $poweredEnergyUse - $solarGeneration),
+            max(0, $poweredEnergyUse - $powerGeneration),
             $energyStock->quantity,
             $batteryDischargeLimit,
         );
         $energyAfterDischarge = $energyStock->quantity - $batteryDischarged;
-        $solarSurplus = max(0, $solarGeneration - $poweredEnergyUse);
+        $powerSurplus = max(0, $powerGeneration - $poweredEnergyUse);
         $batteryCharged = min(
-            $solarSurplus,
+            $powerSurplus,
             $batteryChargeLimit,
             $energyStock->capacity - $energyAfterDischarge,
         );
-        $overflow[ResourceType::ENERGY->value] = $solarSurplus - $batteryCharged;
+        $overflow[ResourceType::ENERGY->value] = $powerSurplus - $batteryCharged;
         $consumption[ResourceType::ENERGY->value] = $poweredEnergyUse;
 
         $generatedByBuildings = $this->emptyResourceMap();
         $recipeConsumption = $this->emptyResourceMap();
 
         foreach ($buildings as $building) {
-            if (!isset($poweredBuildingSet[$building->key]) || $building->type === BuildingType::SOLAR_ARRAY) {
+            if (!isset($poweredBuildingSet[$building->key])) {
                 continue;
             }
 
             $recipe = $this->recipes->for($building->type);
 
-            if ($recipe->outputType === null) {
+            if ($recipe->inputs === [] && $recipe->outputs === []) {
                 continue;
             }
 
-            if ($recipe->inputType !== null) {
-                $inputKey = $recipe->inputType->value;
-                $inputRequired = $recipe->inputPerLevel * $building->level;
+            $hasInputShortage = false;
+
+            foreach ($recipe->inputs as $inputKey => $inputPerLevel) {
+                $inputRequired = $inputPerLevel * $building->level;
                 $inputAvailable = $resources[$inputKey]->quantity - $recipeConsumption[$inputKey];
 
                 if ($inputAvailable < $inputRequired) {
@@ -185,19 +189,31 @@ final class DeterministicTurnSimulator
                         SimulationEventType::BUILDING_INPUT_SHORTAGE,
                         SimulationSeverity::WARNING,
                         $inputRequired - $inputAvailable,
-                        $recipe->inputType,
+                        ResourceType::from($inputKey),
                         $building->key,
                     );
 
-                    continue;
+                    $hasInputShortage = true;
                 }
+            }
 
+            if ($hasInputShortage) {
+                continue;
+            }
+
+            foreach ($recipe->inputs as $inputKey => $inputPerLevel) {
+                $inputRequired = $inputPerLevel * $building->level;
                 $recipeConsumption[$inputKey] += $inputRequired;
                 $consumption[$inputKey] += $inputRequired;
             }
 
-            $outputKey = $recipe->outputType->value;
-            $generatedByBuildings[$outputKey] += $this->conditionAdjusted($recipe->outputPerLevel, $building);
+            foreach ($recipe->outputs as $outputKey => $outputPerLevel) {
+                if ($outputKey === ResourceType::ENERGY->value) {
+                    continue;
+                }
+
+                $generatedByBuildings[$outputKey] += $this->conditionAdjusted($outputPerLevel, $building);
+            }
         }
 
         foreach (ResourceType::cases() as $resourceType) {
