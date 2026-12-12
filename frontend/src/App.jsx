@@ -1736,16 +1736,26 @@ function Events({
   onDetails,
   preview = false,
 }) {
+  const newestFirst = [...items].sort((left, right) => {
+    const tickOrder = (numeric(right.tick) ?? 0) - (numeric(left.tick) ?? 0);
+
+    if (tickOrder !== 0) {
+      return tickOrder;
+    }
+
+    return (numeric(right.id) ?? 0) - (numeric(left.id) ?? 0);
+  });
+
   return (
     <Section
       title="Simulation Event Log"
       count={items.length}
     >
       <div className="panel">
-        {items.length === 0 ? (
+        {newestFirst.length === 0 ? (
           <Empty>No simulation events recorded.</Empty>
         ) : (
-          items.map((event, index) => {
+          newestFirst.map((event, index) => {
             const type =
               event.type ??
               event.event_type ??
