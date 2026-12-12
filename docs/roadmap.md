@@ -33,6 +33,7 @@ The owner replaced the original eight-building, aggregate-population prototype r
 | 20. Planetbase building catalogue | Complete | The original catalogue was implemented; Phase 22 removes Telescope, leaving 27 active structures. Resource costs, shared REST/MCP construction, and deterministic solar output are implemented. Trade is excluded. |
 | 21. Survival and campaign outcomes | Complete | Individual survival, profession staffing, canteen access, health/morale services, daily spoilage, persisted deaths, defeat, Starport victory, and terminal-world rejection are implemented. |
 | 22. Weather, hazards, and alerts | Complete | Deterministic storms and hazards, exterior work restrictions, lightning and meteorite protection, persisted events, and live read-only storm status are implemented. Telescope forecasting is removed. |
+| 23. Operator campaign controls | Complete | The command center displays victory and defeat and can start a fresh isolated campaign through a separate operator-authenticated REST endpoint. |
 
 ## Read-only Command Center — 2026-12-11
 
@@ -688,7 +689,20 @@ Implement rare deterministic six-hour storms every 240 turns, with the first sto
 - Verification: test and development `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction` applied `Version20261212195602`. `docker compose exec -T php php bin/console doctrine:schema:validate --env=test`: mappings correct and schema in sync. `docker compose exec -T php php bin/phpunit`: passed, 103 tests and 954 assertions. `docker compose exec -T php composer analyse`: no errors. `docker compose exec -T php composer style:check`: 0 of 124 files needed changes. Targeted checks: `tests/Unit/EnvironmentalHazardResolverTest.php` passed, 6 tests and 19 assertions; `tests/Integration/AdvanceTurnTest.php` passed, 12 tests and 117 assertions; `tests/Controller/ColonyApiTest.php` passed, 22 tests and 203 assertions; `tests/Controller/McpApiTest.php` passed, 1 test and 92 assertions. `git diff --check` and PHP syntax checks passed.
 - Limitations: weather uses one shared fixed schedule for every world. The selected storm and meteorite intervals and the three-times Wind Turbine multiplier are explicit balance values, not measured Planetbase values. The simulation has no coordinates, so meteorite targeting is deterministic by building key and laser defense covers the whole colony. Radio Antennas and Landing Pads do not create later arrivals; each campaign has only its initial colonists.
 - Blockers: none.
-- Next: no Phase 23 is specified; define the next campaign scope before implementation.
+- Next: define the next campaign scope.
+
+## Phase 23 — Operator campaign controls
+
+- Scope: show terminal victory/defeat clearly in the command center and let a human operator start a new mission without exposing that capability to the agent.
+- Status: complete.
+- Progress: the dashboard displays a persistent victory banner for `completed` and defeat banner for `defeated`, and labels terminal worlds in the selector. It asks for the operator token only when starting a mission and keeps that token in page memory.
+- Progress: `POST /api/v1/operator/missions` creates a new seeded scenario run with a caller-supplied unique run key. Repeating the same request returns the existing run; previous runs are preserved. The endpoint uses `COLONY_OPERATOR_TOKEN`, rejects the agent's `COLONY_COMMAND_TOKEN`, and is not exposed as an MCP tool.
+- Commits: `c87e93b` operator-only mission start API; `9a830f9` terminal outcome and fresh-run user interface.
+- Verification: `docker compose exec -T php php bin/phpunit`: passed, 106 tests and 975 assertions. This covers both terminal statuses in REST observations, an empty fresh Peaceful Start seed, repeat-request idempotency, and rejection of the agent token. `npm run build --prefix frontend`: passed; Vite transformed 17 modules and generated the production bundle. `docker compose exec -T php composer analyse`: passed with no errors. `docker compose exec -T php composer style:check`: passed; 0 of 126 files needed changes. `php bin/console lint:container`, `php bin/console lint:yaml config`, `docker compose config --quiet`, and `git diff --check`: passed.
+- Environment notes: running PHPUnit directly on the host failed because the host PostgreSQL role rejected the configured password; the complete suite passed in the project PHP container. Host PHPStan also reached the host's 128 MB memory limit; PHPStan passed in the PHP container.
+- Known limitation: the production frontend bundle is built and verified, but no browser session or visual review was performed.
+- Blockers: none.
+- Next: define the next campaign scope.
 
 ## Phase completion record
 
