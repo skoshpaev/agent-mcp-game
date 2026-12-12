@@ -44,6 +44,7 @@ final class ScenarioCatalog
                 55,
                 self::stocks(1200, 3000, 8000, 0, 600),
                 ['solar-array-alpha' => ['condition' => 40]],
+                starDistanceMilliAu: 1500,
             ),
             'oxygen-shortage' => new ScenarioDefinition(
                 'oxygen-shortage',

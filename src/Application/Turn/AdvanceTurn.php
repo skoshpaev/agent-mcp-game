@@ -106,7 +106,14 @@ final class AdvanceTurn
                 [$resourceStates, $stockMap] = $this->resourceStates($colony);
                 $buildingStates = $this->buildingStates($buildingMap);
                 $outcome = $this->simulator->resolve(
-                    new ColonySimulationState($colony->getPopulation(), $colony->getMorale(), $resourceStates, $buildingStates),
+                    new ColonySimulationState(
+                        $colony->getPopulation(),
+                        $colony->getMorale(),
+                        $resourceStates,
+                        $buildingStates,
+                        $world->getCurrentTick(),
+                        $world->getStarDistanceMilliAu(),
+                    ),
                     $plan,
                 );
 

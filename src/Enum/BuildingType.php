@@ -6,6 +6,43 @@ namespace App\Enum;
 
 enum BuildingType: string
 {
+    private const array CONSTRUCTION_METAL_REQUIREMENTS = [
+        'habitat' => 100,
+        'solar_array' => 100,
+        'battery_storage' => 100,
+        'oxygen_generator' => 100,
+        'water_extractor' => 100,
+        'greenhouse' => 100,
+        'mining_facility' => 100,
+        'maintenance_workshop' => 100,
+        'airlock' => 100,
+        'connection' => 50,
+        'canteen' => 150,
+        'bio_dome' => 150,
+        'dorm' => 150,
+        'cabin' => 100,
+        'sick_bay' => 150,
+        'storage' => 200,
+        'processing_plant' => 250,
+        'factory' => 300,
+        'lab' => 150,
+        'control_center' => 300,
+        'robotics_facility' => 300,
+        'bar' => 150,
+        'multi_dome' => 250,
+        'solar_panel' => 100,
+        'wind_turbine' => 150,
+        'power_collector' => 100,
+        'water_tank' => 100,
+        'mine' => 150,
+        'landing_pad' => 300,
+        'starport' => 600,
+        'radio_antenna' => 100,
+        'telescope' => 150,
+        'anti_meteor_laser' => 350,
+        'lightning_rod' => 100,
+    ];
+
     case HABITAT = 'habitat';
     case SOLAR_ARRAY = 'solar_array';
     case BATTERY_STORAGE = 'battery_storage';
@@ -76,49 +113,8 @@ enum BuildingType: string
         ];
     }
 
-    public function hasImplementedRecipe(): bool
+    public function constructionMetalRequirementPerLevel(): int
     {
-        return $this !== self::SOLAR_PANEL;
-    }
-
-    public function constructionMetalCostPerLevel(): int
-    {
-        return match ($this) {
-            self::HABITAT,
-            self::SOLAR_ARRAY,
-            self::BATTERY_STORAGE,
-            self::OXYGEN_GENERATOR,
-            self::WATER_EXTRACTOR,
-            self::GREENHOUSE,
-            self::MINING_FACILITY,
-            self::MAINTENANCE_WORKSHOP,
-            self::POWER_COLLECTOR,
-            self::WATER_TANK,
-            self::AIRLOCK,
-            self::CABIN,
-            self::SOLAR_PANEL,
-            self::RADIO_ANTENNA,
-            self::LIGHTNING_ROD => 100,
-            self::CONNECTION => 50,
-            self::DORM,
-            self::CANTEEN,
-            self::BAR,
-            self::BIO_DOME,
-            self::SICK_BAY,
-            self::LAB,
-            self::MINE,
-            self::TELESCOPE => 150,
-            self::WIND_TURBINE => 150,
-            self::STORAGE => 200,
-            self::PROCESSING_PLANT,
-            self::MULTI_DOME => 250,
-            self::FACTORY,
-            self::CONTROL_CENTER,
-            self::ROBOTICS_FACILITY,
-            self::LANDING_PAD => 300,
-            self::ANTI_METEOR_LASER => 350,
-            self::STARPORT => 600,
-            default => throw new \InvalidArgumentException(sprintf('Construction cost is not defined for building type "%s".', $this->value)),
-        };
+        return self::CONSTRUCTION_METAL_REQUIREMENTS[$this->value];
     }
 }

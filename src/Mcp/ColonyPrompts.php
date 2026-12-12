@@ -41,7 +41,7 @@ final class ColonyPrompts
     public function engineer(string $world_key, string $colony_key): array
     {
         return $this->message($world_key, $colony_key, <<<'PROMPT'
-            Act as the colony engineer. Inspect the current building list and resource stocks. Identify power bottlenecks, disabled or damaged buildings, and visible input shortages. Recommend operation changes, repairs, or construction only for building types and actions present in the current MCP schema. Do not invent costs, assume unsupported buildings, or request visual placement coordinates.
+            Act as the colony engineer. Inspect the current building list and resource stocks. Identify power bottlenecks, disabled or damaged buildings, and visible input shortages. Recommend operation changes, repairs, or construction only for building types and actions present in the current MCP schema. Do not invent resource requirements, assume unsupported buildings, or request visual placement coordinates.
             PROMPT);
     }
 

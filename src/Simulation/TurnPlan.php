@@ -50,9 +50,9 @@ final readonly class TurnPlan
         $this->buildingCommands = $validatedCommands;
     }
 
-    public function constructionMetalCost(): int
+    public function constructionMetalRequirement(): int
     {
-        return array_sum(array_map(static fn (TurnBuildingCommand $command): int => $command->constructionMetalCost(), $this->buildingCommands));
+        return array_sum(array_map(static fn (TurnBuildingCommand $command): int => $command->constructionMetalRequirement(), $this->buildingCommands));
     }
 
     /** @return array{food_to_canteen: int, buildings: list<array{key: string, enabled: ?bool, priority: ?int, type: ?string, level: int, repair?: true}>} */

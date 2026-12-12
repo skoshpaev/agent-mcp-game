@@ -63,7 +63,14 @@ final class ColonyForecastService
             $this->buildings->findBy(['colony' => $colony]),
         );
         $outcome = $this->simulator->resolve(
-            new ColonySimulationState($colony->getPopulation(), $colony->getMorale(), $resources, $buildings),
+            new ColonySimulationState(
+                $colony->getPopulation(),
+                $colony->getMorale(),
+                $resources,
+                $buildings,
+                $world->getCurrentTick(),
+                $world->getStarDistanceMilliAu(),
+            ),
             new TurnPlan($foodToCanteen),
         );
 
@@ -72,6 +79,7 @@ final class ColonyForecastService
                 'key' => $world->getKey(),
                 'tick' => $world->getCurrentTick(),
                 'version' => $world->getVersion(),
+                'star_distance_milli_au' => $world->getStarDistanceMilliAu(),
             ],
             'colony' => [
                 'key' => $colony->getKey(),

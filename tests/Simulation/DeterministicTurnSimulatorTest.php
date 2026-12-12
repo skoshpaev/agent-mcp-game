@@ -64,6 +64,71 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(160, $outcome->overflowed(ResourceType::ENERGY));
     }
 
+    public function testSolarPanelOnlyProducesDuringDaylightAndScalesWithStarDistance(): void
+    {
+        $panel = new BuildingState('solar-panel-alpha', BuildingType::SOLAR_PANEL, true, 100, 1, 1);
+
+        $night = $this->simulator()->resolve($this->emptyState([$panel], tick: 5), new TurnPlan(0));
+        $near = $this->simulator()->resolve($this->emptyState([$panel], tick: 6, starDistanceMilliAu: 500), new TurnPlan(0));
+        $reference = $this->simulator()->resolve($this->emptyState([$panel], tick: 12), new TurnPlan(0));
+        $far = $this->simulator()->resolve($this->emptyState([$panel], tick: 12, starDistanceMilliAu: 1500), new TurnPlan(0));
+        $sunset = $this->simulator()->resolve($this->emptyState([$panel], tick: 18), new TurnPlan(0));
+
+        self::assertSame(0, $night->produced(ResourceType::ENERGY));
+        self::assertSame(480, $near->produced(ResourceType::ENERGY));
+        self::assertSame(120, $reference->produced(ResourceType::ENERGY));
+        self::assertSame(53, $far->produced(ResourceType::ENERGY));
+        self::assertSame(0, $sunset->produced(ResourceType::ENERGY));
+    }
+
+    public function testProcessingPlantConvertsDocumentedInputs(): void
+    {
+        $plant = new BuildingState('processing-plant-alpha', BuildingType::PROCESSING_PLANT, true, 100, 1, 1);
+        $turbine = new BuildingState('wind-turbine-alpha', BuildingType::WIND_TURBINE, true, 100, 2, 1);
+        $state = $this->emptyState(
+            [$plant, $turbine],
+            quantityOverrides: ['iron_ore' => 4, 'starch' => 3],
+        );
+
+        $outcome = $this->simulator()->resolve($state, new TurnPlan(0));
+
+        self::assertSame(4, $outcome->produced(ResourceType::METALS));
+        self::assertSame(3, $outcome->produced(ResourceType::BIOPLASTIC));
+        self::assertSame(4, $outcome->consumed(ResourceType::IRON_ORE));
+        self::assertSame(3, $outcome->consumed(ResourceType::STARCH));
+    }
+
+    public function testBioDomeUsesWaterToGrowFoodAndCrops(): void
+    {
+        $dome = new BuildingState('bio-dome-alpha', BuildingType::BIO_DOME, true, 100, 1, 1);
+        $turbine = new BuildingState('wind-turbine-alpha', BuildingType::WIND_TURBINE, true, 100, 2, 1);
+        $outcome = $this->simulator()->resolve(
+            $this->emptyState([$dome, $turbine], quantityOverrides: ['water' => 20]),
+            new TurnPlan(0),
+        );
+
+        self::assertSame(150, $outcome->produced(ResourceType::FOOD));
+        self::assertSame(20, $outcome->produced(ResourceType::VEGETABLES));
+        self::assertSame(20, $outcome->produced(ResourceType::GRAIN));
+        self::assertSame(10, $outcome->produced(ResourceType::STARCH));
+        self::assertSame(20, $outcome->consumed(ResourceType::WATER));
+    }
+
+    public function testNewlyMinedOreCannotBeProcessedInTheSameTurn(): void
+    {
+        $mine = new BuildingState('mine-alpha', BuildingType::MINE, true, 100, 1, 1);
+        $plant = new BuildingState('processing-plant-alpha', BuildingType::PROCESSING_PLANT, true, 100, 2, 1);
+        $turbine = new BuildingState('wind-turbine-alpha', BuildingType::WIND_TURBINE, true, 100, 3, 1);
+        $outcome = $this->simulator()->resolve(
+            $this->emptyState([$mine, $plant, $turbine], quantityOverrides: ['starch' => 3]),
+            new TurnPlan(0),
+        );
+
+        self::assertSame(10, $outcome->produced(ResourceType::IRON_ORE));
+        self::assertSame(0, $outcome->produced(ResourceType::METALS));
+        self::assertTrue($this->hasEvent($outcome, SimulationEventType::BUILDING_INPUT_SHORTAGE, 4));
+    }
+
     public function testPowerCollectorStoresExistingWindGeneration(): void
     {
         $windTurbine = new BuildingState('wind-turbine-existing', BuildingType::WIND_TURBINE, true, 100, 1, 1);
@@ -220,7 +285,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(1808, $outcome->resource(ResourceType::OXYGEN)->quantity);
     }
 
-    public function testRepairAndConstructionCostsAreCheckedTogether(): void
+    public function testCombinedRepairAndConstructionResourceRequirementsAreCheckedTogether(): void
     {
         $state = $this->state(
             quantityOverrides: ['metals' => 150],
@@ -332,19 +397,26 @@ final class DeterministicTurnSimulatorTest extends TestCase
         return new ColonySimulationState(12, 75, $resources, $buildings);
     }
 
-    /** @param list<BuildingState> $buildings */
-    private function emptyState(array $buildings = []): ColonySimulationState
-    {
+    /**
+     * @param list<BuildingState> $buildings
+     * @param array<string, int> $quantityOverrides
+     */
+    private function emptyState(
+        array $buildings = [],
+        int $tick = 0,
+        int $starDistanceMilliAu = 1000,
+        array $quantityOverrides = [],
+    ): ColonySimulationState {
         $resources = array_map(
             static fn (ResourceType $type): ResourceState => new ResourceState(
                 $type,
-                $type === ResourceType::METALS ? 600 : 0,
+                $quantityOverrides[$type->value] ?? ($type === ResourceType::METALS ? 600 : 0),
                 5000,
             ),
             ResourceType::cases(),
         );
 
-        return new ColonySimulationState(0, 75, $resources, $buildings);
+        return new ColonySimulationState(0, 75, $resources, $buildings, $tick, $starDistanceMilliAu);
     }
 
     private function simulator(): DeterministicTurnSimulator

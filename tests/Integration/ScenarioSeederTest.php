@@ -61,6 +61,7 @@ final class ScenarioSeederTest extends KernelTestCase
             self::assertSame($scenario->key.'-integration', $seed->worldKey);
             $state = $reader->state($seed->worldKey, $seed->colonyKey);
             self::assertSame(0, $state['world']['tick']);
+            self::assertSame($scenario->starDistanceMilliAu, $state['world']['star_distance_milli_au']);
             self::assertSame($scenario->population, $state['colony']['population']);
 
             $world = self::getContainer()->get(WorldRepository::class)->findOneByKey($seed->worldKey);

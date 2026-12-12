@@ -47,6 +47,7 @@ final class ColonyReadService
                 'status' => $world->getStatus()->value,
                 'tick' => $world->getCurrentTick(),
                 'version' => $world->getVersion(),
+                'star_distance_milli_au' => $world->getStarDistanceMilliAu(),
             ], $rows),
             'page' => [
                 'limit' => $limit,
@@ -110,6 +111,7 @@ final class ColonyReadService
                 world.status,
                 world.current_tick AS tick,
                 world.version,
+                world.star_distance_milli_au,
                 colony.colony_key,
                 colony.name AS colony_name,
                 colony.morale,
@@ -169,6 +171,7 @@ final class ColonyReadService
                 'status' => WorldStatus::from($row['status'])->value,
                 'tick' => (int) $row['tick'],
                 'version' => (int) $row['version'],
+                'star_distance_milli_au' => (int) $row['star_distance_milli_au'],
             ],
             'colony' => [
                 'key' => $row['colony_key'],

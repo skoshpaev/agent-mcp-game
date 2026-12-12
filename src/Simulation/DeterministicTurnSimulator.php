@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Simulation;
 
+use App\Enum\BuildingType;
 use App\Enum\ResourceType;
 use InvalidArgumentException;
 
@@ -12,6 +13,7 @@ final class DeterministicTurnSimulator
     public function __construct(
         private readonly BuildingRecipeBook $recipes,
         private readonly BuildingCapacityBook $capacities,
+        private readonly SolarPanelOutput $solarPanelOutput = new SolarPanelOutput(),
     ) {
     }
 
@@ -35,7 +37,7 @@ final class DeterministicTurnSimulator
         }
 
         $repairedBuildingSet = [];
-        $repairCost = 0;
+        $repairMetalRequirement = 0;
 
         foreach ($plan->buildingCommands as $command) {
             if (!$command->repair) {
@@ -52,7 +54,7 @@ final class DeterministicTurnSimulator
                 throw new InvalidArgumentException(sprintf('Building "%s" is already at full condition.', $command->key));
             }
 
-            $repairCost += $command->repairMetalCost($building->condition, $building->level);
+            $repairMetalRequirement += $command->repairMetalRequirement($building->condition, $building->level);
             $repairedBuildingSet[$command->key] = true;
             $buildingMap[$command->key] = new BuildingState(
                 $building->key,
@@ -75,21 +77,21 @@ final class DeterministicTurnSimulator
         $powerGeneration = 0;
         $batteryDischargeLimit = 0;
         $batteryChargeLimit = 0;
-        $constructionCost = $plan->constructionMetalCost();
-        $actionCost = $constructionCost + $repairCost;
+        $constructionMetalRequirement = $plan->constructionMetalRequirement();
+        $actionMetalRequirement = $constructionMetalRequirement + $repairMetalRequirement;
         $metalStock = $resources[ResourceType::METALS->value];
 
-        if ($actionCost > $metalStock->quantity) {
+        if ($actionMetalRequirement > $metalStock->quantity) {
             throw new InvalidArgumentException('Building actions exceed the available metal stock.');
         }
 
-        if ($actionCost > 0) {
+        if ($actionMetalRequirement > 0) {
             $resources[ResourceType::METALS->value] = new ResourceState(
                 ResourceType::METALS,
-                $metalStock->quantity - $actionCost,
+                $metalStock->quantity - $actionMetalRequirement,
                 $metalStock->capacity,
             );
-            $consumption[ResourceType::METALS->value] = $actionCost;
+            $consumption[ResourceType::METALS->value] = $actionMetalRequirement;
         }
 
         foreach ($buildings as $building) {
@@ -99,7 +101,9 @@ final class DeterministicTurnSimulator
 
             $recipe = $this->recipes->for($building->type);
 
-            $generatedPower = $recipe->outputs[ResourceType::ENERGY->value] ?? 0;
+            $generatedPower = $building->type === BuildingType::SOLAR_PANEL
+                ? $this->solarPanelOutput->perLevel($state->tick, $state->starDistanceMilliAu)
+                : ($recipe->outputs[ResourceType::ENERGY->value] ?? 0);
 
             if ($generatedPower > 0) {
                 $powerGeneration += $this->conditionAdjusted($generatedPower, $building);

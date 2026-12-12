@@ -59,4 +59,13 @@ final class BuildingRecipeTest extends TestCase
         self::assertSame([ResourceType::WATER->value => 10], $recipe->inputs);
         self::assertSame([ResourceType::OXYGEN->value => 20], $recipe->outputs);
     }
+
+    public function testEveryBuildingTypeHasARecipe(): void
+    {
+        $recipes = new BuildingRecipeBook();
+
+        foreach (BuildingType::cases() as $type) {
+            self::assertInstanceOf(BuildingRecipe::class, $recipes->for($type), $type->value);
+        }
+    }
 }

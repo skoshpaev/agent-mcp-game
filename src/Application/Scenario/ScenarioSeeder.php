@@ -66,7 +66,7 @@ final class ScenarioSeeder
                 return false;
             }
 
-            $world = new World($worldKey, $scenario->name);
+            $world = new World($worldKey, $scenario->name, starDistanceMilliAu: $scenario->starDistanceMilliAu);
             $colony = new Colony($world, $colonyKey, 'Outpost 7', $scenario->population, $scenario->morale);
             $entityManager->persist($world);
             $entityManager->persist($colony);

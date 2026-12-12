@@ -24,6 +24,8 @@ final readonly class ColonySimulationState
         public int $morale,
         array $resources,
         array $buildings,
+        public int $tick = 0,
+        public int $starDistanceMilliAu = 1000,
     ) {
         if ($population < 0) {
             throw new InvalidArgumentException('Population cannot be negative.');
@@ -31,6 +33,14 @@ final readonly class ColonySimulationState
 
         if ($morale < 0 || $morale > 100) {
             throw new InvalidArgumentException('Morale must be between 0 and 100.');
+        }
+
+        if ($tick < 0) {
+            throw new InvalidArgumentException('Tick cannot be negative.');
+        }
+
+        if ($starDistanceMilliAu < 500 || $starDistanceMilliAu > 2000) {
+            throw new InvalidArgumentException('Star distance must be between 500 and 2,000 milli-AU.');
         }
 
         $resourceMap = [];

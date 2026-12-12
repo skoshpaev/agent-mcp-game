@@ -6,52 +6,56 @@ namespace App\Simulation;
 
 use App\Enum\BuildingType;
 use App\Enum\ResourceType;
-use InvalidArgumentException;
 
 final class BuildingRecipeBook
 {
+    /** @var array<string, array{energy: int, inputs: array<string, int>, outputs: array<string, int>, battery: int}> */
+    private const array RECIPES = [
+        'habitat' => ['energy' => 15, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'solar_array' => ['energy' => 0, 'inputs' => [], 'outputs' => ['energy' => 120], 'battery' => 0],
+        'battery_storage' => ['energy' => 0, 'inputs' => [], 'outputs' => [], 'battery' => 100],
+        'oxygen_generator' => ['energy' => 15, 'inputs' => ['water' => 10], 'outputs' => ['oxygen' => 20], 'battery' => 0],
+        'water_extractor' => ['energy' => 15, 'inputs' => [], 'outputs' => ['water' => 40], 'battery' => 0],
+        'greenhouse' => ['energy' => 30, 'inputs' => ['water' => 20], 'outputs' => ['food' => 150], 'battery' => 0],
+        'mining_facility' => ['energy' => 20, 'inputs' => [], 'outputs' => ['metals' => 10], 'battery' => 0],
+        'maintenance_workshop' => ['energy' => 10, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'airlock' => ['energy' => 0, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'connection' => ['energy' => 0, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'canteen' => ['energy' => 10, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'bio_dome' => ['energy' => 30, 'inputs' => ['water' => 20], 'outputs' => ['food' => 150, 'vegetables' => 20, 'grain' => 20, 'starch' => 10], 'battery' => 0],
+        'dorm' => ['energy' => 5, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'cabin' => ['energy' => 5, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'sick_bay' => ['energy' => 15, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'storage' => ['energy' => 0, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'processing_plant' => ['energy' => 20, 'inputs' => ['iron_ore' => 4, 'starch' => 3], 'outputs' => ['metals' => 4, 'bioplastic' => 3], 'battery' => 0],
+        'factory' => ['energy' => 30, 'inputs' => ['metals' => 4, 'bioplastic' => 2], 'outputs' => ['spare_parts' => 2, 'semiconductors' => 2, 'weapons' => 1], 'battery' => 0],
+        'lab' => ['energy' => 15, 'inputs' => ['medicinal_plants' => 2], 'outputs' => ['artificial_meat' => 4, 'medical_kits' => 1], 'battery' => 0],
+        'control_center' => ['energy' => 20, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'robotics_facility' => ['energy' => 15, 'inputs' => ['metals' => 2], 'outputs' => ['robots' => 1], 'battery' => 0],
+        'bar' => ['energy' => 10, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'multi_dome' => ['energy' => 40, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'solar_panel' => ['energy' => 0, 'inputs' => [], 'outputs' => ['energy' => 120], 'battery' => 0],
+        'wind_turbine' => ['energy' => 0, 'inputs' => [], 'outputs' => ['energy' => 80], 'battery' => 0],
+        'power_collector' => ['energy' => 0, 'inputs' => [], 'outputs' => [], 'battery' => 100],
+        'water_tank' => ['energy' => 0, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'mine' => ['energy' => 20, 'inputs' => [], 'outputs' => ['iron_ore' => 10], 'battery' => 0],
+        'landing_pad' => ['energy' => 0, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'starport' => ['energy' => 0, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'radio_antenna' => ['energy' => 10, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'telescope' => ['energy' => 10, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'anti_meteor_laser' => ['energy' => 25, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+        'lightning_rod' => ['energy' => 0, 'inputs' => [], 'outputs' => [], 'battery' => 0],
+    ];
+
     public function for(BuildingType $type): BuildingRecipe
     {
-        return match ($type) {
-            BuildingType::HABITAT => new BuildingRecipe(energyPerLevel: 15),
-            BuildingType::SOLAR_ARRAY => new BuildingRecipe(
-                energyPerLevel: 0,
-                outputs: [ResourceType::ENERGY->value => 120],
-            ),
-            BuildingType::WIND_TURBINE => new BuildingRecipe(
-                energyPerLevel: 0,
-                outputs: [ResourceType::ENERGY->value => 80],
-            ),
-            BuildingType::BATTERY_STORAGE => new BuildingRecipe(
-                energyPerLevel: 0,
-                batteryTransferPerLevel: 100,
-            ),
-            BuildingType::POWER_COLLECTOR => new BuildingRecipe(
-                energyPerLevel: 0,
-                batteryTransferPerLevel: 100,
-            ),
-            BuildingType::WATER_TANK,
-            BuildingType::STORAGE => new BuildingRecipe(energyPerLevel: 0),
-            BuildingType::OXYGEN_GENERATOR => new BuildingRecipe(
-                energyPerLevel: 15,
-                inputs: [ResourceType::WATER->value => 10],
-                outputs: [ResourceType::OXYGEN->value => 20],
-            ),
-            BuildingType::WATER_EXTRACTOR => new BuildingRecipe(
-                energyPerLevel: 15,
-                outputs: [ResourceType::WATER->value => 40],
-            ),
-            BuildingType::GREENHOUSE => new BuildingRecipe(
-                energyPerLevel: 30,
-                inputs: [ResourceType::WATER->value => 20],
-                outputs: [ResourceType::FOOD->value => 150],
-            ),
-            BuildingType::MINING_FACILITY => new BuildingRecipe(
-                energyPerLevel: 20,
-                outputs: [ResourceType::METALS->value => 10],
-            ),
-            BuildingType::MAINTENANCE_WORKSHOP => new BuildingRecipe(energyPerLevel: 10),
-            default => throw new InvalidArgumentException(sprintf('No simulation recipe is implemented for building type "%s".', $type->value)),
-        };
+        $recipe = self::RECIPES[$type->value];
+
+        return new BuildingRecipe(
+            energyPerLevel: $recipe['energy'],
+            inputs: $recipe['inputs'],
+            outputs: $recipe['outputs'],
+            batteryTransferPerLevel: $recipe['battery'],
+        );
     }
 }

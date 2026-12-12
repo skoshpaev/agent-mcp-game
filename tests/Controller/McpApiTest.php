@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Controller;
 
 use App\Application\Scenario\InitialColonySeeder;
+use App\Enum\BuildingType;
 use App\Entity\Building;
 use App\Repository\BuildingRepository;
 use App\Repository\ColonyRepository;
@@ -89,11 +90,15 @@ final class McpApiTest extends WebTestCase
         self::assertSame(16, $advanceTool['inputSchema']['properties']['buildings']['maxItems']);
         self::assertSame('boolean', $advanceTool['inputSchema']['properties']['buildings']['items']['properties']['repair']['type']);
         $buildingTypeEnum = $advanceTool['inputSchema']['properties']['buildings']['items']['properties']['type']['enum'];
+        self::assertEqualsCanonicalizing(
+            array_map(static fn (BuildingType $type): string => $type->value, BuildingType::cases()),
+            $buildingTypeEnum,
+        );
         self::assertContains('wind_turbine', $buildingTypeEnum);
         self::assertContains('power_collector', $buildingTypeEnum);
         self::assertContains('water_tank', $buildingTypeEnum);
         self::assertContains('storage', $buildingTypeEnum);
-        self::assertNotContains('solar_panel', $buildingTypeEnum);
+        self::assertContains('solar_panel', $buildingTypeEnum);
         self::assertTrue($advanceTool['annotations']['idempotentHint']);
 
         $worlds = $this->toolData($this->callTool($initialize, 3, 'list_worlds', []));

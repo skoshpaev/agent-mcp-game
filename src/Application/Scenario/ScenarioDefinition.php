@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\Scenario;
 
+use InvalidArgumentException;
+
 final readonly class ScenarioDefinition
 {
     /**
@@ -20,6 +22,10 @@ final readonly class ScenarioDefinition
         public array $resourceQuantities,
         public array $buildingOverrides = [],
         public bool $seedPrototypeBuildings = true,
+        public int $starDistanceMilliAu = 1000,
     ) {
+        if ($starDistanceMilliAu < 500 || $starDistanceMilliAu > 2000) {
+            throw new InvalidArgumentException('Star distance must be between 500 and 2,000 milli-AU.');
+        }
     }
 }

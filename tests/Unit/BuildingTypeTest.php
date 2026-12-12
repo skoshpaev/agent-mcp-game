@@ -47,29 +47,22 @@ final class BuildingTypeTest extends TestCase
         ], $values);
     }
 
-    public function testFirstPlanetbaseOperatingBuildingsHaveConstructionCosts(): void
+    public function testEveryBuildingHasDocumentedConstructionResourceRequirements(): void
     {
-        self::assertTrue(BuildingType::WIND_TURBINE->hasImplementedRecipe());
-        self::assertTrue(BuildingType::POWER_COLLECTOR->hasImplementedRecipe());
-        self::assertTrue(BuildingType::WATER_EXTRACTOR->hasImplementedRecipe());
-        self::assertTrue(BuildingType::WATER_TANK->hasImplementedRecipe());
-        self::assertTrue(BuildingType::STORAGE->hasImplementedRecipe());
-        self::assertFalse(BuildingType::SOLAR_PANEL->hasImplementedRecipe());
-
-        self::assertSame(150, BuildingType::WIND_TURBINE->constructionMetalCostPerLevel());
-        self::assertSame(100, BuildingType::POWER_COLLECTOR->constructionMetalCostPerLevel());
-        self::assertSame(100, BuildingType::WATER_EXTRACTOR->constructionMetalCostPerLevel());
-        self::assertSame(100, BuildingType::WATER_TANK->constructionMetalCostPerLevel());
-        self::assertSame(200, BuildingType::STORAGE->constructionMetalCostPerLevel());
-        self::assertSame(100, BuildingType::SOLAR_PANEL->constructionMetalCostPerLevel());
+        self::assertSame(150, BuildingType::WIND_TURBINE->constructionMetalRequirementPerLevel());
+        self::assertSame(100, BuildingType::POWER_COLLECTOR->constructionMetalRequirementPerLevel());
+        self::assertSame(100, BuildingType::WATER_EXTRACTOR->constructionMetalRequirementPerLevel());
+        self::assertSame(100, BuildingType::WATER_TANK->constructionMetalRequirementPerLevel());
+        self::assertSame(200, BuildingType::STORAGE->constructionMetalRequirementPerLevel());
+        self::assertSame(100, BuildingType::SOLAR_PANEL->constructionMetalRequirementPerLevel());
         foreach (BuildingType::planetbaseTypes() as $type) {
-            self::assertGreaterThan(0, $type->constructionMetalCostPerLevel());
+            self::assertGreaterThan(0, $type->constructionMetalRequirementPerLevel());
         }
         self::assertSame(300, (new TurnPlan(0, [new TurnBuildingCommand(
             'wind-turbine-alpha',
             constructionType: BuildingType::WIND_TURBINE,
             level: 2,
-        )]))->constructionMetalCost());
+        )]))->constructionMetalRequirement());
     }
 
 }

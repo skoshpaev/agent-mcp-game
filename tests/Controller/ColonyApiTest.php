@@ -62,7 +62,7 @@ final class ColonyApiTest extends WebTestCase
         self::assertResponseHeaderSame('content-type', 'application/json');
         $data = $this->responseData();
 
-        self::assertSame(['key' => 'peaceful-start', 'name' => 'Peaceful Start', 'status' => 'running', 'tick' => 0, 'version' => 0], $data['world']);
+        self::assertSame(['key' => 'peaceful-start', 'name' => 'Peaceful Start', 'status' => 'running', 'tick' => 0, 'version' => 0, 'star_distance_milli_au' => 1000], $data['world']);
         self::assertSame(['key' => 'outpost-7', 'name' => 'Outpost 7', 'population' => 12, 'morale' => 75], $data['colony']);
         self::assertCount(12, $data['colonists']);
         $ava = array_values(array_filter($data['colonists'], static fn (array $row): bool => $row['key'] === 'ava-chen'))[0];
@@ -303,7 +303,7 @@ final class ColonyApiTest extends WebTestCase
         self::assertSame(2, $newBuilding['level']);
     }
 
-    public function testAuthenticatedTurnCanConstructWindTurbineAtItsSpecificCost(): void
+    public function testAuthenticatedTurnCanConstructWindTurbineWithItsMetalRequirement(): void
     {
         $this->requestTurn([
             'expected_version' => 0,
@@ -326,6 +326,30 @@ final class ColonyApiTest extends WebTestCase
             static fn (array $building): bool => $building['key'] === 'wind-turbine-alpha',
         ))[0];
         self::assertSame('wind_turbine', $windTurbine['type']);
+    }
+
+    public function testSolarPanelCanBeConstructedAndTheWorldDistanceIsObserved(): void
+    {
+        $this->requestTurn([
+            'expected_version' => 0,
+            'idempotency_key' => 'agent-solar-panel-1',
+            'food_to_canteen' => 120,
+            'buildings' => [
+                ['key' => 'solar-panel-alpha', 'type' => 'solar_panel'],
+            ],
+        ]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(100, $this->responseData()['resources']['metals']['consumption']);
+
+        $this->client->request('GET', '/api/v1/worlds/peaceful-start/colonies/outpost-7');
+        self::assertResponseIsSuccessful();
+        self::assertSame(1000, $this->responseData()['world']['star_distance_milli_au']);
+        $solarPanel = array_values(array_filter(
+            $this->responseData()['buildings'],
+            static fn (array $building): bool => $building['key'] === 'solar-panel-alpha',
+        ))[0];
+        self::assertSame('solar_panel', $solarPanel['type']);
     }
 
     public function testWaterTankRaisesAndPersistsWaterCapacityWithoutAccumulating(): void
@@ -359,7 +383,7 @@ final class ColonyApiTest extends WebTestCase
         self::assertSame(12500, $this->responseData()['resources']['water']['capacity']);
     }
 
-    public function testStorageAddsCapacityToCargoStocksOnly(): void
+    public function testStorageAddsCapacityToResourceStocksOnly(): void
     {
         $this->requestTurn([
             'expected_version' => 0,
@@ -468,13 +492,16 @@ final class ColonyApiTest extends WebTestCase
         TurnPlanFactory::fromArray(['food_to_canteen' => 120, 'population' => 100]);
     }
 
-    public function testTurnPlanFactoryRejectsPlanetbaseTypesWithoutImplementedRecipes(): void
+    public function testTurnPlanFactoryAcceptsEveryPlanetbaseConstructionType(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
-        TurnPlanFactory::fromArray([
-            'food_to_canteen' => 120,
-            'buildings' => [['key' => 'processing-plant-alpha', 'type' => BuildingType::PROCESSING_PLANT->value]],
-        ]);
+        foreach (BuildingType::planetbaseTypes() as $type) {
+            $plan = TurnPlanFactory::fromArray([
+                'food_to_canteen' => 0,
+                'buildings' => [['key' => $type->value.'-test', 'type' => $type->value]],
+            ]);
+
+            self::assertSame($type, $plan->buildingCommands[0]->constructionType);
+        }
     }
 
     public function testTurnPlanFactoryRejectsNonBooleanRepairFlag(): void

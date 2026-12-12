@@ -56,6 +56,13 @@ final class EntityInvariantTest extends TestCase
         new Colony($world, 'unit-colony-morale', 'Unit Colony', 1, 101);
     }
 
+    public function testStarDistanceMustStayWithinDefinedBounds(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new World('unit-world-star-distance', 'Unit World', starDistanceMilliAu: 499);
+    }
+
     public function testBuildingOperationsMustStayWithinDefinedBounds(): void
     {
         $colony = new Colony(new World('unit-world-building', 'Unit World'), 'unit-colony-building', 'Unit Colony', 1);

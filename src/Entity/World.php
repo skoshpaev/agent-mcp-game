@@ -36,14 +36,22 @@ class World
     #[ORM\Column(options: ['default' => 0])]
     private int $version = 0;
 
+    #[ORM\Column(name: 'star_distance_milli_au', options: ['default' => 1000])]
+    private int $starDistanceMilliAu;
+
     #[ORM\Column(name: 'created_at', type: 'datetimetz_immutable')]
     private DateTimeImmutable $createdAt;
 
-    public function __construct(string $key, string $name, WorldStatus $status = WorldStatus::RUNNING)
-    {
+    public function __construct(
+        string $key,
+        string $name,
+        WorldStatus $status = WorldStatus::RUNNING,
+        int $starDistanceMilliAu = 1000,
+    ) {
         $this->key = self::requireText($key, 64, 'World key');
         $this->name = self::requireText($name, 120, 'World name');
         $this->status = $status;
+        $this->setStarDistanceMilliAu($starDistanceMilliAu);
         $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
 
@@ -75,6 +83,20 @@ class World
     public function getVersion(): int
     {
         return $this->version;
+    }
+
+    public function getStarDistanceMilliAu(): int
+    {
+        return $this->starDistanceMilliAu;
+    }
+
+    public function setStarDistanceMilliAu(int $distance): void
+    {
+        if ($distance < 500 || $distance > 2000) {
+            throw new InvalidArgumentException('Star distance must be between 500 and 2,000 milli-AU.');
+        }
+
+        $this->starDistanceMilliAu = $distance;
     }
 
     public function advanceOneTurn(): void
