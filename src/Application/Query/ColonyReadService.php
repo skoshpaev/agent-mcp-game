@@ -18,6 +18,7 @@ use App\Repository\SimulationEventRecordRepository;
 use App\Repository\TurnSnapshotRepository;
 use App\Repository\WorldRepository;
 use App\Enum\WorldStatus;
+use App\Simulation\WeatherSchedule;
 use Doctrine\ORM\EntityManagerInterface;
 
 final class ColonyReadService
@@ -29,6 +30,7 @@ final class ColonyReadService
         private readonly ColonistRepository $colonists,
         private readonly SimulationEventRecordRepository $events,
         private readonly TurnSnapshotRepository $snapshots,
+        private readonly WeatherSchedule $weatherSchedule,
     ) {
     }
 
@@ -172,6 +174,9 @@ final class ColonyReadService
                 'tick' => (int) $row['tick'],
                 'version' => (int) $row['version'],
                 'star_distance_milli_au' => (int) $row['star_distance_milli_au'],
+                'environment' => [
+                    'storm_active' => $this->weatherSchedule->isStorm((int) $row['tick']),
+                ],
             ],
             'colony' => [
                 'key' => $row['colony_key'],

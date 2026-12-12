@@ -113,6 +113,7 @@ final class McpApiTest extends WebTestCase
         ]);
         $statusData = $this->toolData($status);
         self::assertSame(0, $statusData['world']['tick']);
+        self::assertSame(['storm_active' => false], $statusData['world']['environment']);
         self::assertCount(12, $statusData['colonists']);
         self::assertContains('ava-chen', array_column($statusData['colonists'], 'key'));
 

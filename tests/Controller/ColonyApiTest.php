@@ -62,7 +62,7 @@ final class ColonyApiTest extends WebTestCase
         self::assertResponseHeaderSame('content-type', 'application/json');
         $data = $this->responseData();
 
-        self::assertSame(['key' => 'peaceful-start', 'name' => 'Peaceful Start', 'status' => 'running', 'tick' => 0, 'version' => 0, 'star_distance_milli_au' => 1000], $data['world']);
+        self::assertSame(['key' => 'peaceful-start', 'name' => 'Peaceful Start', 'status' => 'running', 'tick' => 0, 'version' => 0, 'star_distance_milli_au' => 1000, 'environment' => ['storm_active' => false]], $data['world']);
         self::assertSame(['key' => 'outpost-7', 'name' => 'Outpost 7', 'population' => 12, 'morale' => 75], $data['colony']);
         self::assertCount(12, $data['colonists']);
         $ava = array_values(array_filter($data['colonists'], static fn (array $row): bool => $row['key'] === 'ava-chen'))[0];
@@ -93,6 +93,16 @@ final class ColonyApiTest extends WebTestCase
         $deceased = array_values(array_filter($data['colonists'], static fn (array $row): bool => $row['key'] === 'ava-chen'))[0];
         self::assertSame('deceased', $deceased['psychological_status']);
         self::assertFalse($deceased['alive']);
+    }
+
+    public function testColonyStateExposesActiveDeterministicStorm(): void
+    {
+        $this->connection->executeStatement("UPDATE worlds SET current_tick = 97 WHERE world_key = 'peaceful-start'");
+
+        $this->client->request('GET', '/api/v1/worlds/peaceful-start/colonies/outpost-7');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['storm_active' => true], $this->responseData()['world']['environment']);
     }
 
     public function testWorldAndColonyListsExposeStableKeys(): void

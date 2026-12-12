@@ -8,7 +8,7 @@ The API is rooted at `/api/v1`. Observation calls read current state, events, an
 | --- | --- |
 | `GET /api/v1/worlds` | List worlds in key order. |
 | `GET /api/v1/worlds/{worldKey}/colonies` | List colonies in a world in key order. |
-| `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}` | Read the current world, colony, inventory, and buildings. |
+| `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}` | Read the current world (including `environment.storm_active`), colony, inventory, and buildings. |
 | `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/events` | Read recent simulation events. |
 | `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/snapshots` | Read historical colony snapshots. |
 | `POST /api/v1/worlds/{worldKey}/colonies/{colonyKey}/turns` | Submit one authorized management plan and resolve one turn. |

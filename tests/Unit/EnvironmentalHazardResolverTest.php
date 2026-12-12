@@ -72,4 +72,32 @@ final class EnvironmentalHazardResolverTest extends TestCase
         self::assertSame(SimulationEventType::LIGHTNING_STRIKE, $outcome->events[0]->type);
         self::assertSame('outside-mine', $outcome->events[0]->buildingKey);
     }
+
+    public function testStormTransitionsEmitOnlyStartAndEndEvents(): void
+    {
+        $resolver = new EnvironmentalHazardResolver();
+
+        $started = $resolver->resolve(97, [], []);
+        $ended = $resolver->resolve(103, [], []);
+
+        self::assertSame([SimulationEventType::STORM_STARTED], array_map(static fn ($event): SimulationEventType => $event->type, $started->events));
+        self::assertSame([SimulationEventType::STORM_ENDED], array_map(static fn ($event): SimulationEventType => $event->type, $ended->events));
+    }
+
+    public function testMeteoriteProtectionNeedsBothControlCenterAndLaserPowered(): void
+    {
+        $buildings = [
+            new BuildingState('control-room', BuildingType::CONTROL_CENTER, true, 100, 1, 1),
+            new BuildingState('defense-laser', BuildingType::ANTI_METEOR_LASER, true, 100, 2, 1),
+            new BuildingState('wind-turbine', BuildingType::WIND_TURBINE, true, 100, 3, 1),
+        ];
+        $resolver = new EnvironmentalHazardResolver();
+
+        foreach ([['control-room'], ['defense-laser']] as $poweredBuildings) {
+            $outcome = $resolver->resolve(360, $buildings, $poweredBuildings);
+
+            self::assertSame(SimulationEventType::METEORITE_STRIKE, $outcome->events[0]->type);
+            self::assertCount(1, $outcome->disabledBuildingKeys);
+        }
+    }
 }

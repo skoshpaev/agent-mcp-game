@@ -79,10 +79,10 @@ final class DeterministicTurnSimulatorTest extends TestCase
             new BuildingState('water-extractor-alpha', BuildingType::WATER_EXTRACTOR, true, 100, 3, 1),
         ];
 
-        $outcome = $this->simulator()->resolve(
-            $this->emptyState($buildings, tick: 96, population: 2, colonists: $workers),
-            new TurnPlan(0),
-        );
+        $state = $this->emptyState($buildings, tick: 96, population: 2, colonists: $workers);
+        $plan = new TurnPlan(0);
+        $simulator = $this->simulator();
+        $outcome = $simulator->resolve($state, $plan);
 
         self::assertSame(480, $outcome->produced(ResourceType::ENERGY));
         self::assertSame(0, $outcome->produced(ResourceType::IRON_ORE));
@@ -93,6 +93,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
             SimulationEventType::STORM_STARTED,
             array_map(static fn ($event): SimulationEventType => $event->type, $outcome->events),
         );
+        self::assertEquals($outcome, $simulator->resolve($state, $plan));
     }
 
     public function testLightningRodChargesCollectorsDuringStorm(): void
