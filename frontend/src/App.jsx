@@ -712,6 +712,43 @@ const CSS = `
     font-weight: 600;
     overflow-wrap: anywhere;
   }
+  .event-section-title {
+    padding: 17px 20px 10px;
+    color: var(--cyan);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .tick-flow {
+    padding: 17px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tick-flow:last-child {
+    border-bottom: none;
+  }
+  .tick-flow-heading {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .tick-flow-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 10px 18px;
+    margin-top: 14px;
+  }
+  .tick-flow-item {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    color: var(--muted);
+    font-size: 16px;
+  }
   .event-message {
     margin-top: 7px;
     color: #8fa5bb;
@@ -1730,9 +1767,13 @@ function Buildings({ items, onDetails }) {
 }
 function Events({
   items,
+  snapshots = [],
   page,
   onMore,
+  snapshotPage,
+  onMoreSnapshots,
   loading,
+  snapshotsLoading,
   onDetails,
   preview = false,
 }) {
@@ -1745,73 +1786,150 @@ function Events({
 
     return (numeric(right.id) ?? 0) - (numeric(left.id) ?? 0);
   });
+  const newestSnapshots = [...snapshots].sort(
+    (left, right) => (numeric(right.tick) ?? 0) - (numeric(left.tick) ?? 0)
+  );
+  const recordCount = items.length + newestSnapshots.length;
 
   return (
     <Section
       title="Simulation Event Log"
-      count={items.length}
+      count={recordCount}
     >
       <div className="panel">
-        {newestFirst.length === 0 ? (
+        {recordCount === 0 ? (
           <Empty>No simulation events recorded.</Empty>
         ) : (
-          newestFirst.map((event, index) => {
-            const type =
-              event.type ??
-              event.event_type ??
-              event.code ??
-              "Simulation event";
-            const severity = String(
-              event.severity ??
-              event.level ??
-              ""
-            ).toLowerCase();
-            const markerClass =
-              ["error", "critical", "danger"].includes(
-                severity
-              )
-                ? "danger"
-                : ["warning", "warn"].includes(severity)
-                  ? "warn"
-                  : "";
-            return (
-              <div
-                className="event"
-                key={event.id ?? index}
-              >
-                <div
-                  className={`event-marker ${markerClass}`}
-                />
-                <div className="event-content">
-                  <div className="event-title">
-                    {humanize(type)}
-                  </div>
-                  {event.message && (
-                    <div className="event-message">
-                      {displayValue(event.message)}
+          <>
+            {newestSnapshots.length > 0 && (
+              <>
+                <div className="event-section-title">Turn resource flows</div>
+                {newestSnapshots.map((snapshot) => {
+                  const resources = snapshot.resources ?? {};
+                  const flows = Object.entries(resources)
+                    .map(([key, resource]) => ({
+                      key,
+                      production: numeric(resource.production) ?? 0,
+                      consumption: numeric(resource.consumption) ?? 0,
+                      quantity: numeric(resource.quantity),
+                    }))
+                    .filter((resource) => resource.production > 0 || resource.consumption > 0);
+
+                  return (
+                    <div className="tick-flow" key={`tick-${snapshot.tick}`}>
+                      <div className="tick-flow-heading">
+                        <span>
+                          Tick {formatNumber(snapshot.tick)} · {formatNumber(snapshot.population)} colonists
+                        </span>
+                        <span className="event-meta">
+                          {snapshot.created_at ?? ""}
+                        </span>
+                      </div>
+                      {flows.length === 0 ? (
+                        <div className="event-message">No resource production or consumption this turn.</div>
+                      ) : (
+                        <div className="tick-flow-list">
+                          {flows.map((resource) => (
+                            <div className="tick-flow-item" key={resource.key}>
+                              <strong>{humanize(resource.key)}</strong>
+                              <span>
+                                {resource.production > 0 && (
+                                  <span className="positive">
+                                    Produced +{formatNumber(resource.production)}{" "}
+                                  </span>
+                                )}
+                                {resource.consumption > 0 && (
+                                  <span className="negative">
+                                    Consumed −{formatNumber(resource.consumption)}{" "}
+                                  </span>
+                                )}
+                                {resource.quantity !== null && (
+                                  <span>
+                                    · Stock {formatNumber(resource.quantity)}
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  )}
-                  <div className="event-meta">
-                    {event.tick !== undefined && (
-                      <>TICK {event.tick} · </>
-                    )}
-                    {event.id !== undefined && (
-                      <>EVENT #{event.id} · </>
-                    )}
-                    {event.created_at ??
-                      event.timestamp ??
-                      ""}
+                  );
+                })}
+                {!preview && snapshotPage?.has_more && (
+                  <div className="pagination">
+                    <button
+                      className="button"
+                      disabled={snapshotsLoading}
+                      onClick={onMoreSnapshots}
+                    >
+                      {snapshotsLoading ? "Loading..." : "Load older tick summaries ↓"}
+                    </button>
                   </div>
-                </div>
-                <button
-                  className="button small"
-                  onClick={() => onDetails(event)}
+                )}
+              </>
+            )}
+            {newestFirst.length > 0 && (
+              <div className="event-section-title">Alerts and incidents</div>
+            )}
+            {newestFirst.map((event, index) => {
+              const type =
+                event.type ??
+                event.event_type ??
+                event.code ??
+                "Simulation event";
+              const severity = String(
+                event.severity ??
+                event.level ??
+                ""
+              ).toLowerCase();
+              const markerClass =
+                ["error", "critical", "danger"].includes(
+                  severity
+                )
+                  ? "danger"
+                  : ["warning", "warn"].includes(severity)
+                    ? "warn"
+                    : "";
+              return (
+                <div
+                  className="event"
+                  key={event.id ?? index}
                 >
-                  Details ↗
-                </button>
-              </div>
-            );
-          })
+                  <div
+                    className={`event-marker ${markerClass}`}
+                  />
+                  <div className="event-content">
+                    <div className="event-title">
+                      {humanize(type)}
+                    </div>
+                    {event.message && (
+                      <div className="event-message">
+                        {displayValue(event.message)}
+                      </div>
+                    )}
+                    <div className="event-meta">
+                      {event.tick !== undefined && (
+                        <>TICK {event.tick} · </>
+                      )}
+                      {event.id !== undefined && (
+                        <>EVENT #{event.id} · </>
+                      )}
+                      {event.created_at ??
+                        event.timestamp ??
+                        ""}
+                    </div>
+                  </div>
+                  <button
+                    className="button small"
+                    onClick={() => onDetails(event)}
+                  >
+                    Details ↗
+                  </button>
+                </div>
+              );
+            })}
+          </>
         )}
         {!preview && page?.has_more && (
           <div className="pagination">
@@ -2722,13 +2840,21 @@ export default function App() {
         return (
           <Events
             items={currentEvents}
+            snapshots={currentSnapshots}
             page={
               loadedHistoryPath === basePath
                 ? eventPage
                 : null
             }
+            snapshotPage={
+              loadedHistoryPath === basePath
+                ? snapshotPage
+                : null
+            }
             loading={eventsLoading || historyLoading}
+            snapshotsLoading={snapshotsLoading || historyLoading}
             onMore={loadMoreEvents}
+            onMoreSnapshots={loadMoreSnapshots}
             onDetails={setDetails}
           />
         );

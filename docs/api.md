@@ -1,6 +1,6 @@
 # REST API
 
-The API is rooted at `/api/v1`. Observation calls read current state, events, and snapshots directly from PostgreSQL and do not advance the world. An accepted turn command applies one management plan and advances the world once.
+The API is rooted at `/api/v1`. Observation calls read current state, events, and snapshots directly from PostgreSQL and do not advance the world. An accepted turn command applies one management plan and advances the world once. Simulation events are alerts and incidents; per-turn resource production, consumption, and ending stock are recorded in snapshots. The command center combines both in Simulation Event Log.
 
 ## Endpoints
 
@@ -9,9 +9,9 @@ The API is rooted at `/api/v1`. Observation calls read current state, events, an
 | `GET /api/v1/worlds` | List worlds in key order. |
 | `GET /api/v1/worlds/{worldKey}/colonies` | List colonies in a world in key order. |
 | `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}` | Read the current world (including `environment.storm_active`), colony, inventory, and buildings. |
-| `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/events` | Read recent simulation events. |
+| `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/events` | Read recent simulation alerts and incidents. |
 | `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/agent-actions` | Read recent MCP tool calls, including human-readable intent, outcome, and status. |
-| `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/snapshots` | Read historical colony snapshots. |
+| `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/snapshots` | Read historical colony snapshots, including each resource's production, consumption, and resulting stock per turn. |
 | `POST /api/v1/worlds/{worldKey}/colonies/{colonyKey}/turns` | Submit one authorized management plan and resolve one turn. |
 | `POST /api/v1/operator/missions` | Start a fresh isolated mission using operator authorization. |
 
