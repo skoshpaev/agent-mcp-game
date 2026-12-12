@@ -49,6 +49,13 @@ final class BuildingStaffingBook
         $unstaffedBuildingKeys = [];
 
         foreach ($buildings as $building) {
+            if (!$building->enabled || $building->condition === 0) {
+                $staffedLevels[$building->key] = 0;
+                $assignments[$building->key] = [];
+
+                continue;
+            }
+
             $requirements = self::REQUIREMENTS[$building->type->value] ?? [];
             $assigned = [];
             $staffedLevel = $requirements === [] ? $building->level : 0;

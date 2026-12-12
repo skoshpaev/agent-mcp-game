@@ -31,7 +31,7 @@ The owner replaced the original eight-building, aggregate-population prototype r
 | 18. Building maintenance | Complete | Deterministic wear and resource-costed repairs persist through turns and are available to REST, MCP, and Console clients. |
 | 19. Individual colonist records | Complete | Persist and expose each colonist's profile, backstory, profession, health, and psychological condition. |
 | 20. Planetbase building catalogue | Complete | The original catalogue was implemented; Phase 22 removes Telescope, leaving 27 active structures. Resource costs, shared REST/MCP construction, and deterministic solar output are implemented. Trade is excluded. |
-| 21. Survival and campaign outcomes | Complete | Individual survival, profession staffing, canteen access, health/morale services, daily spoilage, persisted deaths, defeat, Starport victory, and terminal-world rejection are implemented. |
+| 21. Survival and campaign outcomes | Complete | Individual survival, profession staffing, canteen access, health/morale services, daily spoilage, persisted deaths, defeat, Starport victory, and terminal-world rejection are implemented. Disabled or unusable buildings do not reserve colonists. |
 | 22. Weather, hazards, and alerts | Complete | Deterministic storms and hazards, exterior work restrictions, lightning and meteorite protection, persisted events, and live read-only storm status are implemented. Telescope forecasting is removed. |
 | 23. Operator campaign controls | Complete | The command center displays victory and defeat and can start a fresh isolated campaign through a separate operator-authenticated REST endpoint. |
 | 24. Agent action audit log | Complete | Registered MCP tool calls persist sanitized arguments, a readable intent, completion status, and result/error description; the Command Center exposes them separately from simulation events. |
@@ -57,6 +57,18 @@ The owner replaced the original eight-building, aggregate-population prototype r
 - `npm run build --prefix frontend`: passed; Vite built the dashboard, tick trend chart, and image assets.
 - `git diff --check`: passed.
 - Next: continue with the earliest incomplete roadmap phase; no later game mechanics were added in this phase.
+
+## Survival staffing correction — 2026-12-12
+
+- A live tick-5 snapshot showed food consumption of zero despite an allocation of 120 food points. The disabled `water-extractor-beta` still consumed a Worker during staffing allocation, leaving the powered Canteen unstaffed. The server correctly recorded no food consumption because an unstaffed Canteen cannot serve food.
+- Disabled and zero-condition buildings now receive no colonist assignments and do not block workers from staffed, operating buildings. Inactive structures remain in simulation output so their disabled/power status remains observable.
+- The live colony is at tick 6 and currently records food consumption of 120 per tick. The historical tick-5 snapshot remains unchanged; game history is not rewritten.
+- `docker compose exec -T php php bin/phpunit tests/Simulation/DeterministicTurnSimulatorTest.php`: passed after the fix; 26 tests, 118 assertions, including a regression for a disabled extractor ahead of an enabled Canteen.
+- `docker compose exec -T php php bin/phpunit --testsuite Unit`: passed; 28 tests, 152 assertions.
+- `docker compose exec -T php php bin/phpunit tests/Controller/ColonyApiTest.php tests/Integration/AdvanceTurnTest.php`: passed; 37 tests, 341 assertions.
+- `docker compose exec -T php composer analyse`: passed; no errors.
+- `docker compose exec -T php composer style:check`: passed; 0 of 132 files need fixing.
+- `git diff --check`: passed.
 
 ## Read-only Command Center — 2026-12-11
 

@@ -149,6 +149,35 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(10, $outcome->resource(ResourceType::FOOD)->quantity);
     }
 
+    public function testDisabledExtractorDoesNotTakeWorkerAwayFromCanteen(): void
+    {
+        $colonists = [
+            new ColonistState('worker-alpha', ColonistProfession::WORKER, 100, 75),
+            new ColonistState('worker-beta', ColonistProfession::WORKER, 100, 75),
+        ];
+        $buildings = [
+            new BuildingState('water-extractor-alpha', BuildingType::WATER_EXTRACTOR, true, 100, 3, 1),
+            new BuildingState('water-extractor-beta', BuildingType::WATER_EXTRACTOR, false, 100, 4, 1),
+            new BuildingState('canteen-alpha', BuildingType::CANTEEN, true, 100, 7, 1),
+            new BuildingState('wind-turbine-alpha', BuildingType::WIND_TURBINE, true, 100, 50, 1),
+        ];
+        $outcome = $this->simulator()->resolve(
+            $this->emptyState(
+                $buildings,
+                quantityOverrides: ['food' => 100],
+                population: 2,
+                colonists: $colonists,
+            ),
+            new TurnPlan(20),
+        );
+
+        self::assertSame(['worker-beta'], $outcome->staffing['canteen-alpha']);
+        self::assertSame([], $outcome->staffing['water-extractor-beta']);
+        self::assertContains('canteen-alpha', $outcome->poweredBuildingKeys);
+        self::assertSame(20, $outcome->foodServed);
+        self::assertSame(20, $outcome->consumed(ResourceType::FOOD));
+    }
+
     public function testSolarPanelOnlyProducesDuringDaylightAndScalesWithStarDistance(): void
     {
         $panel = new BuildingState('solar-panel-alpha', BuildingType::SOLAR_PANEL, true, 100, 1, 1);

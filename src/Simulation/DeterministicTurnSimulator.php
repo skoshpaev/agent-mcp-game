@@ -85,6 +85,12 @@ final class DeterministicTurnSimulator
         $staffedBuildings = [];
 
         foreach ($buildings as $building) {
+            if (!$building->enabled || $building->condition === 0) {
+                $staffedBuildings[] = $building;
+
+                continue;
+            }
+
             $staffedLevel = $staffing->staffedLevels[$building->key];
 
             if ($staffedLevel === 0) {
