@@ -1,6 +1,6 @@
 # MCP server
 
-Colony Zero exposes a Model Context Protocol (MCP) server over Streamable HTTP at `http://localhost:8080/mcp`. The local Docker setup accepts `localhost` and `127.0.0.1`; remote hostnames are not enabled. Observation and forecast tools are read-only. The turn-action tool requires the same bearer token as REST commands.
+Colony Zero exposes a Model Context Protocol (MCP) server over Streamable HTTP at `http://localhost:8080/mcp`. The local Docker setup accepts `localhost`, `127.0.0.1`, and `host.docker.internal` for clients running in Docker Desktop containers. Keep this list explicit; do not disable host validation. Observation and forecast tools are read-only. The turn-action tool requires the same bearer token as REST commands.
 
 To connect a compatible MCP client, choose Streamable HTTP and use `http://127.0.0.1:8080/mcp` as the local server URL. The client performs protocol initialization and capability discovery; no model-provider key is required. Set `COLONY_COMMAND_TOKEN` in `.env` and configure the client to send `Authorization: Bearer <token>` when it invokes `advance_colony_turn`. Read-only observations, history, forecasts, resources, and prompts do not require the token.
 
