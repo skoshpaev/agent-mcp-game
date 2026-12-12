@@ -19,7 +19,7 @@ flowchart LR
 ## Agent request and turn lifecycle
 
 1. An agent uses read-only MCP tools to inspect worlds, colonies, individual colonist profiles and condition, resource stocks, buildings, forecasts, events, and snapshots.
-2. The agent chooses a bounded management action, such as constructing a building, changing its operation, or repairing damage. A build request has no coordinates: the server constructs the building immediately when its costs are available.
+2. The agent chooses a bounded management action, such as constructing a building, changing its operation, or repairing damage. A build request has no coordinates: the server constructs the building immediately when the required resources are in stock.
 3. The agent submits one MCP or REST turn command with its bearer token, expected world version, and an idempotency key.
 4. The application validates the actor, colony, plan, available stock, limits, and expected version.
 5. The simulation acquires database-level protection, applies the action, resolves one fictional hour, updates resource and colonist state, records events and a snapshot, increments the tick/version, and commits atomically.

@@ -63,7 +63,7 @@ Read the result, then evaluate again. Use the returned power deficit and enabled
 }
 ```
 
-The new building costs 100 kg of metals and participates in that same turn. Run another forecast and confirm it passes oxygen, water, food, power for enabled buildings, and morale of at least 50.
+The new building requires 100 kg of metals and participates in that same turn. Run another forecast and confirm it passes oxygen, water, food, power for enabled buildings, and morale of at least 50.
 
 Finally, restore greenhouse and mining production after the power reserve is stable:
 

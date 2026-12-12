@@ -4,7 +4,7 @@
 
 Colony Zero is a headless, turn-based colony survival simulation inspired by [Planetbase](https://store.playstation.com/en-au/product/EP2502-CUSA09873_00-MADWPLANETBASE00). The PlayStation Store describes Planetbase as a strategy game about keeping settlers supplied with oxygen, food, and water while they gather energy, mine metal, grow food, make robots, and establish a self-sufficient outpost. Colony Zero uses the building catalogue and custom rules specified below; this document describes the target rules, while `docs/roadmap.md` records what the code currently implements.
 
-There is no visual map, placement grid, or construction animation. An authorized MCP, REST, or Console build command names a building and the server constructs it immediately if the colony can pay its costs. Construction and every other accepted management action resolve one fictional hour. Observation remains read-only.
+There is no visual map, placement grid, or construction animation. An authorized MCP, REST, or Console build command names a building and the server constructs it immediately if the required resources are in stock. Construction and every other accepted management action resolve one fictional hour. Observation remains read-only.
 
 The simulation is deterministic. PostgreSQL stores the authoritative world, colonies, individual colonists, stocks, buildings, events, snapshots, and idempotency records. The agent submits intentions; Symfony validates and resolves all game effects.
 
@@ -57,7 +57,7 @@ The catalogue has two groups. Building names below are stable API concepts; snak
 
 | Building | Role |
 | --- | --- |
-| Solar Panel | Generates power during daylight; output depends on distance from the star. |
+| Solar Panel | Generates 120 energy per level per hour between 06:00 and 17:59 at 1 AU; output follows inverse-square distance scaling. |
 | Wind Turbine | Generates power from wind, including during the night and storms on windy worlds. |
 | Power Collector | Stores surplus energy for night or calm periods. |
 | Water Extractor | Pumps groundwater for life support, cultivation, and drinking fountains. |
@@ -70,7 +70,7 @@ The catalogue has two groups. Building names below are stable API concepts; snak
 | Anti-Meteor Laser | Automatically intercepts meteorites in range when operated from a Control Center. |
 | Lightning Rod | Protects exterior structures from lightning on storm worlds and routes discharge energy to batteries. |
 
-The simulation does not ask for coordinates or render a base. The initial implementation will model connections and operating coverage as explicit, deterministic game state rather than infer them from a visual layout.
+The simulation does not ask for coordinates or render a base. Every constructed building is attached to colony-wide utility stocks for power, water, and oxygen. Connections are recorded as buildings but do not gate access to those shared stocks; there is no spatial layout or network segmentation. Mines assume an accessible iron deposit in each scenario. Staff assignments and staffing shortages are Phase 21 behavior.
 
 ## Resources and production
 
@@ -96,13 +96,13 @@ All authoritative quantities are non-negative integers with explicit storage cap
 | `medical_kits` | Item |
 | `robots` | Unit |
 
-New raw-material and manufactured-resource stocks start empty with a capacity of 5,000 units each. Recipe quantities, power draws, staffing, and construction costs are balance data; each will be versioned in the code and recorded here before its feature is marked complete.
+New raw-material and manufactured-resource stocks start empty with a capacity of 5,000 units each. Recipe quantities, power draws, staffing, and construction resource requirements are balance data; each will be versioned in the code and recorded here before its feature is marked complete.
 
-### Construction costs
+### Construction resource requirements
 
-Construction costs are paid in refined metal per building level. These are Colony Zero balance values; trade has no role in construction or resource acquisition.
+Construction requires refined metal from the colony's resource stock. The integer amounts below define building requirements; there is no currency or exchange with other parties.
 
-| Building | Cost per level |
+| Building | Refined metal required per level |
 | --- | ---: |
 | Airlock | 100 kg metal |
 | Connection | 50 kg metal |
@@ -133,18 +133,59 @@ Construction costs are paid in refined metal per building level. These are Colon
 | Anti-Meteor Laser | 350 kg metal |
 | Lightning Rod | 100 kg metal |
 
-### Initial construction and operating rates
+### Construction requirements and operating rates
 
-Construction costs are paid in refined metal when a building is created. Operating rates are per building level per fictional hour and use integer units. Building condition scales production using the simulator's existing integer rule. These first recipes describe a neutral-weather baseline; the later weather phase will add deterministic storm modifiers.
+The required refined metal is removed from stock when a building is created. Operating rates are per building level per fictional hour and use integer units. Building condition scales production using the simulator's existing integer rule. These recipes describe a neutral-weather baseline; the later weather phase will add deterministic storm modifiers.
 
-| Building | Construction cost per level | Operating rate per level |
+| Building | Metal required per level | Operating rate per level |
 | --- | ---: | --- |
 | Oxygen Generator | 100 kg metal | Consumes 15 energy and 10 deciliters of water; produces 20 oxygen per hour. |
+| Solar Panel | 100 kg metal | Generates 120 energy per level per daylight hour at 1 AU. |
 | Wind Turbine | 150 kg metal | Generates 80 energy per hour in neutral weather. |
 | Power Collector | 100 kg metal | Charges or discharges up to 100 energy per hour; it does not create energy. |
 | Water Extractor | 100 kg metal | Consumes 15 energy and produces 40 deciliters of water per hour. |
 | Water Tank | 100 kg metal | Adds 2,500 deciliters of water capacity per level. |
-| Storage | 200 kg metal | Adds 1,000 capacity units per level to each listed cargo stock. |
+| Storage | 200 kg metal | Adds 1,000 capacity units per level to each listed resource stock. |
+| Canteen | 150 kg metal | Consumes 10 energy per hour. |
+| Bio-Dome | 150 kg metal | Consumes 30 energy and 20 deciliters of water; produces 150 food points, 20 kg vegetables, 20 kg grain, and 10 kg starch per hour. |
+| Dorm | 150 kg metal | Consumes 5 energy per hour. |
+| Cabin | 100 kg metal | Consumes 5 energy per hour. |
+| Sick Bay | 150 kg metal | Consumes 15 energy per hour. Medical treatment is Phase 21 behavior. |
+| Processing Plant | 250 kg metal | Consumes 20 energy, 4 kg iron ore, and 3 kg starch; produces 4 kg refined metal and 3 kg bioplastic per hour. |
+| Factory | 300 kg metal | Consumes 30 energy, 4 kg refined metal, and 2 kg bioplastic; produces 2 spare parts, 2 semiconductors, and 1 weapon per hour. |
+| Lab | 150 kg metal | Consumes 15 energy and 2 kg medicinal plants; produces 4 kg artificial meat and 1 medical kit per hour. |
+| Control Center | 300 kg metal | Consumes 20 energy per hour. Hazard monitoring and control is Phase 22 behavior. |
+| Robotics Facility | 300 kg metal | Consumes 15 energy and 2 kg refined metal; produces 1 robot per hour. |
+| Bar | 150 kg metal | Consumes 10 energy per hour. Morale effects are Phase 21 behavior. |
+| Multi-Dome | 250 kg metal | Consumes 40 energy per hour. Health and morale effects are Phase 21 behavior. |
+| Mine | 150 kg metal | Consumes 20 energy; produces 10 kg iron ore per hour. |
+| Radio Antenna | 100 kg metal | Consumes 10 energy per hour. Colonist arrival effects are Phase 21 behavior. |
+| Telescope | 150 kg metal | Consumes 10 energy per hour. Forecast effects are Phase 22 behavior. |
+| Anti-Meteor Laser | 350 kg metal | Consumes 25 energy per hour. Interception effects are Phase 22 behavior. |
+
+### Staffing requirements
+
+From Phase 21 onward, each staffed building level requires one living colonist with the listed profession; Mine accepts either a Worker or a Roboticist for each level. Unstaffed levels do not operate. Automated structures and accommodations do not require a staff assignment. Phase 20 recipes do not yet enforce staffing.
+
+| Building | Staff per level |
+| --- | --- |
+| Oxygen Generator | Engineer |
+| Canteen | Worker |
+| Bio-Dome | Biologist |
+| Sick Bay | Medic |
+| Processing Plant | Worker |
+| Factory | Engineer |
+| Lab | Biologist |
+| Control Center | Engineer |
+| Robotics Facility | Roboticist |
+| Bar | Worker |
+| Multi-Dome | Worker |
+| Water Extractor | Worker |
+| Mine | Worker or Roboticist |
+| Landing Pad | Worker |
+| Radio Antenna | Engineer |
+| Telescope | Engineer |
+| Anti-Meteor Laser | Guard |
 
 ### Building-based storage capacity
 
@@ -156,7 +197,7 @@ Each stock retains its scenario-defined base capacity. Storage buildings add a d
 | Water Tank | `water` | 2,500 deciliters |
 | Storage | `food`, `metals`, `vegetables`, `grain`, `artificial_meat`, `starch`, `iron_ore`, `bioplastic`, `spare_parts`, `semiconductors`, `weapons`, `medicinal_plants`, `medical_kits`, `robots` | 1,000 units for each stock |
 
-Solar Panel operation is deferred until a deterministic day/night and star-distance model can represent daylight-only output. Storage capacity is implemented independently from future spoilage protection. Trading, traders, and cargo loading are outside the game scope; there is no trade simulation.
+Solar output is zero from 18:00 through 05:59. Each world stores its star distance in milli-AU (1,000 milli-AU = 1 AU); output is calculated with integer inverse-square scaling and truncated down. Storage capacity is implemented independently from future spoilage protection. There is no currency, market, exchange, trade, trader, or cargo-loading system.
 
 Production chains are server-owned. In particular:
 
@@ -174,7 +215,7 @@ The engine calculates production, consumption, shortages, spoilage, overflow, st
 
 Storms are deterministic scheduled conditions. They accelerate energy generation under the documented storm and generator rules. Lightning affects exterior structures and can be redirected by a Lightning Rod into battery storage. Solar flares and meteorites can be forecast by a Telescope connected to an operating Control Center.
 
-A meteorite strike disables one eligible building until repaired. It never harms colonists. Anti-Meteor Lasers may prevent strikes only when their power, range, ammunition/operating costs, and Control Center requirements are satisfied. Weather, warnings, strike selection, and repairs are resolved by the server in a stable order.
+A meteorite strike disables one eligible building until repaired. It never harms colonists. Anti-Meteor Lasers may prevent strikes only when their power, range, weapon ammunition, and Control Center requirements are satisfied. Weather, warnings, strike selection, and repairs are resolved by the server in a stable order.
 
 ## Agent turn and security boundary
 
@@ -188,4 +229,4 @@ Only validated commands can mutate state. A failed action rolls back completely.
 
 ## Implementation status
 
-This ruleset supersedes the original eight-building, aggregate-population prototype. Existing code and completed roadmap phases remain historical evidence of the prototype; they do not imply that the new catalogue, individual survival rules, or campaign outcomes are implemented. Phase 19 now persists individual colonist profiles. Phase 20 is in progress: the resource vocabulary, multi-resource recipe foundation, 28 stable building identifiers, and an empty Peaceful Start seed with a 72-hour food reserve are present. Wind Turbine, Power Collector, Water Extractor, Water Tank, and Storage costs and energy/storage behavior are implemented. Storage capacity does not yet protect against spoilage. Trading, traders, and cargo loading are not part of the game. Most new building types still lack complete costs and operating rules and are rejected in turn plans.
+This ruleset supersedes the original eight-building, aggregate-population prototype. Existing code and completed roadmap phases remain historical evidence of the prototype; they do not imply that individual survival rules or campaign outcomes are implemented. Phase 19 now persists individual colonist profiles. Phase 20 provides all 28 Planetbase building identifiers, documented resource requirements and baseline recipes, shared REST/MCP construction, building-based capacity, and a deterministic solar cycle. Staffing and colonist-service effects belong to Phase 21; storm and defense effects belong to Phase 22. Storage spoilage protection is not simulated. There is no currency or trade system.
