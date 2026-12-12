@@ -53,6 +53,45 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertEquals($outcome, $simulator->resolve($state, $plan));
     }
 
+    public function testWindTurbineOutputScalesWithLevel(): void
+    {
+        $windTurbine = new BuildingState('wind-turbine-alpha', BuildingType::WIND_TURBINE, true, 100, 1, 2);
+        $outcome = $this->simulator()->resolve($this->emptyState([$windTurbine]), new TurnPlan(0));
+
+        self::assertSame(160, $outcome->produced(ResourceType::ENERGY));
+        self::assertSame(160, $outcome->overflowed(ResourceType::ENERGY));
+    }
+
+    public function testPowerCollectorStoresExistingWindGeneration(): void
+    {
+        $windTurbine = new BuildingState('wind-turbine-existing', BuildingType::WIND_TURBINE, true, 100, 1, 1);
+        $powerCollector = new BuildingState('power-collector-existing', BuildingType::POWER_COLLECTOR, true, 100, 2, 1);
+        $outcome = $this->simulator()->resolve(
+            $this->emptyState([$windTurbine, $powerCollector]),
+            new TurnPlan(0),
+        );
+
+        self::assertSame(80, $outcome->produced(ResourceType::ENERGY));
+        self::assertSame(80, $outcome->resource(ResourceType::ENERGY)->quantity);
+        self::assertSame(0, $outcome->overflowed(ResourceType::ENERGY));
+    }
+
+    public function testWaterExtractorUsesWindPowerAtItsDocumentedWaterRate(): void
+    {
+        $windTurbine = new BuildingState('wind-turbine-existing', BuildingType::WIND_TURBINE, true, 100, 1, 1);
+        $waterExtractor = new BuildingState('water-extractor-existing', BuildingType::WATER_EXTRACTOR, true, 100, 2, 1);
+        $outcome = $this->simulator()->resolve(
+            $this->emptyState([$windTurbine, $waterExtractor]),
+            new TurnPlan(0),
+        );
+
+        self::assertSame(80, $outcome->produced(ResourceType::ENERGY));
+        self::assertSame(15, $outcome->consumed(ResourceType::ENERGY));
+        self::assertSame(40, $outcome->produced(ResourceType::WATER));
+        self::assertSame(40, $outcome->resource(ResourceType::WATER)->quantity);
+        self::assertSame(65, $outcome->overflowed(ResourceType::ENERGY));
+    }
+
     public function testBatteryDischargePreservesHigherPriorityLoads(): void
     {
         $state = $this->state(enabledOverrides: ['solar-array-alpha' => false]);
@@ -165,7 +204,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
         );
         $plan = new TurnPlan(120, [
             new TurnBuildingCommand('oxygen-generator-alpha', repair: true),
-            new TurnBuildingCommand('solar-array-beta', constructionType: BuildingType::SOLAR_ARRAY),
+            new TurnBuildingCommand('wind-turbine-beta', constructionType: BuildingType::WIND_TURBINE),
         ]);
 
         $this->expectException(InvalidArgumentException::class);
@@ -266,6 +305,21 @@ final class DeterministicTurnSimulatorTest extends TestCase
         );
 
         return new ColonySimulationState(12, 75, $resources, $buildings);
+    }
+
+    /** @param list<BuildingState> $buildings */
+    private function emptyState(array $buildings = []): ColonySimulationState
+    {
+        $resources = array_map(
+            static fn (ResourceType $type): ResourceState => new ResourceState(
+                $type,
+                $type === ResourceType::METALS ? 600 : 0,
+                5000,
+            ),
+            ResourceType::cases(),
+        );
+
+        return new ColonySimulationState(0, 75, $resources, $buildings);
     }
 
     private function simulator(): DeterministicTurnSimulator

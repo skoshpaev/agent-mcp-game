@@ -65,6 +65,8 @@ final class AdvanceColonyTurnTool
                         'habitat',
                         'solar_array',
                         'battery_storage',
+                        'power_collector',
+                        'wind_turbine',
                         'oxygen_generator',
                         'water_extractor',
                         'greenhouse',

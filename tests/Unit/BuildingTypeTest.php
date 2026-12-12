@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Unit;
 
 use App\Enum\BuildingType;
+use App\Simulation\TurnBuildingCommand;
+use App\Simulation\TurnPlan;
 use PHPUnit\Framework\TestCase;
 
 final class BuildingTypeTest extends TestCase
@@ -43,5 +45,30 @@ final class BuildingTypeTest extends TestCase
             'anti_meteor_laser',
             'lightning_rod',
         ], $values);
+    }
+
+    public function testFirstPlanetbaseOperatingBuildingsHaveConstructionCosts(): void
+    {
+        self::assertTrue(BuildingType::WIND_TURBINE->hasImplementedRecipe());
+        self::assertTrue(BuildingType::POWER_COLLECTOR->hasImplementedRecipe());
+        self::assertTrue(BuildingType::WATER_EXTRACTOR->hasImplementedRecipe());
+        self::assertFalse(BuildingType::SOLAR_PANEL->hasImplementedRecipe());
+        self::assertFalse(BuildingType::WATER_TANK->hasImplementedRecipe());
+
+        self::assertSame(150, BuildingType::WIND_TURBINE->constructionMetalCostPerLevel());
+        self::assertSame(100, BuildingType::POWER_COLLECTOR->constructionMetalCostPerLevel());
+        self::assertSame(100, BuildingType::WATER_EXTRACTOR->constructionMetalCostPerLevel());
+        self::assertSame(300, (new TurnPlan(0, [new TurnBuildingCommand(
+            'wind-turbine-alpha',
+            constructionType: BuildingType::WIND_TURBINE,
+            level: 2,
+        )]))->constructionMetalCost());
+    }
+
+    public function testConstructionCostIsUnavailableForUnimplementedBuildings(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        BuildingType::SOLAR_PANEL->constructionMetalCostPerLevel();
     }
 }

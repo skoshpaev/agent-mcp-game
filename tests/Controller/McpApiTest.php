@@ -88,6 +88,10 @@ final class McpApiTest extends WebTestCase
         $advanceTool = array_values(array_filter($toolDefinitions, static fn (array $tool): bool => $tool['name'] === 'advance_colony_turn'))[0];
         self::assertSame(16, $advanceTool['inputSchema']['properties']['buildings']['maxItems']);
         self::assertSame('boolean', $advanceTool['inputSchema']['properties']['buildings']['items']['properties']['repair']['type']);
+        $buildingTypeEnum = $advanceTool['inputSchema']['properties']['buildings']['items']['properties']['type']['enum'];
+        self::assertContains('wind_turbine', $buildingTypeEnum);
+        self::assertContains('power_collector', $buildingTypeEnum);
+        self::assertNotContains('solar_panel', $buildingTypeEnum);
         self::assertTrue($advanceTool['annotations']['idempotentHint']);
 
         $worlds = $this->toolData($this->callTool($initialize, 3, 'list_worlds', []));

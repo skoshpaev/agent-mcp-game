@@ -18,7 +18,15 @@ final class BuildingRecipeBook
                 energyPerLevel: 0,
                 outputs: [ResourceType::ENERGY->value => 120],
             ),
+            BuildingType::WIND_TURBINE => new BuildingRecipe(
+                energyPerLevel: 0,
+                outputs: [ResourceType::ENERGY->value => 80],
+            ),
             BuildingType::BATTERY_STORAGE => new BuildingRecipe(
+                energyPerLevel: 0,
+                batteryTransferPerLevel: 100,
+            ),
+            BuildingType::POWER_COLLECTOR => new BuildingRecipe(
                 energyPerLevel: 0,
                 batteryTransferPerLevel: 100,
             ),

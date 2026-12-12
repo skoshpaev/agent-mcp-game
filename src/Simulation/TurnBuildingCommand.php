@@ -55,7 +55,7 @@ final readonly class TurnBuildingCommand
 
     public function constructionMetalCost(): int
     {
-        return $this->constructionType === null ? 0 : $this->level * 100;
+        return $this->constructionType === null ? 0 : $this->level * $this->constructionType->constructionMetalCostPerLevel();
     }
 
     public function repairMetalCost(int $condition, int $level): int

@@ -303,6 +303,31 @@ final class ColonyApiTest extends WebTestCase
         self::assertSame(2, $newBuilding['level']);
     }
 
+    public function testAuthenticatedTurnCanConstructWindTurbineAtItsSpecificCost(): void
+    {
+        $this->requestTurn([
+            'expected_version' => 0,
+            'idempotency_key' => 'agent-wind-turbine-1',
+            'food_to_canteen' => 120,
+            'buildings' => [
+                ['key' => 'wind-turbine-alpha', 'type' => 'wind_turbine'],
+            ],
+        ]);
+
+        self::assertResponseIsSuccessful();
+        $result = $this->responseData();
+        self::assertSame(150, $result['resources']['metals']['consumption']);
+        self::assertSame(200, $result['resources']['energy']['production']);
+
+        $this->client->request('GET', '/api/v1/worlds/peaceful-start/colonies/outpost-7/snapshots');
+        $buildings = $this->responseData()['items'][0]['buildings'];
+        $windTurbine = array_values(array_filter(
+            $buildings,
+            static fn (array $building): bool => $building['key'] === 'wind-turbine-alpha',
+        ))[0];
+        self::assertSame('wind_turbine', $windTurbine['type']);
+    }
+
     public function testInsufficientMetalsRejectsConstructionWithoutPartialMutation(): void
     {
         $world = static::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');

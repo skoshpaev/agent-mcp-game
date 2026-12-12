@@ -79,6 +79,28 @@ enum BuildingType: string
     public function hasImplementedRecipe(): bool
     {
         return !in_array($this, self::planetbaseTypes(), true)
-            || in_array($this, [self::OXYGEN_GENERATOR, self::WATER_EXTRACTOR], true);
+            || in_array($this, [
+                self::OXYGEN_GENERATOR,
+                self::WATER_EXTRACTOR,
+                self::WIND_TURBINE,
+                self::POWER_COLLECTOR,
+            ], true);
+    }
+
+    public function constructionMetalCostPerLevel(): int
+    {
+        return match ($this) {
+            self::HABITAT,
+            self::SOLAR_ARRAY,
+            self::BATTERY_STORAGE,
+            self::OXYGEN_GENERATOR,
+            self::WATER_EXTRACTOR,
+            self::GREENHOUSE,
+            self::MINING_FACILITY,
+            self::MAINTENANCE_WORKSHOP,
+            self::POWER_COLLECTOR => 100,
+            self::WIND_TURBINE => 150,
+            default => throw new \InvalidArgumentException(sprintf('Construction cost is not defined for building type "%s".', $this->value)),
+        };
     }
 }

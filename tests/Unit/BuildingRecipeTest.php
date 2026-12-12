@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Unit;
 
 use App\Simulation\BuildingRecipe;
+use App\Enum\BuildingType;
+use App\Enum\ResourceType;
+use App\Simulation\BuildingRecipeBook;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -28,5 +31,21 @@ final class BuildingRecipeTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         new BuildingRecipe(energyPerLevel: 0, outputs: ['unknown_resource' => 1]);
+    }
+
+    public function testFirstExteriorRecipesUseDocumentedIntegerRates(): void
+    {
+        $recipes = new BuildingRecipeBook();
+
+        self::assertSame(
+            [ResourceType::ENERGY->value => 80],
+            $recipes->for(BuildingType::WIND_TURBINE)->outputs,
+        );
+        self::assertSame(100, $recipes->for(BuildingType::POWER_COLLECTOR)->batteryTransferPerLevel);
+        self::assertSame(15, $recipes->for(BuildingType::WATER_EXTRACTOR)->energyPerLevel);
+        self::assertSame(
+            [ResourceType::WATER->value => 40],
+            $recipes->for(BuildingType::WATER_EXTRACTOR)->outputs,
+        );
     }
 }
