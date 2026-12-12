@@ -328,6 +328,57 @@ final class ColonyApiTest extends WebTestCase
         self::assertSame('wind_turbine', $windTurbine['type']);
     }
 
+    public function testWaterTankRaisesAndPersistsWaterCapacityWithoutAccumulating(): void
+    {
+        $this->requestTurn([
+            'expected_version' => 0,
+            'idempotency_key' => 'agent-water-tank-1',
+            'food_to_canteen' => 120,
+            'buildings' => [
+                ['key' => 'water-tank-alpha', 'type' => 'water_tank'],
+            ],
+        ]);
+
+        self::assertResponseIsSuccessful();
+        $firstResult = $this->responseData();
+        self::assertSame(100, $firstResult['resources']['metals']['consumption']);
+        self::assertSame(12500, $firstResult['resources']['water']['capacity']);
+
+        $forecast = static::getContainer()
+            ->get(\App\Application\Query\ColonyForecastService::class)
+            ->nextTurn('peaceful-start', 'outpost-7', 120);
+        self::assertSame(12500, $forecast['forecast']['resources']['water']['capacity']);
+
+        $this->requestTurn([
+            'expected_version' => 1,
+            'idempotency_key' => 'agent-water-tank-2',
+            'food_to_canteen' => 120,
+        ]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(12500, $this->responseData()['resources']['water']['capacity']);
+    }
+
+    public function testStorageAddsCapacityToCargoStocksOnly(): void
+    {
+        $this->requestTurn([
+            'expected_version' => 0,
+            'idempotency_key' => 'agent-storage-1',
+            'food_to_canteen' => 120,
+            'buildings' => [
+                ['key' => 'storage-alpha', 'type' => 'storage'],
+            ],
+        ]);
+
+        self::assertResponseIsSuccessful();
+        $resources = $this->responseData()['resources'];
+        self::assertSame(200, $resources['metals']['consumption']);
+        self::assertSame(6000, $resources['metals']['capacity']);
+        self::assertSame(16000, $resources['food']['capacity']);
+        self::assertSame(5000, $resources['oxygen']['capacity']);
+        self::assertSame(10000, $resources['water']['capacity']);
+    }
+
     public function testInsufficientMetalsRejectsConstructionWithoutPartialMutation(): void
     {
         $world = static::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');

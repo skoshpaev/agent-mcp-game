@@ -147,6 +147,7 @@ final class DoctrinePersistenceTest extends KernelTestCase
             'resource_type' => ResourceType::FOOD->value,
             'quantity' => -1,
             'capacity' => 100,
+            'base_capacity' => 100,
             'production_per_tick' => 0,
             'consumption_per_tick' => 0,
         ]);

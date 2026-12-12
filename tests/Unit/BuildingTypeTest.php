@@ -52,12 +52,15 @@ final class BuildingTypeTest extends TestCase
         self::assertTrue(BuildingType::WIND_TURBINE->hasImplementedRecipe());
         self::assertTrue(BuildingType::POWER_COLLECTOR->hasImplementedRecipe());
         self::assertTrue(BuildingType::WATER_EXTRACTOR->hasImplementedRecipe());
+        self::assertTrue(BuildingType::WATER_TANK->hasImplementedRecipe());
+        self::assertTrue(BuildingType::STORAGE->hasImplementedRecipe());
         self::assertFalse(BuildingType::SOLAR_PANEL->hasImplementedRecipe());
-        self::assertFalse(BuildingType::WATER_TANK->hasImplementedRecipe());
 
         self::assertSame(150, BuildingType::WIND_TURBINE->constructionMetalCostPerLevel());
         self::assertSame(100, BuildingType::POWER_COLLECTOR->constructionMetalCostPerLevel());
         self::assertSame(100, BuildingType::WATER_EXTRACTOR->constructionMetalCostPerLevel());
+        self::assertSame(100, BuildingType::WATER_TANK->constructionMetalCostPerLevel());
+        self::assertSame(200, BuildingType::STORAGE->constructionMetalCostPerLevel());
         self::assertSame(300, (new TurnPlan(0, [new TurnBuildingCommand(
             'wind-turbine-alpha',
             constructionType: BuildingType::WIND_TURBINE,

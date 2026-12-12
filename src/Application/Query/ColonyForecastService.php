@@ -48,7 +48,7 @@ final class ColonyForecastService
         }
 
         $resources = array_map(
-            static fn (ResourceStock $stock): ResourceState => new ResourceState($stock->getType(), $stock->getQuantity(), $stock->getCapacity()),
+            static fn (ResourceStock $stock): ResourceState => new ResourceState($stock->getType(), $stock->getQuantity(), $stock->getBaseCapacity()),
             $this->stocks->findBy(['colony' => $colony]),
         );
         $buildings = array_map(

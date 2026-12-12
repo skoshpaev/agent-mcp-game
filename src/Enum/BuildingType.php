@@ -84,6 +84,8 @@ enum BuildingType: string
                 self::WATER_EXTRACTOR,
                 self::WIND_TURBINE,
                 self::POWER_COLLECTOR,
+                self::WATER_TANK,
+                self::STORAGE,
             ], true);
     }
 
@@ -98,7 +100,9 @@ enum BuildingType: string
             self::GREENHOUSE,
             self::MINING_FACILITY,
             self::MAINTENANCE_WORKSHOP,
-            self::POWER_COLLECTOR => 100,
+            self::POWER_COLLECTOR,
+            self::WATER_TANK => 100,
+            self::STORAGE => 200,
             self::WIND_TURBINE => 150,
             default => throw new \InvalidArgumentException(sprintf('Construction cost is not defined for building type "%s".', $this->value)),
         };

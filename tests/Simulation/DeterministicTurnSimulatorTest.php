@@ -7,6 +7,7 @@ namespace App\Tests\Simulation;
 use App\Enum\BuildingType;
 use App\Enum\ResourceType;
 use App\Simulation\BuildingRecipeBook;
+use App\Simulation\BuildingCapacityBook;
 use App\Simulation\BuildingState;
 use App\Simulation\ColonySimulationState;
 use App\Simulation\DeterministicTurnSimulator;
@@ -90,6 +91,26 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(40, $outcome->produced(ResourceType::WATER));
         self::assertSame(40, $outcome->resource(ResourceType::WATER)->quantity);
         self::assertSame(65, $outcome->overflowed(ResourceType::ENERGY));
+    }
+
+    public function testStorageBuildingsAddPersistentPerResourceCapacityWithoutStacking(): void
+    {
+        $state = $this->emptyState([
+            new BuildingState('power-collector-disabled', BuildingType::POWER_COLLECTOR, false, 0, 1, 2),
+            new BuildingState('storage-damaged', BuildingType::STORAGE, true, 0, 2, 1),
+            new BuildingState('water-tank-disabled', BuildingType::WATER_TANK, false, 0, 3, 3),
+        ]);
+        $simulator = $this->simulator();
+
+        $first = $simulator->resolve($state, new TurnPlan(0));
+        $second = $simulator->resolve($state, new TurnPlan(0));
+
+        self::assertSame(7000, $first->resource(ResourceType::ENERGY)->capacity);
+        self::assertSame(12500, $first->resource(ResourceType::WATER)->capacity);
+        self::assertSame(6000, $first->resource(ResourceType::FOOD)->capacity);
+        self::assertSame(6000, $first->resource(ResourceType::METALS)->capacity);
+        self::assertSame(5000, $first->resource(ResourceType::OXYGEN)->capacity);
+        self::assertEquals($first, $second);
     }
 
     public function testBatteryDischargePreservesHigherPriorityLoads(): void
@@ -324,7 +345,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
 
     private function simulator(): DeterministicTurnSimulator
     {
-        return new DeterministicTurnSimulator(new BuildingRecipeBook());
+        return new DeterministicTurnSimulator(new BuildingRecipeBook(), new BuildingCapacityBook());
     }
 
     private function hasEvent(SimulationOutcome $outcome, SimulationEventType $type, int $amount): bool

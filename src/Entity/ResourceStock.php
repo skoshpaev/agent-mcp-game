@@ -33,6 +33,9 @@ class ResourceStock
     #[ORM\Column]
     private int $capacity;
 
+    #[ORM\Column(name: 'base_capacity')]
+    private int $baseCapacity;
+
     #[ORM\Column(name: 'production_per_tick', options: ['default' => 0])]
     private int $productionPerTick = 0;
 
@@ -71,6 +74,11 @@ class ResourceStock
         return $this->capacity;
     }
 
+    public function getBaseCapacity(): int
+    {
+        return $this->baseCapacity;
+    }
+
     public function getProductionPerTick(): int
     {
         return $this->productionPerTick;
@@ -89,6 +97,7 @@ class ResourceStock
 
         $this->quantity = $quantity;
         $this->capacity = $capacity;
+        $this->baseCapacity = $capacity;
     }
 
     public function setTurnFlow(int $production, int $consumption): void
@@ -103,11 +112,12 @@ class ResourceStock
 
     public function applyTurnResult(ResourceState $state, int $production, int $consumption): void
     {
-        if ($state->type !== $this->type || $state->capacity !== $this->capacity) {
+        if ($state->type !== $this->type || $state->capacity < $this->baseCapacity) {
             throw new InvalidArgumentException('Turn result does not match this resource stock.');
         }
 
-        $this->setBalance($state->quantity, $state->capacity);
+        $this->quantity = $state->quantity;
+        $this->capacity = $state->capacity;
         $this->setTurnFlow($production, $consumption);
     }
 }

@@ -13,6 +13,7 @@ use App\Enum\BuildingType;
 use App\Enum\ColonistProfession;
 use App\Enum\ColonistPsychologicalStatus;
 use App\Enum\ResourceType;
+use App\Simulation\ResourceState;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -24,6 +25,18 @@ final class EntityInvariantTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         new ResourceStock($colony, ResourceType::FOOD, 11, 10);
+    }
+
+    public function testAppliedBuildingCapacityPreservesBaseCapacityAcrossTurns(): void
+    {
+        $colony = new Colony(new World('unit-world-capacity', 'Unit World'), 'unit-colony-capacity', 'Unit Colony', 1);
+        $stock = new ResourceStock($colony, ResourceType::WATER, 100, 1000);
+
+        $stock->applyTurnResult(new ResourceState(ResourceType::WATER, 100, 3500), 0, 0);
+        $stock->applyTurnResult(new ResourceState(ResourceType::WATER, 100, 3500), 0, 0);
+
+        self::assertSame(1000, $stock->getBaseCapacity());
+        self::assertSame(3500, $stock->getCapacity());
     }
 
     public function testResourceFlowCannotBeNegative(): void

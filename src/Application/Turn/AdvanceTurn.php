@@ -209,7 +209,7 @@ final class AdvanceTurn
         foreach ($stocks as $stock) {
             $key = $stock->getType()->value;
             $stockMap[$key] = $stock;
-            $states[] = new ResourceState($stock->getType(), $stock->getQuantity(), $stock->getCapacity());
+            $states[] = new ResourceState($stock->getType(), $stock->getQuantity(), $stock->getBaseCapacity());
         }
 
         foreach (ResourceType::cases() as $resourceType) {

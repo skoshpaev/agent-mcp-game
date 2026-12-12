@@ -47,5 +47,7 @@ final class BuildingRecipeTest extends TestCase
             [ResourceType::WATER->value => 40],
             $recipes->for(BuildingType::WATER_EXTRACTOR)->outputs,
         );
+        self::assertSame([], $recipes->for(BuildingType::WATER_TANK)->outputs);
+        self::assertSame([], $recipes->for(BuildingType::STORAGE)->outputs);
     }
 }

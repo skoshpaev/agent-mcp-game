@@ -30,6 +30,8 @@ final class BuildingRecipeBook
                 energyPerLevel: 0,
                 batteryTransferPerLevel: 100,
             ),
+            BuildingType::WATER_TANK,
+            BuildingType::STORAGE => new BuildingRecipe(energyPerLevel: 0),
             BuildingType::OXYGEN_GENERATOR => new BuildingRecipe(
                 energyPerLevel: 15,
                 outputs: [ResourceType::OXYGEN->value => 20],

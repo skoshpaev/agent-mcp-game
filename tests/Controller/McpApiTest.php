@@ -91,6 +91,8 @@ final class McpApiTest extends WebTestCase
         $buildingTypeEnum = $advanceTool['inputSchema']['properties']['buildings']['items']['properties']['type']['enum'];
         self::assertContains('wind_turbine', $buildingTypeEnum);
         self::assertContains('power_collector', $buildingTypeEnum);
+        self::assertContains('water_tank', $buildingTypeEnum);
+        self::assertContains('storage', $buildingTypeEnum);
         self::assertNotContains('solar_panel', $buildingTypeEnum);
         self::assertTrue($advanceTool['annotations']['idempotentHint']);
 

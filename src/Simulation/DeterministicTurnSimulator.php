@@ -9,13 +9,25 @@ use InvalidArgumentException;
 
 final class DeterministicTurnSimulator
 {
-    public function __construct(private readonly BuildingRecipeBook $recipes)
-    {
+    public function __construct(
+        private readonly BuildingRecipeBook $recipes,
+        private readonly BuildingCapacityBook $capacities,
+    ) {
     }
 
     public function resolve(ColonySimulationState $state, TurnPlan $plan): SimulationOutcome
     {
         $resources = $state->resources();
+        $capacityAdditions = $this->capacities->additionalCapacity($state->buildings());
+
+        foreach ($resources as $resourceKey => $resource) {
+            $resources[$resourceKey] = new ResourceState(
+                $resource->type,
+                $resource->quantity,
+                $resource->capacity + $capacityAdditions[$resourceKey],
+            );
+        }
+
         $buildingMap = [];
 
         foreach ($state->buildings() as $building) {
