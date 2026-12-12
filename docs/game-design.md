@@ -98,7 +98,42 @@ All authoritative quantities are non-negative integers with explicit storage cap
 
 New raw-material and manufactured-resource stocks start empty with a capacity of 5,000 units each. Recipe quantities, power draws, staffing, and construction costs are balance data; each will be versioned in the code and recorded here before its feature is marked complete.
 
-### First construction and operating rates
+### Construction costs
+
+Construction costs are paid in refined metal per building level. These are Colony Zero balance values; trade has no role in construction or resource acquisition.
+
+| Building | Cost per level |
+| --- | ---: |
+| Airlock | 100 kg metal |
+| Connection | 50 kg metal |
+| Oxygen Generator | 100 kg metal |
+| Canteen | 150 kg metal |
+| Bio-Dome | 150 kg metal |
+| Dorm | 150 kg metal |
+| Cabin | 100 kg metal |
+| Sick Bay | 150 kg metal |
+| Storage | 200 kg metal |
+| Processing Plant | 250 kg metal |
+| Factory | 300 kg metal |
+| Lab | 150 kg metal |
+| Control Center | 300 kg metal |
+| Robotics Facility | 300 kg metal |
+| Bar | 150 kg metal |
+| Multi-Dome | 250 kg metal |
+| Solar Panel | 100 kg metal |
+| Wind Turbine | 150 kg metal |
+| Power Collector | 100 kg metal |
+| Water Extractor | 100 kg metal |
+| Water Tank | 100 kg metal |
+| Mine | 150 kg metal |
+| Landing Pad | 300 kg metal |
+| Starport | 600 kg metal |
+| Radio Antenna | 100 kg metal |
+| Telescope | 150 kg metal |
+| Anti-Meteor Laser | 350 kg metal |
+| Lightning Rod | 100 kg metal |
+
+### Initial construction and operating rates
 
 Construction costs are paid in refined metal when a building is created. Operating rates are per building level per fictional hour and use integer units. Building condition scales production using the simulator's existing integer rule. These first recipes describe a neutral-weather baseline; the later weather phase will add deterministic storm modifiers.
 
