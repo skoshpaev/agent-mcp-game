@@ -47,6 +47,9 @@ The owner replaced the original eight-building, aggregate-population prototype r
 - `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction --env=test`: passed; migration `Version20261212211500` applied to the test database.
 - `docker compose exec -T php php bin/phpunit tests/Controller/McpApiTest.php`: passed; 1 test, 104 assertions, covering the MCP tool audit records and paginated REST response.
 - `docker compose exec -T php php bin/console doctrine:schema:validate --env=test`: passed; mappings and test database schema are in sync.
+- `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction`: passed; the additive audit-table migration was applied to the running local Colony Zero database without changing existing game records.
+- `docker compose exec -T nginx sh -ec 'wget -qO- http://127.0.0.1/api/v1/worlds/peaceful-start/colonies/outpost-7/agent-actions'`: passed; the live REST endpoint returned an empty paginated response because no MCP calls had been made after enabling the audit log.
+- The default database `doctrine:schema:validate` reports an existing schema mismatch. `doctrine:schema:update --dump-sql` attributes it to the separate `n8n` schema and proposes dropping its objects; those SQL statements were inspected but not applied. The isolated test database schema validates cleanly.
 - `docker compose exec -T php composer analyse`: passed; PHPStan reported no errors.
 - `docker compose exec -T php composer style:check`: passed; no files required formatting.
 - `npm run build --prefix frontend`: passed; Vite built the dashboard and image assets.
