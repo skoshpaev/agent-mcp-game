@@ -205,6 +205,14 @@ const CSS = `
     border-radius: 6px;
     font-size: 17px;
   }
+  input[type="password"] {
+    min-height: 42px;
+    padding: 10px 14px;
+    background: #0a121c;
+    border: 1px solid #2a4056;
+    color: #dce7f3;
+    border-radius: 6px;
+  }
   select {
     min-width: 180px;
   }
@@ -251,6 +259,29 @@ const CSS = `
         #101d30 55%,
         #101f36 100%
       );
+  }
+  .terminal-banner {
+    padding: 22px 26px;
+    margin-bottom: 24px;
+    border: 2px solid var(--green);
+    border-radius: 10px;
+    background: linear-gradient(110deg, #123028, #0d1d22);
+  }
+  .terminal-banner.defeat {
+    border-color: var(--red);
+    background: linear-gradient(110deg, #321d2a, #1b1721);
+  }
+  .terminal-banner h2 {
+    margin: 0;
+    color: var(--green);
+    font-size: 25px;
+  }
+  .terminal-banner.defeat h2 {
+    color: var(--red);
+  }
+  .terminal-banner p {
+    margin: 8px 0 0;
+    font-size: 18px;
   }
   .hero-content {
     position: relative;
@@ -1883,6 +1914,10 @@ export default function App() {
   const [historyError, setHistoryError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
   const [details, setDetails] = useState(null);
+  const [startDialogOpen, setStartDialogOpen] = useState(false);
+  const [operatorToken, setOperatorToken] = useState("");
+  const [startPending, setStartPending] = useState(false);
+  const [startError, setStartError] = useState("");
   const [loadedStatePath, setLoadedStatePath] = useState("");
   const [loadedHistoryPath, setLoadedHistoryPath] = useState("");
   const basePath =
@@ -2266,6 +2301,45 @@ export default function App() {
     world.name ??
     selectedWorld?.name ??
     humanize(worldKey || "Unknown world");
+  const terminalStatus = ["completed", "defeated"].includes(world.status)
+    ? world.status
+    : null;
+  async function startNewMission(event) {
+    event.preventDefault();
+    setStartPending(true);
+    setStartError("");
+    const suffix = globalThis.crypto?.randomUUID?.().replace(/-/g, "")
+      ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+    try {
+      const response = await fetch(`${API}/operator/missions`, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${operatorToken}`,
+        },
+        body: JSON.stringify({
+          scenario: "peaceful-start",
+          run_key: `web-${suffix.slice(0, 24)}`,
+        }),
+      });
+      const text = await response.text();
+      const data = text ? JSON.parse(text) : null;
+      if (!response.ok) {
+        throw new Error(data?.error?.message ?? `HTTP ${response.status}`);
+      }
+      setStartDialogOpen(false);
+      setOperatorToken("");
+      setWorldKey(data.world_key);
+      setColonyKey("");
+      setActiveTab("overview");
+      setRefreshKey((previous) => previous + 1);
+    } catch (error) {
+      setStartError(errorMessage(error));
+    } finally {
+      setStartPending(false);
+    }
+  }
   function renderOverview() {
     return (
       <>
@@ -2277,7 +2351,7 @@ export default function App() {
             </div>
             <h1>{colonyName}</h1>
             <div className="hero-description">
-              {worldName} / Colony operations center
+              {worldName} / {humanize(world.status ?? "running")} campaign
             </div>
             <div className="hero-meta">
               <span>
@@ -2541,9 +2615,9 @@ export default function App() {
           ))}
           <div className="sidebar-footer">
             <div className="cyan">
-              OBSERVATION MODE
+              OPERATOR CONSOLE
             </div>
-            <div>Read-only access</div>
+            <div>Mission restart requires operator access</div>
             <div>REST API v1</div>
             <div>Simulation time unaffected</div>
           </div>
@@ -2579,6 +2653,9 @@ export default function App() {
                   >
                     {item.name ??
                       humanize(getKey(item))}
+                    {item.status && item.status !== "running"
+                      ? ` — ${humanize(item.status)}`
+                      : ""}
                   </option>
                 ))}
               </select>
@@ -2639,6 +2716,15 @@ export default function App() {
                 ? "Synchronizing..."
                 : "↻ Refresh telemetry"}
             </button>
+            <button
+              className="button"
+              onClick={() => {
+                setStartError("");
+                setStartDialogOpen(true);
+              }}
+            >
+              Start new mission
+            </button>
           </div>
           {errors.length > 0 && (
             <div className="error" role="alert">
@@ -2649,6 +2735,23 @@ export default function App() {
                 </div>
               ))}
             </div>
+          )}
+          {terminalStatus && (
+            <section
+              className={`terminal-banner ${terminalStatus === "defeated" ? "defeat" : ""}`}
+              role="status"
+              aria-live="polite"
+            >
+              <h2>
+                {terminalStatus === "completed" ? "MISSION COMPLETE — VICTORY" : "MISSION FAILED — DEFEAT"}
+              </h2>
+              <p>
+                {terminalStatus === "completed"
+                  ? "A Starport was built. This campaign is complete."
+                  : "No colonists remain alive. This campaign is complete."}
+                {" "}Turn actions are closed. Start a new mission to play again.
+              </p>
+            </section>
           )}
           {renderContent()}
           <footer className="footer">
@@ -2664,6 +2767,52 @@ export default function App() {
           </footer>
         </main>
       </div>
+      {startDialogOpen && (
+        <div className="modal-backdrop">
+          <section
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="start-mission-title"
+          >
+            <div className="modal-header">
+              <h2 id="start-mission-title">Start a new mission?</h2>
+              <button
+                className="button small"
+                type="button"
+                onClick={() => {
+                  setStartDialogOpen(false);
+                  setOperatorToken("");
+                  setStartError("");
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+            <form className="modal-body" onSubmit={startNewMission}>
+              <p>This creates a fresh Peaceful Start campaign and keeps every existing save intact.</p>
+              <p>Enter the operator token. The agent command token does not authorize this action.</p>
+              <div className="field">
+                <label htmlFor="operator-token">Operator token</label>
+                <input
+                  id="operator-token"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={operatorToken}
+                  onChange={(event) => setOperatorToken(event.target.value)}
+                />
+              </div>
+              {startError && <div className="error" role="alert">{startError}</div>}
+              <div className="section-count" style={{ marginTop: 20 }}>
+                <button className="button primary" type="submit" disabled={startPending || !operatorToken}>
+                  {startPending ? "Starting mission…" : "Start fresh mission"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
       <DetailModal
         data={details}
         onClose={closeDetails}
