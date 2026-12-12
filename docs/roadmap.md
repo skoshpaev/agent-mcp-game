@@ -43,16 +43,18 @@ The owner replaced the original eight-building, aggregate-population prototype r
 - Credential-like argument keys are recursively removed, authorization headers are never stored, and MCP session identifiers are represented only by a short prefix of a SHA-256 hash.
 - Added `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/agent-actions` with bounded `limit` and exclusive `before_id` pagination. The selected colony view also includes unscoped setup calls. Simulation events remain in their own endpoint and dashboard tab.
 - Added an Agent Actions dashboard tab with human-readable intent and result, tool name, status, timestamp, details, and older-page loading.
+- Successful turn-call entries explicitly say the colony advanced one tick and show the resulting tick number. The Resources view plots saved resource quantities by tick and highlights the newest segment; it uses the latest 25 snapshots.
 - Scope limitation: MCP protocol discovery, prompt/resource reads, unknown tool names, and requests rejected by MCP schema validation before a tool method runs are not recorded. The audit log covers registered MCP tool invocations.
 - `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction --env=test`: passed; migration `Version20261212211500` applied to the test database.
-- `docker compose exec -T php php bin/phpunit tests/Controller/McpApiTest.php`: passed; 1 test, 104 assertions, covering the MCP tool audit records and paginated REST response.
+- `docker compose exec -T php php bin/phpunit tests/Controller/McpApiTest.php`: passed; 1 test, 105 assertions, covering MCP tool audit records, one-tick result text, and paginated REST response.
+- `docker compose exec -T php php bin/phpunit tests/Controller/ColonyApiTest.php tests/Integration/AdvanceTurnTest.php`: passed; 37 tests, 341 assertions. REST snapshots and end-of-turn snapshot persistence used by the chart were verified.
 - `docker compose exec -T php php bin/console doctrine:schema:validate --env=test`: passed; mappings and test database schema are in sync.
 - `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction`: passed; the additive audit-table migration was applied to the running local Colony Zero database without changing existing game records.
 - `docker compose exec -T nginx sh -ec 'wget -qO- http://127.0.0.1/api/v1/worlds/peaceful-start/colonies/outpost-7/agent-actions'`: passed; the live REST endpoint returned an empty paginated response because no MCP calls had been made after enabling the audit log.
 - The default database `doctrine:schema:validate` reports an existing schema mismatch. `doctrine:schema:update --dump-sql` attributes it to the separate `n8n` schema and proposes dropping its objects; those SQL statements were inspected but not applied. The isolated test database schema validates cleanly.
-- `docker compose exec -T php composer analyse`: passed; PHPStan reported no errors.
-- `docker compose exec -T php composer style:check`: passed; no files required formatting.
-- `npm run build --prefix frontend`: passed; Vite built the dashboard and image assets.
+- `docker compose exec -T php composer analyse`: passed after the one-tick result update; PHPStan reported no errors.
+- `docker compose exec -T php composer style:check`: passed after the one-tick result update; no files required formatting.
+- `npm run build --prefix frontend`: passed; Vite built the dashboard, tick trend chart, and image assets.
 - `git diff --check`: passed.
 - Next: continue with the earliest incomplete roadmap phase; no later game mechanics were added in this phase.
 

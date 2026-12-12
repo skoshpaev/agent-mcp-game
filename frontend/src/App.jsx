@@ -1381,28 +1381,141 @@ function ResourceCard({ resource, onDetails }) {
     </article>
   );
 }
-function Resources({ items, onDetails }) {
+function ResourceTrend({ resources, snapshots }) {
+  const [selectedKey, setSelectedKey] = useState("food");
+  const selectedResource = resources.find(
+    (resource) => String(resource.key) === selectedKey
+  ) ?? resources[0];
+  const resourceKey = selectedResource?.key;
+  const points = snapshots
+    .map((snapshot) => ({
+      tick: numeric(snapshot.tick),
+      quantity: numeric(snapshot.resources?.[resourceKey]?.quantity),
+    }))
+    .filter((point) => point.tick !== null && point.quantity !== null)
+    .sort((left, right) => left.tick - right.tick);
+
+  if (points.length === 0 || selectedResource === undefined) {
+    return <Empty>Resource history will appear after the first completed turn.</Empty>;
+  }
+
+  const chart = { left: 76, right: 860, top: 28, bottom: 218 };
+  const maximum = Math.max(1, ...points.map((point) => point.quantity));
+  const coordinates = points.map((point, index) => ({
+    ...point,
+    x: points.length === 1
+      ? (chart.left + chart.right) / 2
+      : chart.left + index * (chart.right - chart.left) / (points.length - 1),
+    y: chart.bottom - point.quantity * (chart.bottom - chart.top) / maximum,
+  }));
+  const path = coordinates
+    .map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`)
+    .join(" ");
+  const latest = coordinates[coordinates.length - 1];
+  const previous = coordinates.length > 1
+    ? coordinates[coordinates.length - 2]
+    : null;
+
   return (
-    <Section
-      title="Resource Inventory"
-      count={items.length}
-    >
-      {items.length === 0 ? (
-        <div className="panel">
-          <Empty>No resource telemetry available.</Empty>
-        </div>
-      ) : (
-        <div className="resource-grid">
-          {items.map((resource, index) => (
-            <ResourceCard
-              key={resource.key ?? index}
-              resource={resource}
-              onDetails={onDetails}
-            />
-          ))}
-        </div>
-      )}
-    </Section>
+    <div className="panel" style={{ padding: 18 }}>
+      <div className="toolbar" style={{ marginBottom: 8 }}>
+        <label className="field">
+          <span className="field-label">Resource</span>
+          <select
+            value={String(selectedResource.key)}
+            onChange={(event) => setSelectedKey(event.target.value)}
+          >
+            {resources.map((resource) => (
+              <option key={resource.key} value={String(resource.key)}>
+                {humanize(resource.name ?? resource.key)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="toolbar-spacer" />
+        <Badge tone="green">Latest tick #{latest.tick}</Badge>
+        <span className="muted">
+          {formatNumber(latest.quantity)} {selectedResource.unit ?? "units"}
+        </span>
+      </div>
+      <svg
+        viewBox="0 0 900 260"
+        role="img"
+        aria-label={`${humanize(resourceKey)} quantity by simulation tick`}
+        style={{ width: "100%", height: "auto", display: "block" }}
+      >
+        {[0, 0.5, 1].map((fraction) => {
+          const y = chart.bottom - fraction * (chart.bottom - chart.top);
+          return (
+            <g key={fraction}>
+              <line x1={chart.left} x2={chart.right} y1={y} y2={y} stroke="#213247" />
+              <text x={chart.left - 12} y={y + 5} fill="#74899f" fontSize="14" textAnchor="end">
+                {formatNumber(maximum * fraction)}
+              </text>
+            </g>
+          );
+        })}
+        <line x1={chart.left} x2={chart.right} y1={chart.bottom} y2={chart.bottom} stroke="#52677e" />
+        {coordinates.length > 1 && (
+          <path d={path} fill="none" stroke="#53d8f5" strokeWidth="3" strokeLinejoin="round" />
+        )}
+        {previous && (
+          <line
+            x1={previous.x}
+            y1={previous.y}
+            x2={latest.x}
+            y2={latest.y}
+            stroke="#f5bf62"
+            strokeWidth="5"
+            strokeLinecap="round"
+          />
+        )}
+        {coordinates.map((point) => (
+          <circle
+            key={point.tick}
+            cx={point.x}
+            cy={point.y}
+            r={point.tick === latest.tick ? 7 : 4}
+            fill={point.tick === latest.tick ? "#f5bf62" : "#53d8f5"}
+          >
+            <title>{`Tick ${point.tick}: ${formatNumber(point.quantity)}`}</title>
+          </circle>
+        ))}
+        <text x={chart.left} y="248" fill="#91a4b9" fontSize="14">
+          Tick #{coordinates[0].tick}
+        </text>
+        <text x={chart.right} y="248" fill="#91a4b9" fontSize="14" textAnchor="end">
+          Tick #{latest.tick}
+        </text>
+      </svg>
+      <div className="event-meta">Each point is a saved end-of-turn snapshot; the latest tick segment is highlighted.</div>
+    </div>
+  );
+}
+function Resources({ items, snapshots, onDetails }) {
+  return (
+    <>
+      <Section title="Resource Trend by Tick">
+        <ResourceTrend resources={items} snapshots={snapshots} />
+      </Section>
+      <Section title="Resource Inventory" count={items.length}>
+        {items.length === 0 ? (
+          <div className="panel">
+            <Empty>No resource telemetry available.</Empty>
+          </div>
+        ) : (
+          <div className="resource-grid">
+            {items.map((resource, index) => (
+              <ResourceCard
+                key={resource.key ?? index}
+                resource={resource}
+                onDetails={onDetails}
+              />
+            ))}
+          </div>
+        )}
+      </Section>
+    </>
   );
 }
 function Colonists({ items, onDetails }) {
@@ -2577,6 +2690,7 @@ export default function App() {
         return (
           <Resources
             items={resources}
+            snapshots={currentSnapshots}
             onDetails={setDetails}
           />
         );
