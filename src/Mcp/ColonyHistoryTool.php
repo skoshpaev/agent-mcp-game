@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Mcp;
 
 use App\Application\Query\ColonyReadService;
+use App\Application\AgentActivity\AgentActionRecorder;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\ToolAnnotations;
 
 final class ColonyHistoryTool
 {
-    public function __construct(private readonly ColonyReadService $reader)
+    public function __construct(private readonly ColonyReadService $reader, private readonly AgentActionRecorder $actions)
     {
     }
 
@@ -32,6 +33,6 @@ final class ColonyHistoryTool
         #[Schema(description: 'Return snapshots with a tick lower than this value.', minimum: 1)]
         ?int $before_tick = null,
     ): array {
-        return $this->reader->snapshots($world_key, $colony_key, $limit, $before_tick);
+        return $this->actions->record('get_colony_history', ['world_key' => $world_key, 'colony_key' => $colony_key, 'limit' => $limit, 'before_tick' => $before_tick], fn (): array => $this->reader->snapshots($world_key, $colony_key, $limit, $before_tick));
     }
 }

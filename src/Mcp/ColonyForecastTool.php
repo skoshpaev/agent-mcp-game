@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mcp;
 
 use App\Application\Query\ColonyForecastService;
+use App\Application\AgentActivity\AgentActionRecorder;
 use App\Application\Turn\TurnException\ColonyNotFound;
 use App\Application\Turn\TurnException\WorldNotFound;
 use InvalidArgumentException;
@@ -15,7 +16,7 @@ use Mcp\Schema\ToolAnnotations;
 
 final class ColonyForecastTool
 {
-    public function __construct(private readonly ColonyForecastService $forecasts)
+    public function __construct(private readonly ColonyForecastService $forecasts, private readonly AgentActionRecorder $actions)
     {
     }
 
@@ -35,10 +36,12 @@ final class ColonyForecastTool
         #[Schema(description: 'Integer food points proposed for the canteen.', minimum: 0)]
         int $food_to_canteen,
     ): array {
-        try {
-            return $this->forecasts->nextTurn($world_key, $colony_key, $food_to_canteen);
-        } catch (InvalidArgumentException|ColonyNotFound|WorldNotFound $exception) {
-            throw new ToolCallException($exception->getMessage(), previous: $exception);
-        }
+        return $this->actions->record('forecast_colony_turn', ['world_key' => $world_key, 'colony_key' => $colony_key, 'food_to_canteen' => $food_to_canteen], function () use ($world_key, $colony_key, $food_to_canteen): array {
+            try {
+                return $this->forecasts->nextTurn($world_key, $colony_key, $food_to_canteen);
+            } catch (InvalidArgumentException|ColonyNotFound|WorldNotFound $exception) {
+                throw new ToolCallException($exception->getMessage(), previous: $exception);
+            }
+        });
     }
 }

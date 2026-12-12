@@ -10,6 +10,7 @@ The API is rooted at `/api/v1`. Observation calls read current state, events, an
 | `GET /api/v1/worlds/{worldKey}/colonies` | List colonies in a world in key order. |
 | `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}` | Read the current world (including `environment.storm_active`), colony, inventory, and buildings. |
 | `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/events` | Read recent simulation events. |
+| `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/agent-actions` | Read recent MCP tool calls, including human-readable intent, outcome, and status. |
 | `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/snapshots` | Read historical colony snapshots. |
 | `POST /api/v1/worlds/{worldKey}/colonies/{colonyKey}/turns` | Submit one authorized management plan and resolve one turn. |
 | `POST /api/v1/operator/missions` | Start a fresh isolated mission using operator authorization. |
@@ -45,9 +46,14 @@ All list and history endpoints accept `limit`, defaulting to 25 and capped at 10
 
 - Worlds and colonies use `after` with the last returned key, for example `?limit=25&after=peaceful-start`. URL-encode keys that contain reserved characters.
 - Events use exclusive `before_id`, for example `?limit=25&before_id=81`.
+- Agent actions use exclusive `before_id`, for example `?limit=25&before_id=81`.
 - Snapshots use exclusive `before_tick`, for example `?limit=25&before_tick=20`.
 
 Continue while `has_more` is true, passing the returned `next_cursor` to the same endpoint. Cursors are exclusive, so pages do not repeat the last item.
+
+## Agent action log
+
+The agent action endpoint records calls to the seven registered MCP tools, including read-only observations, forecasts, successful turn submissions, and rejected turn submissions. A record is created before the tool runs and then marked `succeeded` or `failed`; an interrupted request can therefore remain `started`. The colony view includes its own tool calls and unscoped setup calls such as listing worlds and colonies. Each item includes a readable intent description, sanitized tool arguments, result or error summary, timestamps, and an optional short hash of the MCP session identifier. Authorization headers and credential-like arguments are never stored. MCP protocol discovery, resource and prompt reads, unknown tool names, and calls rejected by schema validation before a tool runs are outside this tool-call log. Simulation events remain available separately at `/events`.
 
 ## Submit a turn
 

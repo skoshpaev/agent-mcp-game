@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Mcp;
 
 use App\Application\Query\ColonyReadService;
+use App\Application\AgentActivity\AgentActionRecorder;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\ToolAnnotations;
 
 final class ListWorldsTool
 {
-    public function __construct(private readonly ColonyReadService $reader)
+    public function __construct(private readonly ColonyReadService $reader, private readonly AgentActionRecorder $actions)
     {
     }
 
@@ -28,6 +29,6 @@ final class ListWorldsTool
         #[Schema(description: 'Return worlds after this stable key.', minLength: 1, maxLength: 64)]
         ?string $after_key = null,
     ): array {
-        return $this->reader->worlds($limit, $after_key);
+        return $this->actions->record('list_worlds', ['limit' => $limit, 'after_key' => $after_key], fn (): array => $this->reader->worlds($limit, $after_key));
     }
 }

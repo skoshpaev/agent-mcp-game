@@ -265,6 +265,22 @@ final class McpApiTest extends WebTestCase
         ]));
         self::assertSame(1, $history['items'][0]['tick']);
         self::assertSame(1, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+
+        self::assertSame(7, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM agent_action_logs WHERE world_key = 'peaceful-start' AND colony_key = 'outpost-7'"));
+        self::assertSame(9, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM agent_action_logs'));
+        self::assertSame(1, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM agent_action_logs WHERE tool_name = 'advance_colony_turn' AND status = 'failed'"));
+        self::assertSame(2, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM agent_action_logs WHERE tool_name = 'advance_colony_turn' AND status = 'succeeded'"));
+
+        $this->client->request('GET', '/api/v1/worlds/peaceful-start/colonies/outpost-7/agent-actions?limit=2');
+        self::assertResponseIsSuccessful();
+        $actions = json_decode((string) $this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertCount(2, $actions['items']);
+        self::assertTrue($actions['page']['has_more']);
+        self::assertSame('get_colony_history', $actions['items'][0]['tool']);
+        self::assertStringContainsString('Read turn history', $actions['items'][0]['description']);
+        self::assertNotEmpty($actions['items'][0]['result_description']);
+        self::assertMatchesRegularExpression('/^[a-f0-9]{12}$/', $actions['items'][0]['client_session']);
+        self::assertStringNotContainsString('authorization', json_encode($actions, JSON_THROW_ON_ERROR));
     }
 
     /**

@@ -74,8 +74,9 @@ One accepted turn uses a PostgreSQL transaction and a world row lock. The engine
 
 ## State ownership
 
-- PostgreSQL stores worlds, colonies, individual colonists, stocks, buildings, events, snapshots, command history, and idempotency results.
+- PostgreSQL stores worlds, colonies, individual colonists, stocks, buildings, simulation events, snapshots, turn commands, idempotency results, and MCP agent action audit records.
 - Read projections and analytics are derived from PostgreSQL. The MVP does not need a second state store or cache.
+- Each registered MCP tool call writes a sanitized audit entry before execution, then records its success or failure. This activity log is distinct from simulation events, which describe in-world outcomes.
 
 ## Initial colony seed
 

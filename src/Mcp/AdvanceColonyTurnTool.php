@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mcp;
 
 use App\Application\Turn\AdvanceTurn;
+use App\Application\AgentActivity\AgentActionRecorder;
 use App\Application\Turn\TurnException\ColonyNotFound;
 use App\Application\Turn\TurnException\IdempotencyConflict;
 use App\Application\Turn\TurnException\WorldNotFound;
@@ -25,6 +26,7 @@ final class AdvanceColonyTurnTool
         private readonly AdvanceTurn $turns,
         private readonly CommandTokenVerifier $commandTokens,
         private readonly RequestStack $requests,
+        private readonly AgentActionRecorder $actions,
     ) {
     }
 
@@ -104,23 +106,32 @@ final class AdvanceColonyTurnTool
         ])]
         array $buildings = [],
     ): array {
-        $authorization = $this->requests->getCurrentRequest()?->headers->get('Authorization');
+        return $this->actions->record('advance_colony_turn', [
+            'world_key' => $world_key,
+            'colony_key' => $colony_key,
+            'expected_version' => $expected_version,
+            'idempotency_key' => $idempotency_key,
+            'food_to_canteen' => $food_to_canteen,
+            'buildings' => $buildings,
+        ], function () use ($world_key, $colony_key, $expected_version, $idempotency_key, $food_to_canteen, $buildings): array {
+            $authorization = $this->requests->getCurrentRequest()?->headers->get('Authorization');
 
-        if (!$this->commandTokens->isAuthorized($authorization)) {
-            throw new ToolCallException('A valid bearer token is required to advance a colony turn.');
-        }
+            if (!$this->commandTokens->isAuthorized($authorization)) {
+                throw new ToolCallException('A valid bearer token is required to advance a colony turn.');
+            }
 
-        try {
-            $plan = TurnPlanFactory::fromArray([
-                'food_to_canteen' => $food_to_canteen,
-                'buildings' => $buildings,
-            ]);
+            try {
+                $plan = TurnPlanFactory::fromArray([
+                    'food_to_canteen' => $food_to_canteen,
+                    'buildings' => $buildings,
+                ]);
 
-            return $this->turns
-                ->advance($world_key, $colony_key, $expected_version, $idempotency_key, $plan)
-                ->toArray();
-        } catch (InvalidArgumentException|ColonyNotFound|IdempotencyConflict|WorldNotFound|WorldNotRunning|WorldVersionConflict $exception) {
-            throw new ToolCallException($exception->getMessage(), previous: $exception);
-        }
+                return $this->turns
+                    ->advance($world_key, $colony_key, $expected_version, $idempotency_key, $plan)
+                    ->toArray();
+            } catch (InvalidArgumentException|ColonyNotFound|IdempotencyConflict|WorldNotFound|WorldNotRunning|WorldVersionConflict $exception) {
+                throw new ToolCallException($exception->getMessage(), previous: $exception);
+            }
+        });
     }
 }

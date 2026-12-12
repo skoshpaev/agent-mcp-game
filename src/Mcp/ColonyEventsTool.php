@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Mcp;
 
 use App\Application\Query\ColonyReadService;
+use App\Application\AgentActivity\AgentActionRecorder;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\ToolAnnotations;
 
 final class ColonyEventsTool
 {
-    public function __construct(private readonly ColonyReadService $reader)
+    public function __construct(private readonly ColonyReadService $reader, private readonly AgentActionRecorder $actions)
     {
     }
 
@@ -32,6 +33,6 @@ final class ColonyEventsTool
         #[Schema(description: 'Return events with an id lower than this value.', minimum: 1)]
         ?int $before_id = null,
     ): array {
-        return $this->reader->events($world_key, $colony_key, $limit, $before_id);
+        return $this->actions->record('get_colony_events', ['world_key' => $world_key, 'colony_key' => $colony_key, 'limit' => $limit, 'before_id' => $before_id], fn (): array => $this->reader->events($world_key, $colony_key, $limit, $before_id));
     }
 }
