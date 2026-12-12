@@ -154,26 +154,28 @@ The required refined metal is removed from stock when a building is created. Ope
 | Water Extractor | 100 kg metal | Consumes 15 energy and produces 40 deciliters of water per hour. |
 | Water Tank | 100 kg metal | Adds 2,500 deciliters of water capacity per level. |
 | Storage | 200 kg metal | Adds 1,000 capacity units per level to each listed resource stock. |
-| Canteen | 150 kg metal | Consumes 10 energy per hour. |
+| Canteen | 150 kg metal | Consumes 10 energy per hour; provides water and allocated food service while powered and staffed. |
 | Bio-Dome | 150 kg metal | Consumes 30 energy and 20 deciliters of water; produces 150 food points, 20 kg vegetables, 20 kg grain, and 10 kg starch per hour. |
-| Dorm | 150 kg metal | Consumes 5 energy per hour. |
-| Cabin | 100 kg metal | Consumes 5 energy per hour. |
-| Sick Bay | 150 kg metal | Consumes 15 energy per hour. Medical treatment is Phase 21 behavior. |
+| Dorm | 150 kg metal | Consumes 5 energy per hour; restores 1 psychological-condition point per level. |
+| Cabin | 100 kg metal | Consumes 5 energy per hour; restores 2 psychological-condition points per level. |
+| Sick Bay | 150 kg metal | Consumes 15 energy per hour; treats one living colonist per level with a medical kit, restoring 10 health. |
 | Processing Plant | 250 kg metal | Consumes 20 energy, 4 kg iron ore, and 3 kg starch; produces 4 kg refined metal and 3 kg bioplastic per hour. |
 | Factory | 300 kg metal | Consumes 30 energy, 4 kg refined metal, and 2 kg bioplastic; produces 2 spare parts, 2 semiconductors, and 1 weapon per hour. |
 | Lab | 150 kg metal | Consumes 15 energy and 2 kg medicinal plants; produces 4 kg artificial meat and 1 medical kit per hour. |
 | Control Center | 300 kg metal | Consumes 20 energy per hour. Hazard monitoring and control is Phase 22 behavior. |
 | Robotics Facility | 300 kg metal | Consumes 15 energy and 2 kg refined metal; produces 1 robot per hour. |
-| Bar | 150 kg metal | Consumes 10 energy per hour. Morale effects are Phase 21 behavior. |
-| Multi-Dome | 250 kg metal | Consumes 40 energy per hour. Health and morale effects are Phase 21 behavior. |
+| Bar | 150 kg metal | Consumes 10 energy per hour; restores 3 psychological-condition points per level. |
+| Multi-Dome | 250 kg metal | Consumes 40 energy per hour; restores 4 psychological-condition and 1 health point per level. |
 | Mine | 150 kg metal | Consumes 20 energy; produces 10 kg iron ore per hour. |
-| Radio Antenna | 100 kg metal | Consumes 10 energy per hour. Colonist arrival effects are Phase 21 behavior. |
+| Radio Antenna | 100 kg metal | Consumes 10 energy per hour. It does not yet trigger colonist arrivals; recruitment is not implemented. |
 | Telescope | 150 kg metal | Consumes 10 energy per hour. Forecast effects are Phase 22 behavior. |
 | Anti-Meteor Laser | 350 kg metal | Consumes 25 energy per hour. Interception effects are Phase 22 behavior. |
 
 ### Staffing requirements
 
 The engine assigns workers at the start of each turn in building priority order, then building-key order. Each living colonist may take one job per turn. Every staffed building level requires one colonist with the listed profession; Mine accepts either a Worker or a Roboticist per level. Partially staffed buildings operate only their staffed levels; unstaffed levels use no power and produce nothing. Assignments and unstaffed building keys are included in turn and forecast results. Automated structures and accommodations do not require staff.
+
+Powered service buildings affect the whole colony because the headless simulation has no room placement or resident assignments. A powered, staffed Canteen is required to access drinking water and any food allocation; it also restores 1 psychological-condition point per level. Dorms restore 1 psychological-condition point per level, Cabins 2, Bars 3, and Multi-Domes 4. A Multi-Dome also restores 1 health per level. Each powered, staffed Sick Bay can treat one living injured colonist per level each turn, chosen by lowest health then key; each patient uses one medical kit and regains 10 health. A kit produced by the Lab during the current turn is not available for treatment until the next turn. Services cannot revive a deceased colonist.
 
 | Building | Staff per level |
 | --- | --- |
@@ -205,7 +207,7 @@ Each stock retains its scenario-defined base capacity. Storage buildings add a d
 | Water Tank | `water` | 2,500 deciliters |
 | Storage | `food`, `metals`, `vegetables`, `grain`, `artificial_meat`, `starch`, `iron_ore`, `bioplastic`, `spare_parts`, `semiconductors`, `weapons`, `medicinal_plants`, `medical_kits`, `robots` | 1,000 units for each stock |
 
-Solar output is zero from 18:00 through 05:59. Each world stores its star distance in milli-AU (1,000 milli-AU = 1 AU); output is calculated with integer inverse-square scaling and truncated down. Storage capacity is implemented independently from future spoilage protection. There is no currency, market, exchange, trade, trader, or cargo-loading system.
+Solar output is zero from 18:00 through 05:59. Each world stores its star distance in milli-AU (1,000 milli-AU = 1 AU); output is calculated with integer inverse-square scaling and truncated down. Every 24 turns, unprotected food, vegetables, grain, artificial meat, and medicinal plants lose 1%, rounded up to at least one unit when stock remains. A Storage building prevents spoilage for all stocks even while disabled or damaged. There is no currency, market, exchange, trade, trader, or cargo-loading system.
 
 Production chains are server-owned. In particular:
 
@@ -237,4 +239,4 @@ Only validated commands can mutate state. A failed action rolls back completely.
 
 ## Implementation status
 
-This ruleset supersedes the original eight-building, aggregate-population prototype. Phase 19 persists individual colonist profiles. Phase 20 provides all 28 Planetbase building identifiers, documented resource requirements and baseline recipes, shared REST/MCP construction, building-based capacity, and a deterministic solar cycle. Phase 21 resolves individual oxygen, water, and food needs, health and psychological changes, deaths, defeat, Starport victory, and terminal-world rejection. Profession staffing, building services, medical recovery, and spoilage remain in progress. Storm and defense effects belong to Phase 22. There is no currency or trade system.
+This ruleset supersedes the original eight-building, aggregate-population prototype. Phase 19 persists individual colonist profiles. Phase 20 provides all 28 Planetbase building identifiers, documented resource requirements and baseline recipes, shared REST/MCP construction, building-based capacity, and a deterministic solar cycle. Phase 21 resolves individual needs, profession staffing, health and psychological changes, building service effects, medical treatment, spoilage, deaths, defeat, Starport victory, and terminal-world rejection. Storm and defense effects belong to Phase 22. There is no currency or trade system.
