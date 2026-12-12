@@ -2,6 +2,7 @@
 .env.*
 !.env.example
 /vendor/
+/.idea/
 /frontend/node_modules/
 /frontend/dist/
 /var/
