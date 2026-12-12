@@ -31,7 +31,7 @@ The owner replaced the original eight-building, aggregate-population prototype r
 | 18. Building maintenance | Complete | Deterministic wear and resource-costed repairs persist through turns and are available to REST, MCP, and Console clients. |
 | 19. Individual colonist records | Complete | Persist and expose each colonist's profile, backstory, profession, health, and psychological condition. |
 | 20. Planetbase building catalogue | Complete | All 28 requested structures have resource requirements and recipes, shared REST/MCP construction, and a deterministic day/night and star-distance model for solar panels. Trade is excluded. |
-| 21. Survival and campaign outcomes | Planned | Simulate individual needs, health, psychological changes, deaths, defeat when all colonists die, and victory on Starport construction. |
+| 21. Survival and campaign outcomes | In progress | Individual survival, persisted deaths, defeat, Starport victory, and terminal-world rejection are implemented; staffing, services, and spoilage remain. |
 | 22. Weather, hazards, and alerts | Planned | Add storm power modifiers, meteorite damage without casualties, protective systems, forecasts, and transition alerts. |
 
 ## Read-only Command Center — 2026-12-11
@@ -662,6 +662,12 @@ Replace the prototype's eight building types with the 16 base modules and 12 ext
 ## Phase 21 — Survival and campaign outcomes
 
 Move from a population scalar to per-colonist needs, profession staffing, health and psychological transitions. Implement death from documented non-meteorite causes, a defeat state when the final colonist dies, and a victory state when the Starport is constructed. Terminal worlds reject further mutating actions. Persist all state transitions atomically and test idempotent retries.
+
+- Status: in progress; living colonists now consume individual oxygen, water, and food shares each turn. Shortages apply deterministic health and psychological-condition changes, death is recorded at zero health, and the population and morale projections follow living colonists.
+- Progress: added documented per-turn need and deprivation values to `docs/game-design.md`; shortages are allocated evenly with tick-rotating remainders. Persisted colonist health and psychological condition update in the same transaction as stocks, events, and snapshots.
+- Progress: worlds now persist `defeated` as a terminal status. Starport construction completes the campaign; all colonists dying defeats it. Terminal worlds reject new actions, with Starport victory taking precedence when both outcomes occur on one turn.
+- Verification: `docker compose exec -T php php bin/console doctrine:migrations:execute 'DoctrineMigrations\\Version20261212193000' --down --no-interaction --env=test`, `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction --env=test`, and `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction`: passed. `docker compose exec -T php php bin/console doctrine:schema:validate --env=test`: mappings and schema passed. `docker compose exec -T php php bin/phpunit`: passed, 84 tests and 864 assertions. `docker compose exec -T php composer analyse`: passed with no errors. `docker compose exec -T php composer style:check`: 0 of 108 files needed changes. `git diff --check`: passed.
+- Remaining: profession-based building staffing; canteen, growing, medical, and recreation effects; perishable-stock spoilage; full phase verification.
 
 ## Phase 22 — Weather, hazards, and alerts
 

@@ -20,13 +20,21 @@ The simulation is deterministic. PostgreSQL stores the authoritative world, colo
 
 A new `Peaceful Start` save begins with 12 colonists and no buildings. The colony has 1,800 oxygen units, 3,000 deciliters of water, 8,640 food points, 1,000 energy units, and 600 kilograms of refined metal. Other resource stocks start empty.
 
-At the current prototype food rate of 10 points per colonist per turn, 8,640 food points cover 72 turns for 12 colonists when the full demand is allocated. A turn is one fictional hour. This is a stock estimate, not yet a survival guarantee: food still uses the prototype allocation rule, and individual hunger, health loss, death, and defeat are Phase 21 work. Existing seeded saves are preserved; the empty state applies to newly created worlds.
+At 10 points per colonist per turn, 8,640 food points cover 72 turns for 12 colonists if the full demand is allocated. A turn is one fictional hour. Existing seeded saves are preserved; the empty state applies to newly created worlds.
 
 ## Colonists
 
 Each colonist is an independently persisted character with a stable identity, profile, backstory, profession, physical health, and psychological condition/status. Health and psychological condition use bounded integer values from 0 to 100. Condition 60–100 is `stable`, 30–59 is `strained`, and 0–29 is `critical`; health zero overrides the psychological category with `deceased`. Death is terminal for that character. Population shown in observations is derived from living colonists, not independently edited by an agent.
 
-Professions determine which production and service jobs a colonist can staff. The first supported job families are workers, biologists, engineers, medics, guards, and roboticists. Staffing, individual needs, health changes, psychological status transitions, and death rules are introduced in later roadmap phases; the agent cannot set any of these values directly.
+Professions determine which production and service jobs a colonist can staff. The first supported job families are workers, biologists, engineers, medics, guards, and roboticists. The agent cannot set health or psychological condition directly.
+
+### Individual survival
+
+Each living colonist needs 1 oxygen unit, 1 deciliter of water, and 10 food points per turn. The agent's `food_to_canteen` allocation caps food served for that turn. Available oxygen, water, and allocated food are shared evenly; any remainder rotates by tick and colonist key so a fixed individual is not always shorted first.
+
+Missing oxygen costs 50 health and 20 psychological-condition points in that turn. Missing water costs 15 health and 5 psychological-condition points. Each missing food point costs 1 health for every 2 missing points, rounded up; any food deficit also costs 5 psychological-condition points. A colonist with all three needs met regains 1 psychological-condition point. Health and psychological condition never fall below zero. A colonist dies at zero health and remains in the colony record. Death events are recorded. Colony morale is the integer average psychological condition among living colonists, or zero when none remain.
+
+The campaign is defeated when no colonists remain alive. Constructing a Starport wins the campaign. Starport victory takes precedence if it is constructed on the same turn the final colonist dies. A terminal world rejects further turn commands.
 
 ## Buildings
 
@@ -229,4 +237,4 @@ Only validated commands can mutate state. A failed action rolls back completely.
 
 ## Implementation status
 
-This ruleset supersedes the original eight-building, aggregate-population prototype. Existing code and completed roadmap phases remain historical evidence of the prototype; they do not imply that individual survival rules or campaign outcomes are implemented. Phase 19 now persists individual colonist profiles. Phase 20 provides all 28 Planetbase building identifiers, documented resource requirements and baseline recipes, shared REST/MCP construction, building-based capacity, and a deterministic solar cycle. Staffing and colonist-service effects belong to Phase 21; storm and defense effects belong to Phase 22. Storage spoilage protection is not simulated. There is no currency or trade system.
+This ruleset supersedes the original eight-building, aggregate-population prototype. Phase 19 persists individual colonist profiles. Phase 20 provides all 28 Planetbase building identifiers, documented resource requirements and baseline recipes, shared REST/MCP construction, building-based capacity, and a deterministic solar cycle. Phase 21 resolves individual oxygen, water, and food needs, health and psychological changes, deaths, defeat, Starport victory, and terminal-world rejection. Profession staffing, building services, medical recovery, and spoilage remain in progress. Storm and defense effects belong to Phase 22. There is no currency or trade system.
