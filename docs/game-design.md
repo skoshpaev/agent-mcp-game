@@ -107,8 +107,20 @@ Construction costs are paid in refined metal when a building is created. Operati
 | Wind Turbine | 150 kg metal | Generates 80 energy per hour in neutral weather. |
 | Power Collector | 100 kg metal | Charges or discharges up to 100 energy per hour; it does not create energy. |
 | Water Extractor | 100 kg metal | Consumes 15 energy and produces 40 deciliters of water per hour. |
+| Water Tank | 100 kg metal | Adds 2,500 deciliters of water capacity per level. |
+| Storage | 200 kg metal | Adds 1,000 capacity units per level to each listed cargo stock. |
 
-Solar Panel operation is deferred until a deterministic day/night and star-distance model can represent daylight-only output. Water Tank operation is deferred until storage capacity can be attributed to buildings instead of only to the colony-wide resource stock. Neither structure is enabled by this first operating slice.
+### Building-based storage capacity
+
+Each stock retains its scenario-defined base capacity. Storage buildings add a deterministic per-level capacity to the relevant stock; the increments are independent per resource, not one shared pool, because stock units differ. A damaged or disabled storage building still occupies space and keeps its capacity until it is removed; damage and disabling do not destroy structures.
+
+| Building | Stock receiving added capacity | Capacity per level |
+| --- | --- | ---: |
+| Power Collector | `energy` | 1,000 energy units |
+| Water Tank | `water` | 2,500 deciliters |
+| Storage | `food`, `metals`, `vegetables`, `grain`, `artificial_meat`, `starch`, `iron_ore`, `bioplastic`, `spare_parts`, `semiconductors`, `weapons`, `medicinal_plants`, `medical_kits`, `robots` | 1,000 units for each stock |
+
+Solar Panel operation is deferred until a deterministic day/night and star-distance model can represent daylight-only output. Storage capacity is implemented independently from future spoilage protection and cargo-loading behavior; the current project has no spoilage or trading simulation.
 
 Production chains are server-owned. In particular:
 
