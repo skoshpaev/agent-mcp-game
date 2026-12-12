@@ -60,6 +60,16 @@ final class BuildingRecipeTest extends TestCase
         self::assertSame([ResourceType::OXYGEN->value => 20], $recipe->outputs);
     }
 
+    public function testFactoryProducesOnlySparePartsAndSemiconductors(): void
+    {
+        $recipe = (new BuildingRecipeBook())->for(BuildingType::FACTORY);
+
+        self::assertSame(
+            [ResourceType::SPARE_PARTS->value => 2, ResourceType::SEMICONDUCTORS->value => 2],
+            $recipe->outputs,
+        );
+    }
+
     public function testEveryBuildingTypeHasARecipe(): void
     {
         $recipes = new BuildingRecipeBook();

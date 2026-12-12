@@ -71,9 +71,9 @@ final class InitialColonistRoster
         [
             'key' => 'noah-patel',
             'name' => 'Noah Patel',
-            'profile' => 'Patient roboticist who builds dependable machines and documents every repair.',
-            'backstory' => 'Noah maintained autonomous cargo vehicles in Antarctic field camps and joined to develop the colony robotics workshop.',
-            'profession' => ColonistProfession::ROBOTICIST,
+            'profile' => 'Patient engineer who builds dependable machinery and documents every repair.',
+            'backstory' => 'Noah maintained cargo vehicles in Antarctic field camps and joined to keep the colony equipment reliable.',
+            'profession' => ColonistProfession::ENGINEER,
             'psychologicalCondition' => 71,
         ],
         [
@@ -103,9 +103,9 @@ final class InitialColonistRoster
         [
             'key' => 'mira-sato',
             'name' => 'Mira Sato',
-            'profile' => 'Creative roboticist who can improvise repairs when standard parts are unavailable.',
-            'backstory' => 'Mira built autonomous inspection rovers for a lunar test site and hopes to expand their use on a living colony.',
-            'profession' => ColonistProfession::ROBOTICIST,
+            'profile' => 'Creative engineer who can improvise repairs when standard parts are unavailable.',
+            'backstory' => 'Mira maintained mining equipment for a lunar test site and enjoys solving mechanical problems under pressure.',
+            'profession' => ColonistProfession::ENGINEER,
             'psychologicalCondition' => 77,
         ],
     ];

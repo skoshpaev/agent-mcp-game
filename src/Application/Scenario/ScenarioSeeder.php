@@ -30,10 +30,8 @@ final class ScenarioSeeder
         'bioplastic' => 5000,
         'spare_parts' => 5000,
         'semiconductors' => 5000,
-        'weapons' => 5000,
         'medicinal_plants' => 5000,
         'medical_kits' => 5000,
-        'robots' => 5000,
     ];
 
     private const BUILDINGS = [

@@ -11,5 +11,4 @@ enum ColonistProfession: string
     case ENGINEER = 'engineer';
     case MEDIC = 'medic';
     case GUARD = 'guard';
-    case ROBOTICIST = 'roboticist';
 }

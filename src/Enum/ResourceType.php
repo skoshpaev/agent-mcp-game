@@ -19,8 +19,6 @@ enum ResourceType: string
     case BIOPLASTIC = 'bioplastic';
     case SPARE_PARTS = 'spare_parts';
     case SEMICONDUCTORS = 'semiconductors';
-    case WEAPONS = 'weapons';
     case MEDICINAL_PLANTS = 'medicinal_plants';
     case MEDICAL_KITS = 'medical_kits';
-    case ROBOTS = 'robots';
 }

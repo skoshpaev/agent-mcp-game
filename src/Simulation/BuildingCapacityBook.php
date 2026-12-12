@@ -21,10 +21,8 @@ final class BuildingCapacityBook
         ResourceType::BIOPLASTIC,
         ResourceType::SPARE_PARTS,
         ResourceType::SEMICONDUCTORS,
-        ResourceType::WEAPONS,
         ResourceType::MEDICINAL_PLANTS,
         ResourceType::MEDICAL_KITS,
-        ResourceType::ROBOTS,
     ];
 
     /**

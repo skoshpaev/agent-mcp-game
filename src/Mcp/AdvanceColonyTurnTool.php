@@ -80,7 +80,6 @@ final class AdvanceColonyTurnTool
                         'factory',
                         'lab',
                         'control_center',
-                        'robotics_facility',
                         'bar',
                         'multi_dome',
                         'solar_panel',

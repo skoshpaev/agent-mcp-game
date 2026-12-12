@@ -110,10 +110,8 @@ final class ScenarioCatalog
             ResourceType::BIOPLASTIC->value => 0,
             ResourceType::SPARE_PARTS->value => 0,
             ResourceType::SEMICONDUCTORS->value => 0,
-            ResourceType::WEAPONS->value => 0,
             ResourceType::MEDICINAL_PLANTS->value => 0,
             ResourceType::MEDICAL_KITS->value => 0,
-            ResourceType::ROBOTS->value => 0,
         ];
     }
 

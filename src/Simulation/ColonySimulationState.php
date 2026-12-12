@@ -99,11 +99,11 @@ final readonly class ColonySimulationState
                 ColonistProfession::ENGINEER,
                 ColonistProfession::GUARD,
                 ColonistProfession::BIOLOGIST,
-                ColonistProfession::ROBOTICIST,
+                ColonistProfession::WORKER,
                 ColonistProfession::WORKER,
                 ColonistProfession::MEDIC,
                 ColonistProfession::GUARD,
-                ColonistProfession::ROBOTICIST,
+                ColonistProfession::ENGINEER,
             ];
 
             for ($index = 1; $index <= $population; ++$index) {

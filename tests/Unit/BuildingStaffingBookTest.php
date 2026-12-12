@@ -25,16 +25,15 @@ final class BuildingStaffingBookTest extends TestCase
             [
                 new ColonistState('engineer-alpha', ColonistProfession::ENGINEER, 100, 75),
                 new ColonistState('worker-alpha', ColonistProfession::WORKER, 100, 75),
-                new ColonistState('roboticist-alpha', ColonistProfession::ROBOTICIST, 100, 75),
             ],
         );
 
         self::assertSame(1, $assignments->staffedLevels['generator-alpha']);
         self::assertSame(1, $assignments->staffedLevels['canteen-alpha']);
-        self::assertSame(1, $assignments->staffedLevels['mine-alpha']);
+        self::assertSame(0, $assignments->staffedLevels['mine-alpha']);
         self::assertSame(['engineer-alpha'], $assignments->assignments['generator-alpha']);
         self::assertSame(['worker-alpha'], $assignments->assignments['canteen-alpha']);
-        self::assertSame(['roboticist-alpha'], $assignments->assignments['mine-alpha']);
-        self::assertSame(['generator-alpha'], $assignments->unstaffedBuildingKeys);
+        self::assertSame([], $assignments->assignments['mine-alpha']);
+        self::assertSame(['generator-alpha', 'mine-alpha'], $assignments->unstaffedBuildingKeys);
     }
 }

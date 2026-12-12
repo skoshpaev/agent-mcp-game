@@ -515,10 +515,8 @@ final class DeterministicTurnSimulatorTest extends TestCase
             [ResourceType::BIOPLASTIC, 0, 5000],
             [ResourceType::SPARE_PARTS, 0, 5000],
             [ResourceType::SEMICONDUCTORS, 0, 5000],
-            [ResourceType::WEAPONS, 0, 5000],
             [ResourceType::MEDICINAL_PLANTS, 0, 5000],
             [ResourceType::MEDICAL_KITS, 0, 5000],
-            [ResourceType::ROBOTS, 0, 5000],
         ];
         $resources = array_map(
             static fn (array $definition): ResourceState => new ResourceState(

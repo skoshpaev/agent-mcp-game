@@ -27,7 +27,6 @@ enum BuildingType: string
         'factory' => 300,
         'lab' => 150,
         'control_center' => 300,
-        'robotics_facility' => 300,
         'bar' => 150,
         'multi_dome' => 250,
         'solar_panel' => 100,
@@ -62,7 +61,6 @@ enum BuildingType: string
     case FACTORY = 'factory';
     case LAB = 'lab';
     case CONTROL_CENTER = 'control_center';
-    case ROBOTICS_FACILITY = 'robotics_facility';
     case BAR = 'bar';
     case MULTI_DOME = 'multi_dome';
     case SOLAR_PANEL = 'solar_panel';
@@ -93,7 +91,6 @@ enum BuildingType: string
             self::FACTORY,
             self::LAB,
             self::CONTROL_CENTER,
-            self::ROBOTICS_FACILITY,
             self::BAR,
             self::MULTI_DOME,
             self::SOLAR_PANEL,
