@@ -1380,7 +1380,7 @@ function ResourceCard({ resource, onDetails }) {
     </article>
   );
 }
-function ResourceTrend({ resources, snapshots }) {
+function ResourceTrend({ resources = [], snapshots = [] }) {
   const [selectedKey, setSelectedKey] = useState("food");
   const selectedResource = resources.find(
     (resource) => String(resource.key) === selectedKey
@@ -1491,7 +1491,7 @@ function ResourceTrend({ resources, snapshots }) {
     </div>
   );
 }
-function Resources({ items, snapshots, onDetails }) {
+function Resources({ items, snapshots = [], onDetails }) {
   return (
     <>
       <Section title="Resource Trend by Tick">
@@ -2645,6 +2645,7 @@ export default function App() {
         </div>
         <Resources
           items={resources}
+          snapshots={currentSnapshots}
           onDetails={setDetails}
         />
         <Buildings
