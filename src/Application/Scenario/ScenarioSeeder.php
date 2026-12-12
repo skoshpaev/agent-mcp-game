@@ -30,7 +30,7 @@ final class ScenarioSeeder
         'bioplastic' => 5000,
         'spare_parts' => 5000,
         'semiconductors' => 5000,
-        'medicinal_plants' => 5000,
+        'medicinal_plants' => 5000000,
         'medical_kits' => 5000,
     ];
 

@@ -97,10 +97,10 @@ All authoritative quantities are non-negative integers with explicit storage cap
 | `bioplastic` | Kilogram |
 | `spare_parts` | Item |
 | `semiconductors` | Item |
-| `medicinal_plants` | Kilogram |
+| `medicinal_plants` | Gram (1 kg = 1,000 units) |
 | `medical_kits` | Item |
 
-New raw-material and manufactured-resource stocks start empty with a capacity of 5,000 units each. Recipe quantities, power draws, staffing, and construction resource requirements are balance data; each will be versioned in the code and recorded here before its feature is marked complete.
+New raw-material and manufactured-resource stocks start empty with a capacity of 5,000 units each. Medicinal plants are stored in grams and have a base capacity of 5,000,000 g (5,000 kg). Recipe quantities, power draws, staffing, and construction resource requirements are balance data; each will be versioned in the code and recorded here before its feature is marked complete.
 
 ### Construction resource requirements
 
@@ -149,7 +149,7 @@ The required refined metal is removed from stock when a building is created. Ope
 | Water Tank | 100 kg metal | Adds 2,500 deciliters of water capacity per level. |
 | Storage | 200 kg metal | Adds 1,000 capacity units per level to each listed resource stock. |
 | Canteen | 150 kg metal | Consumes 10 energy per hour; provides water and allocated food service while powered and staffed. |
-| Greenhouse | 100 kg metal | Consumes 30 energy and 20 deciliters of water; produces 150 food points and 2 kg medicinal plants per hour. |
+| Greenhouse | 100 kg metal | Consumes 30 energy and 20 deciliters of water; produces 150 food points and 100 g medicinal plants (0.1 kg) per hour. |
 | Bio-Dome | 150 kg metal | Consumes 30 energy and 20 deciliters of water; produces 150 food points, 20 kg vegetables, 20 kg grain, and 10 kg starch per hour. |
 | Dorm | 150 kg metal | Consumes 5 energy per hour; restores 1 psychological-condition point per level. |
 | Cabin | 100 kg metal | Consumes 5 energy per hour; restores 2 psychological-condition points per level. |
@@ -196,7 +196,8 @@ Each stock retains its scenario-defined base capacity. Storage buildings add a d
 | --- | --- | ---: |
 | Power Collector | `energy` | 1,000 energy units |
 | Water Tank | `water` | 2,500 deciliters |
-| Storage | `food`, `metals`, `vegetables`, `grain`, `artificial_meat`, `starch`, `iron_ore`, `bioplastic`, `spare_parts`, `semiconductors`, `medicinal_plants`, `medical_kits` | 1,000 units for each stock |
+| Storage | `food`, `metals`, `vegetables`, `grain`, `artificial_meat`, `starch`, `iron_ore`, `bioplastic`, `spare_parts`, `semiconductors`, `medical_kits` | 1,000 units for each stock |
+| Storage | `medicinal_plants` | 1,000 kg (1,000,000 g) per level |
 
 Solar output is zero from 18:00 through 05:59. Each world stores its star distance in milli-AU (1,000 milli-AU = 1 AU); output is calculated with integer inverse-square scaling and truncated down. Every 24 turns, unprotected food, vegetables, grain, artificial meat, and medicinal plants lose 1%, rounded up to at least one unit when stock remains. A Storage building prevents spoilage for all stocks even while disabled or damaged. There is no currency, market, exchange, trade, trader, or cargo-loading system.
 

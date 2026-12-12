@@ -51,7 +51,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(1808, $outcome->resource(ResourceType::OXYGEN)->quantity);
         self::assertSame(2998, $outcome->resource(ResourceType::WATER)->quantity);
         self::assertSame(8030, $outcome->resource(ResourceType::FOOD)->quantity);
-        self::assertSame(2, $outcome->produced(ResourceType::MEDICINAL_PLANTS));
+        self::assertSame(100, $outcome->produced(ResourceType::MEDICINAL_PLANTS));
         self::assertSame(610, $outcome->resource(ResourceType::METALS)->quantity);
         self::assertSame(120, $outcome->produced(ResourceType::ENERGY));
         self::assertSame(115, $outcome->consumed(ResourceType::ENERGY));
@@ -309,6 +309,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(12500, $first->resource(ResourceType::WATER)->capacity);
         self::assertSame(6000, $first->resource(ResourceType::FOOD)->capacity);
         self::assertSame(6000, $first->resource(ResourceType::METALS)->capacity);
+        self::assertSame(6000000, $first->resource(ResourceType::MEDICINAL_PLANTS)->capacity);
         self::assertSame(5000, $first->resource(ResourceType::OXYGEN)->capacity);
         self::assertEquals($first, $second);
     }
@@ -516,7 +517,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
             [ResourceType::BIOPLASTIC, 0, 5000],
             [ResourceType::SPARE_PARTS, 0, 5000],
             [ResourceType::SEMICONDUCTORS, 0, 5000],
-            [ResourceType::MEDICINAL_PLANTS, 0, 5000],
+            [ResourceType::MEDICINAL_PLANTS, 0, 5000000],
             [ResourceType::MEDICAL_KITS, 0, 5000],
         ];
         $resources = array_map(
@@ -570,7 +571,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
             static fn (ResourceType $type): ResourceState => new ResourceState(
                 $type,
                 $quantityOverrides[$type->value] ?? ($type === ResourceType::METALS ? 600 : 0),
-                5000,
+                $type === ResourceType::MEDICINAL_PLANTS ? 5000000 : 5000,
             ),
             ResourceType::cases(),
         );

@@ -49,7 +49,7 @@ final class BuildingCapacityBook
     private function addStorageCapacity(array &$capacity, int $level): void
     {
         foreach (self::STORAGE_RESOURCES as $resourceType) {
-            $capacity[$resourceType->value] += 1000 * $level;
+            $capacity[$resourceType->value] += ($resourceType === ResourceType::MEDICINAL_PLANTS ? 1_000_000 : 1000) * $level;
         }
     }
 }
