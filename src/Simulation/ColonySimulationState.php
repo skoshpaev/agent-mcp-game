@@ -91,9 +91,28 @@ final readonly class ColonySimulationState
 
         if ($colonists === null) {
             $colonists = [];
+            $professions = [
+                ColonistProfession::BIOLOGIST,
+                ColonistProfession::ENGINEER,
+                ColonistProfession::MEDIC,
+                ColonistProfession::WORKER,
+                ColonistProfession::ENGINEER,
+                ColonistProfession::GUARD,
+                ColonistProfession::BIOLOGIST,
+                ColonistProfession::ROBOTICIST,
+                ColonistProfession::WORKER,
+                ColonistProfession::MEDIC,
+                ColonistProfession::GUARD,
+                ColonistProfession::ROBOTICIST,
+            ];
 
             for ($index = 1; $index <= $population; ++$index) {
-                $colonists[] = new ColonistState(sprintf('simulation-colonist-%d', $index), ColonistProfession::WORKER, 100, $morale);
+                $colonists[] = new ColonistState(
+                    sprintf('simulation-colonist-%d', $index),
+                    $professions[($index - 1) % count($professions)],
+                    100,
+                    $morale,
+                );
             }
         }
 

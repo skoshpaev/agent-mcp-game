@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Simulation;
+
+use App\Enum\BuildingType;
+use App\Enum\ColonistProfession;
+
+final class BuildingStaffingBook
+{
+    /** @var array<string, list<list<ColonistProfession>>> */
+    private const array REQUIREMENTS = [
+        'oxygen_generator' => [[ColonistProfession::ENGINEER]],
+        'canteen' => [[ColonistProfession::WORKER]],
+        'bio_dome' => [[ColonistProfession::BIOLOGIST]],
+        'sick_bay' => [[ColonistProfession::MEDIC]],
+        'processing_plant' => [[ColonistProfession::WORKER]],
+        'factory' => [[ColonistProfession::ENGINEER]],
+        'lab' => [[ColonistProfession::BIOLOGIST]],
+        'control_center' => [[ColonistProfession::ENGINEER]],
+        'robotics_facility' => [[ColonistProfession::ROBOTICIST]],
+        'bar' => [[ColonistProfession::WORKER]],
+        'multi_dome' => [[ColonistProfession::WORKER]],
+        'water_extractor' => [[ColonistProfession::WORKER]],
+        'mine' => [[ColonistProfession::WORKER, ColonistProfession::ROBOTICIST]],
+        'landing_pad' => [[ColonistProfession::WORKER]],
+        'radio_antenna' => [[ColonistProfession::ENGINEER]],
+        'telescope' => [[ColonistProfession::ENGINEER]],
+        'anti_meteor_laser' => [[ColonistProfession::GUARD]],
+    ];
+
+    /**
+     * @param list<BuildingState> $buildings
+     * @param list<ColonistState> $colonists
+     */
+    public function assign(array $buildings, array $colonists): BuildingStaffingOutcome
+    {
+        usort($buildings, static fn (BuildingState $left, BuildingState $right): int =>
+            $left->priority <=> $right->priority ?: strcmp($left->key, $right->key));
+        usort($colonists, static fn (ColonistState $left, ColonistState $right): int => strcmp($left->key, $right->key));
+        $availableColonists = [];
+
+        foreach ($colonists as $colonist) {
+            $availableColonists[$colonist->key] = $colonist->profession;
+        }
+
+        $staffedLevels = [];
+        $assignments = [];
+        $unstaffedBuildingKeys = [];
+
+        foreach ($buildings as $building) {
+            $requirements = self::REQUIREMENTS[$building->type->value] ?? [];
+            $assigned = [];
+            $staffedLevel = $requirements === [] ? $building->level : 0;
+
+            for ($level = 0; $level < $building->level && $requirements !== []; ++$level) {
+                $eligibleProfessions = $requirements[$level % count($requirements)];
+                $colonistKey = null;
+
+                foreach ($availableColonists as $candidateKey => $profession) {
+                    if (in_array($profession, $eligibleProfessions, true)) {
+                        $colonistKey = $candidateKey;
+                        break;
+                    }
+                }
+
+                if ($colonistKey === null) {
+                    break;
+                }
+
+                $assigned[] = $colonistKey;
+                unset($availableColonists[$colonistKey]);
+                ++$staffedLevel;
+            }
+
+            $staffedLevels[$building->key] = $staffedLevel;
+            $assignments[$building->key] = $assigned;
+
+            if ($staffedLevel < $building->level) {
+                $unstaffedBuildingKeys[] = $building->key;
+            }
+        }
+
+        ksort($staffedLevels, SORT_STRING);
+        ksort($assignments, SORT_STRING);
+        sort($unstaffedBuildingKeys, SORT_STRING);
+
+        return new BuildingStaffingOutcome($staffedLevels, $assignments, $unstaffedBuildingKeys);
+    }
+}

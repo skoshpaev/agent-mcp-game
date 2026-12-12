@@ -6,9 +6,11 @@ namespace App\Tests\Simulation;
 
 use App\Enum\BuildingType;
 use App\Enum\ResourceType;
+use App\Enum\ColonistProfession;
 use App\Simulation\BuildingRecipeBook;
 use App\Simulation\BuildingCapacityBook;
 use App\Simulation\BuildingState;
+use App\Simulation\ColonistState;
 use App\Simulation\ColonySimulationState;
 use App\Simulation\DeterministicTurnSimulator;
 use App\Simulation\ResourceState;
@@ -88,6 +90,8 @@ final class DeterministicTurnSimulatorTest extends TestCase
         $state = $this->emptyState(
             [$plant, $turbine],
             quantityOverrides: ['iron_ore' => 4, 'starch' => 3],
+            population: 1,
+            colonists: [new ColonistState('worker-alpha', ColonistProfession::WORKER, 100, 75)],
         );
 
         $outcome = $this->simulator()->resolve($state, new TurnPlan(0));
@@ -103,7 +107,12 @@ final class DeterministicTurnSimulatorTest extends TestCase
         $dome = new BuildingState('bio-dome-alpha', BuildingType::BIO_DOME, true, 100, 1, 1);
         $turbine = new BuildingState('wind-turbine-alpha', BuildingType::WIND_TURBINE, true, 100, 2, 1);
         $outcome = $this->simulator()->resolve(
-            $this->emptyState([$dome, $turbine], quantityOverrides: ['water' => 20]),
+            $this->emptyState(
+                [$dome, $turbine],
+                quantityOverrides: ['water' => 20],
+                population: 1,
+                colonists: [new ColonistState('biologist-alpha', ColonistProfession::BIOLOGIST, 100, 75)],
+            ),
             new TurnPlan(0),
         );
 
@@ -120,7 +129,15 @@ final class DeterministicTurnSimulatorTest extends TestCase
         $plant = new BuildingState('processing-plant-alpha', BuildingType::PROCESSING_PLANT, true, 100, 2, 1);
         $turbine = new BuildingState('wind-turbine-alpha', BuildingType::WIND_TURBINE, true, 100, 3, 1);
         $outcome = $this->simulator()->resolve(
-            $this->emptyState([$mine, $plant, $turbine], quantityOverrides: ['starch' => 3]),
+            $this->emptyState(
+                [$mine, $plant, $turbine],
+                quantityOverrides: ['starch' => 3],
+                population: 2,
+                colonists: [
+                    new ColonistState('worker-alpha', ColonistProfession::WORKER, 100, 75),
+                    new ColonistState('worker-beta', ColonistProfession::WORKER, 100, 75),
+                ],
+            ),
             new TurnPlan(0),
         );
 
@@ -148,14 +165,18 @@ final class DeterministicTurnSimulatorTest extends TestCase
         $windTurbine = new BuildingState('wind-turbine-existing', BuildingType::WIND_TURBINE, true, 100, 1, 1);
         $waterExtractor = new BuildingState('water-extractor-existing', BuildingType::WATER_EXTRACTOR, true, 100, 2, 1);
         $outcome = $this->simulator()->resolve(
-            $this->emptyState([$windTurbine, $waterExtractor]),
+            $this->emptyState(
+                [$windTurbine, $waterExtractor],
+                population: 1,
+                colonists: [new ColonistState('worker-alpha', ColonistProfession::WORKER, 100, 75)],
+            ),
             new TurnPlan(0),
         );
 
         self::assertSame(80, $outcome->produced(ResourceType::ENERGY));
         self::assertSame(15, $outcome->consumed(ResourceType::ENERGY));
         self::assertSame(40, $outcome->produced(ResourceType::WATER));
-        self::assertSame(40, $outcome->resource(ResourceType::WATER)->quantity);
+        self::assertSame(39, $outcome->resource(ResourceType::WATER)->quantity);
         self::assertSame(65, $outcome->overflowed(ResourceType::ENERGY));
     }
 
@@ -423,12 +444,15 @@ final class DeterministicTurnSimulatorTest extends TestCase
     /**
      * @param list<BuildingState> $buildings
      * @param array<string, int> $quantityOverrides
+     * @param list<ColonistState> $colonists
      */
     private function emptyState(
         array $buildings = [],
         int $tick = 0,
         int $starDistanceMilliAu = 1000,
         array $quantityOverrides = [],
+        int $population = 0,
+        array $colonists = [],
     ): ColonySimulationState {
         $resources = array_map(
             static fn (ResourceType $type): ResourceState => new ResourceState(
@@ -439,7 +463,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
             ResourceType::cases(),
         );
 
-        return new ColonySimulationState(0, 75, $resources, $buildings, $tick, $starDistanceMilliAu);
+        return new ColonySimulationState($population, 75, $resources, $buildings, $tick, $starDistanceMilliAu, $colonists);
     }
 
     private function simulator(): DeterministicTurnSimulator

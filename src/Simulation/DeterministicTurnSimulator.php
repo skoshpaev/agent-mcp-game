@@ -15,6 +15,7 @@ final class DeterministicTurnSimulator
         private readonly BuildingCapacityBook $capacities,
         private readonly SolarPanelOutput $solarPanelOutput = new SolarPanelOutput(),
         private readonly ColonistSurvivalResolver $survivalResolver = new ColonistSurvivalResolver(),
+        private readonly BuildingStaffingBook $staffingBook = new BuildingStaffingBook(),
     ) {
     }
 
@@ -70,6 +71,26 @@ final class DeterministicTurnSimulator
         $buildings = array_values($buildingMap);
         usort($buildings, static fn (BuildingState $left, BuildingState $right): int =>
             $left->priority <=> $right->priority ?: strcmp($left->key, $right->key));
+        $staffing = $this->staffingBook->assign($buildings, $state->colonists());
+        $staffedBuildings = [];
+
+        foreach ($buildings as $building) {
+            $staffedLevel = $staffing->staffedLevels[$building->key];
+
+            if ($staffedLevel === 0) {
+                continue;
+            }
+
+            $staffedBuildings[] = new BuildingState(
+                $building->key,
+                $building->type,
+                $building->enabled,
+                $building->condition,
+                $building->priority,
+                $staffedLevel,
+            );
+        }
+        $buildings = $staffedBuildings;
 
         $production = $this->emptyResourceMap();
         $consumption = $this->emptyResourceMap();
@@ -366,6 +387,8 @@ final class DeterministicTurnSimulator
             $events,
             $survival->colonists,
             $survival->population,
+            $staffing->assignments,
+            $staffing->unstaffedBuildingKeys,
         );
     }
 

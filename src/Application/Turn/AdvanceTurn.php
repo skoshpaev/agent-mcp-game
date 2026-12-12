@@ -216,6 +216,8 @@ final class AdvanceTurn
                         'powered' => $outcome->poweredBuildingKeys,
                         'unpowered' => $outcome->unpoweredBuildingKeys,
                         'condition' => $outcome->buildingConditions,
+                        'staffing' => $outcome->staffing,
+                        'unstaffed' => $outcome->unstaffedBuildingKeys,
                     ],
                     'events' => array_map(static fn (SimulationEvent $event): array => [
                         'type' => $event->type->value,

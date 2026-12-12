@@ -173,7 +173,7 @@ The required refined metal is removed from stock when a building is created. Ope
 
 ### Staffing requirements
 
-From Phase 21 onward, each staffed building level requires one living colonist with the listed profession; Mine accepts either a Worker or a Roboticist for each level. Unstaffed levels do not operate. Automated structures and accommodations do not require a staff assignment. Phase 20 recipes do not yet enforce staffing.
+The engine assigns workers at the start of each turn in building priority order, then building-key order. Each living colonist may take one job per turn. Every staffed building level requires one colonist with the listed profession; Mine accepts either a Worker or a Roboticist per level. Partially staffed buildings operate only their staffed levels; unstaffed levels use no power and produce nothing. Assignments and unstaffed building keys are included in turn and forecast results. Automated structures and accommodations do not require staff.
 
 | Building | Staff per level |
 | --- | --- |
