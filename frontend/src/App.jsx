@@ -948,7 +948,6 @@ const BUILDING_SPRITES = {
   maintenance_workshop: 10,
   lab: 11,
   control_center: 12,
-  robotics_facility: 13,
   bar: 14,
   multi_dome: 14,
   recreation_dome: 14,

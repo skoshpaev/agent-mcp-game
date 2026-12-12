@@ -2,7 +2,7 @@
 
 ## Active ruleset
 
-Colony Zero is a headless, turn-based colony survival simulation inspired by [Planetbase](https://store.playstation.com/en-au/product/EP2502-CUSA09873_00-MADWPLANETBASE00). The PlayStation Store describes Planetbase as a strategy game about keeping settlers supplied with oxygen, food, and water while they gather energy, mine metal, grow food, make robots, and establish a self-sufficient outpost. Colony Zero uses the building catalogue and custom rules specified below; this document describes the target rules, while `docs/roadmap.md` records what the code currently implements.
+Colony Zero is a headless, turn-based colony survival simulation inspired by [Planetbase](https://store.playstation.com/en-au/product/EP2502-CUSA09873_00-MADWPLANETBASE00). The PlayStation Store describes Planetbase as a strategy game about keeping settlers supplied with oxygen, food, and water while they gather energy, mine metal, grow food, and establish a self-sufficient outpost. Colony Zero uses the building catalogue and custom rules specified below; this document describes the target rules, while `docs/roadmap.md` records what the code currently implements.
 
 There is no visual map, placement grid, or construction animation. An authorized MCP, REST, or Console build command names a building and the server constructs it immediately if the required resources are in stock. Construction and every other accepted management action resolve one fictional hour. Observation remains read-only.
 
@@ -14,7 +14,7 @@ The simulation is deterministic. PostgreSQL stores the authoritative world, colo
 - The agent loses when every colonist in the colony is dead.
 - A colony cannot continue advancing after either terminal outcome.
 - A meteorite can disable a building, but cannot kill or injure colonists.
-- A storm increases energy output according to the affected generator and storm rules. Those integer multipliers are balance data and must be documented and tested when weather is implemented.
+- A storm increases Wind Turbine output according to the documented integer multiplier.
 
 ## Initial colony
 
@@ -26,7 +26,7 @@ At 10 points per colonist per turn, 8,640 food points cover 72 turns for 12 colo
 
 Each colonist is an independently persisted character with a stable identity, profile, backstory, profession, physical health, and psychological condition/status. Health and psychological condition use bounded integer values from 0 to 100. Condition 60–100 is `stable`, 30–59 is `strained`, and 0–29 is `critical`; health zero overrides the psychological category with `deceased`. Death is terminal for that character. Population shown in observations is derived from living colonists, not independently edited by an agent.
 
-Professions determine which production and service jobs a colonist can staff. The first supported job families are workers, biologists, engineers, medics, guards, and roboticists. The agent cannot set health or psychological condition directly.
+Professions determine which production and service jobs a colonist can staff. The supported job families are workers, biologists, engineers, medics, and guards. The agent cannot set health or psychological condition directly.
 
 ### Individual survival
 
@@ -54,10 +54,9 @@ The catalogue has two groups. Building names below are stable API concepts; snak
 | Sick Bay | Medics treat injury, radiation exposure, and illness using medical kits. |
 | Storage | Protects stored materials from outdoor spoilage and increases resource capacity. |
 | Processing Plant | Workers refine iron ore into metal and starch into bioplastic. |
-| Factory | Engineers produce spare parts, semiconductors, and weapons. |
+| Factory | Engineers produce spare parts and semiconductors. |
 | Lab | Biologists synthesize meat and make medical kits from medicinal plants. |
 | Control Center | Operates the power grid and colony-wide anti-meteor defense. |
-| Robotics Facility | Builds and repairs transport, mining, and construction robots. |
 | Bar | Drinks and arcade machines restore psychological well-being. |
 | Multi-Dome | Large recreation complex that improves mood and health through sport, plants, and rest areas. |
 
@@ -70,7 +69,7 @@ The catalogue has two groups. Building names below are stable API concepts; snak
 | Power Collector | Stores surplus energy for night or calm periods. |
 | Water Extractor | Pumps groundwater for life support, cultivation, and drinking fountains. |
 | Water Tank | Stores water for droughts or power shortages. |
-| Mine | Workers and mining robots extract iron ore from a rocky deposit. |
+| Mine | Workers extract iron ore from a rocky deposit. |
 | Landing Pad | Provides a touchdown point for the scenario's initial arrival; no later ships arrive. |
 | Starport | Records campaign victory when constructed; it does not trigger another arrival. |
 | Radio Antenna | Has no arrival effect in the single-landing campaign. |
@@ -98,10 +97,8 @@ All authoritative quantities are non-negative integers with explicit storage cap
 | `bioplastic` | Kilogram |
 | `spare_parts` | Item |
 | `semiconductors` | Item |
-| `weapons` | Item |
 | `medicinal_plants` | Kilogram |
 | `medical_kits` | Item |
-| `robots` | Unit |
 
 New raw-material and manufactured-resource stocks start empty with a capacity of 5,000 units each. Recipe quantities, power draws, staffing, and construction resource requirements are balance data; each will be versioned in the code and recorded here before its feature is marked complete.
 
@@ -124,7 +121,6 @@ Construction requires refined metal from the colony's resource stock. The intege
 | Factory | 300 kg metal |
 | Lab | 150 kg metal |
 | Control Center | 300 kg metal |
-| Robotics Facility | 300 kg metal |
 | Bar | 150 kg metal |
 | Multi-Dome | 250 kg metal |
 | Solar Panel | 100 kg metal |
@@ -158,10 +154,9 @@ The required refined metal is removed from stock when a building is created. Ope
 | Cabin | 100 kg metal | Consumes 5 energy per hour; restores 2 psychological-condition points per level. |
 | Sick Bay | 150 kg metal | Consumes 15 energy per hour; treats one living colonist per level with a medical kit, restoring 10 health. |
 | Processing Plant | 250 kg metal | Consumes 20 energy, 4 kg iron ore, and 3 kg starch; produces 4 kg refined metal and 3 kg bioplastic per hour. |
-| Factory | 300 kg metal | Consumes 30 energy, 4 kg refined metal, and 2 kg bioplastic; produces 2 spare parts, 2 semiconductors, and 1 weapon per hour. |
+| Factory | 300 kg metal | Consumes 30 energy, 4 kg refined metal, and 2 kg bioplastic; produces 2 spare parts and 2 semiconductors per hour. |
 | Lab | 150 kg metal | Consumes 15 energy and 2 kg medicinal plants; produces 4 kg artificial meat and 1 medical kit per hour. |
 | Control Center | 300 kg metal | Consumes 20 energy per hour. Hazard monitoring and control is Phase 22 behavior. |
-| Robotics Facility | 300 kg metal | Consumes 15 energy and 2 kg refined metal; produces 1 robot per hour. |
 | Bar | 150 kg metal | Consumes 10 energy per hour; restores 3 psychological-condition points per level. |
 | Multi-Dome | 250 kg metal | Consumes 40 energy per hour; restores 4 psychological-condition and 1 health point per level. |
 | Mine | 150 kg metal | Consumes 20 energy; produces 10 kg iron ore per hour. |
@@ -170,7 +165,7 @@ The required refined metal is removed from stock when a building is created. Ope
 
 ### Staffing requirements
 
-The engine assigns workers at the start of each turn in building priority order, then building-key order. Each living colonist may take one job per turn. Every staffed building level requires one colonist with the listed profession; Mine accepts either a Worker or a Roboticist per level. Partially staffed buildings operate only their staffed levels; unstaffed levels use no power and produce nothing. Disabled or zero-condition buildings reserve no workers. Assignments and unstaffed building keys are included in turn and forecast results. Automated structures and accommodations do not require staff.
+The engine assigns workers at the start of each turn in building priority order, then building-key order. Each living colonist may take one job per turn. Every staffed building level requires one colonist with the listed profession; each Mine level requires one Worker. Partially staffed buildings operate only their staffed levels; unstaffed levels use no power and produce nothing. Disabled or zero-condition buildings reserve no workers. Assignments and unstaffed building keys are included in turn and forecast results. Automated structures and accommodations do not require staff.
 
 Powered service buildings affect the whole colony because the headless simulation has no room placement or resident assignments. A powered, staffed Canteen is required to access drinking water and any food allocation; it also restores 1 psychological-condition point per level. Dorms restore 1 psychological-condition point per level, Cabins 2, Bars 3, and Multi-Domes 4. A Multi-Dome also restores 1 health per level. Each powered, staffed Sick Bay can treat one living injured colonist per level each turn, chosen by lowest health then key; each patient uses one medical kit and regains 10 health. A kit produced by the Lab during the current turn is not available for treatment until the next turn. Services cannot revive a deceased colonist.
 
@@ -184,11 +179,10 @@ Powered service buildings affect the whole colony because the headless simulatio
 | Factory | Engineer |
 | Lab | Biologist |
 | Control Center | Engineer |
-| Robotics Facility | Roboticist |
 | Bar | Worker |
 | Multi-Dome | Worker |
 | Water Extractor | Worker |
-| Mine | Worker or Roboticist |
+| Mine | Worker |
 | Landing Pad | Worker |
 | Radio Antenna | Engineer |
 | Anti-Meteor Laser | Guard |
@@ -201,7 +195,7 @@ Each stock retains its scenario-defined base capacity. Storage buildings add a d
 | --- | --- | ---: |
 | Power Collector | `energy` | 1,000 energy units |
 | Water Tank | `water` | 2,500 deciliters |
-| Storage | `food`, `metals`, `vegetables`, `grain`, `artificial_meat`, `starch`, `iron_ore`, `bioplastic`, `spare_parts`, `semiconductors`, `weapons`, `medicinal_plants`, `medical_kits`, `robots` | 1,000 units for each stock |
+| Storage | `food`, `metals`, `vegetables`, `grain`, `artificial_meat`, `starch`, `iron_ore`, `bioplastic`, `spare_parts`, `semiconductors`, `medicinal_plants`, `medical_kits` | 1,000 units for each stock |
 
 Solar output is zero from 18:00 through 05:59. Each world stores its star distance in milli-AU (1,000 milli-AU = 1 AU); output is calculated with integer inverse-square scaling and truncated down. Every 24 turns, unprotected food, vegetables, grain, artificial meat, and medicinal plants lose 1%, rounded up to at least one unit when stock remains. A Storage building prevents spoilage for all stocks even while disabled or damaged. There is no currency, market, exchange, trade, trader, or cargo-loading system.
 
@@ -210,9 +204,9 @@ Production chains are server-owned. In particular:
 - Oxygen generators consume power and water to supply breathable air.
 - Bio-Domes consume water and staffed growing time to produce vegetables, grain, and starch.
 - Processing Plants convert iron ore to metal and starch to bioplastic.
-- Factories produce spare parts, semiconductors, and weapons from documented inputs.
+- Factories produce spare parts and semiconductors from documented inputs.
 - Labs produce artificial meat and medical kits from documented inputs.
-- Mines require a rocky deposit and workers or mining robots.
+- Mines require a rocky deposit and Workers.
 - Power Collectors and Water Tanks buffer energy and water without creating either resource.
 
 The engine calculates production, consumption, shortages, spoilage, overflow, staffing, and resource caps. Agents cannot claim output or directly edit balances.
@@ -221,7 +215,7 @@ The engine calculates production, consumption, shortages, spoilage, overflow, st
 
 Storms occur deterministically for six hours every 240 turns, beginning after turn 96. During storms, Wind Turbines generate three times their neutral-weather output, while Mines and Water Extractors stop operating. Repairs to exterior structures are rejected during storms. One lightning strike occurs during each storm; an operating Lightning Rod protects all exterior structures and routes up to 100 energy per level into available Power Collector capacity. Without a rod, lightning disables one exterior structure.
 
-One meteorite strike is scheduled every 720 turns, beginning on turn 360. It disables one exterior building until repaired and never harms colonists. An enabled, staffed, and powered Anti-Meteor Laser prevents the strike when an enabled, staffed, and powered Control Center is also present. Protection is colony-wide; there are no coordinates or weapon ammunition requirements. Weather, strike selection, and repairs are resolved by the server in a stable order. Colonists arrive only with the initial landing; no later arrivals occur.
+One meteorite strike is scheduled every 720 turns, beginning on turn 360. It disables one exterior building until repaired and never harms colonists. An enabled, staffed, and powered Anti-Meteor Laser prevents the strike when an enabled, staffed, and powered Control Center is also present. Protection is colony-wide because the simulation has no coordinates. Weather, strike selection, and repairs are resolved by the server in a stable order. Colonists arrive only with the initial landing; no later arrivals occur.
 
 ## Agent turn and security boundary
 
@@ -235,4 +229,4 @@ Only validated commands can mutate state. A failed action rolls back completely.
 
 ## Implementation status
 
-This ruleset supersedes the original eight-building, aggregate-population prototype. Phase 19 persists individual colonist profiles. Phase 20 added the requested building identifiers, documented resource requirements and baseline recipes, shared REST/MCP construction, building-based capacity, and a deterministic solar cycle. Phase 22 removed the Telescope; 27 Planetbase structures remain active. Phase 21 resolves individual needs, profession staffing, health and psychological changes, building service effects, medical treatment, spoilage, deaths, defeat, Starport victory, and terminal-world rejection. Phase 22 resolves deterministic storms, outdoor work restrictions, lightning strikes, meteorites, colony-wide laser defense, and weather status observations. The initial landing is the only colonist arrival; there are no follow-up ships. There is no currency or trade system.
+This ruleset supersedes the original eight-building, aggregate-population prototype. Phase 19 persists individual colonist profiles. Phase 20 added the requested building identifiers, documented resource requirements and baseline recipes, shared REST/MCP construction, building-based capacity, and a deterministic solar cycle. The Telescope and unused manufacturing branches were removed; 26 Planetbase structures remain active. Phase 21 resolves individual needs, profession staffing, health and psychological changes, building service effects, medical treatment, spoilage, deaths, defeat, Starport victory, and terminal-world rejection. Phase 22 resolves deterministic storms, outdoor work restrictions, lightning strikes, meteorites, colony-wide laser defense, and weather status observations. The initial landing is the only colonist arrival; there are no follow-up ships. There is no currency or trade system.
