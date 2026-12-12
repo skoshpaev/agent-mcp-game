@@ -38,7 +38,6 @@ enum BuildingType: string
         'landing_pad' => 300,
         'starport' => 600,
         'radio_antenna' => 100,
-        'telescope' => 150,
         'anti_meteor_laser' => 350,
         'lightning_rod' => 100,
     ];
@@ -74,7 +73,6 @@ enum BuildingType: string
     case LANDING_PAD = 'landing_pad';
     case STARPORT = 'starport';
     case RADIO_ANTENNA = 'radio_antenna';
-    case TELESCOPE = 'telescope';
     case ANTI_METEOR_LASER = 'anti_meteor_laser';
     case LIGHTNING_ROD = 'lightning_rod';
 
@@ -107,7 +105,6 @@ enum BuildingType: string
             self::LANDING_PAD,
             self::STARPORT,
             self::RADIO_ANTENNA,
-            self::TELESCOPE,
             self::ANTI_METEOR_LASER,
             self::LIGHTNING_ROD,
         ];
@@ -116,5 +113,29 @@ enum BuildingType: string
     public function constructionMetalRequirementPerLevel(): int
     {
         return self::CONSTRUCTION_METAL_REQUIREMENTS[$this->value];
+    }
+
+    public function isExterior(): bool
+    {
+        return in_array($this, [
+            self::SOLAR_ARRAY,
+            self::WATER_EXTRACTOR,
+            self::MINING_FACILITY,
+            self::SOLAR_PANEL,
+            self::WIND_TURBINE,
+            self::POWER_COLLECTOR,
+            self::WATER_TANK,
+            self::MINE,
+            self::LANDING_PAD,
+            self::STARPORT,
+            self::RADIO_ANTENNA,
+            self::ANTI_METEOR_LASER,
+            self::LIGHTNING_ROD,
+        ], true);
+    }
+
+    public function isExteriorExtractor(): bool
+    {
+        return in_array($this, [self::WATER_EXTRACTOR, self::MINING_FACILITY, self::MINE], true);
     }
 }

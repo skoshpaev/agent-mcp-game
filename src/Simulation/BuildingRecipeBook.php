@@ -42,7 +42,6 @@ final class BuildingRecipeBook
         'landing_pad' => ['energy' => 0, 'inputs' => [], 'outputs' => [], 'battery' => 0],
         'starport' => ['energy' => 0, 'inputs' => [], 'outputs' => [], 'battery' => 0],
         'radio_antenna' => ['energy' => 10, 'inputs' => [], 'outputs' => [], 'battery' => 0],
-        'telescope' => ['energy' => 10, 'inputs' => [], 'outputs' => [], 'battery' => 0],
         'anti_meteor_laser' => ['energy' => 25, 'inputs' => [], 'outputs' => [], 'battery' => 0],
         'lightning_rod' => ['energy' => 0, 'inputs' => [], 'outputs' => [], 'battery' => 0],
     ];

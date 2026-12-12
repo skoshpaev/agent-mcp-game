@@ -14,4 +14,9 @@ enum SimulationEventType: string
     case STORAGE_OVERFLOW = 'storage_overflow';
     case COLONIST_DIED = 'colonist_died';
     case STOCK_SPOILED = 'stock_spoiled';
+    case STORM_STARTED = 'storm_started';
+    case STORM_ENDED = 'storm_ended';
+    case LIGHTNING_STRIKE = 'lightning_strike';
+    case METEORITE_STRIKE = 'meteorite_strike';
+    case METEORITE_INTERCEPTED = 'meteorite_intercepted';
 }

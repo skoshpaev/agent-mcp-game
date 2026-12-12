@@ -139,6 +139,7 @@ final class ColonyForecastService
                 'condition' => $outcome->buildingConditions,
                 'staffing' => $outcome->staffing,
                 'unstaffed' => $outcome->unstaffedBuildingKeys,
+                'disabled' => $outcome->disabledBuildingKeys,
             ],
             'events' => array_map(static fn ($event): array => [
                 'type' => $event->type->value,

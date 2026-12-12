@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 
 final class BuildingTypeTest extends TestCase
 {
-    public function testPlanetbaseCatalogueContainsTheRequestedTwentyEightTypes(): void
+    public function testActivePlanetbaseCatalogueContainsTwentySevenTypesAfterTelescopeRemoval(): void
     {
         $values = array_map(static fn (BuildingType $type): string => $type->value, BuildingType::planetbaseTypes());
 
@@ -41,7 +41,6 @@ final class BuildingTypeTest extends TestCase
             'landing_pad',
             'starport',
             'radio_antenna',
-            'telescope',
             'anti_meteor_laser',
             'lightning_rod',
         ], $values);

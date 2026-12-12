@@ -252,6 +252,42 @@ final class AdvanceTurnTest extends KernelTestCase
         }
     }
 
+    public function testMeteoriteEventAndBuildingDamageRollBackWithFailedTurnAndRetryOnce(): void
+    {
+        $this->connection->executeStatement("UPDATE worlds SET current_tick = 359 WHERE world_key = 'peaceful-start'");
+        $this->entityManager->clear();
+        $service = self::getContainer()->get(AdvanceTurn::class);
+
+        try {
+            $service->advance('peaceful-start', 'outpost-7', 0, 'meteorite-failed', new TurnPlan(100000));
+            self::fail('An invalid resource allocation should roll back hazard changes.');
+        } catch (InvalidArgumentException) {
+            self::assertSame(359, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+            self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM simulation_events WHERE tick = 360'));
+            self::assertSame(1, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM buildings WHERE building_key = 'mining-facility-alpha' AND is_enabled = TRUE"));
+        }
+
+        $result = $service->advance('peaceful-start', 'outpost-7', 0, 'meteorite-retry', new TurnPlan(0));
+        $retry = $service->advance('peaceful-start', 'outpost-7', 0, 'meteorite-retry', new TurnPlan(0));
+
+        self::assertSame($result->toArray(), $retry->toArray());
+        self::assertSame(['mining-facility-alpha'], $result->toArray()['buildings']['disabled']);
+        self::assertSame(1, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM simulation_events WHERE tick = 360 AND event_type = 'meteorite_strike'"));
+        self::assertSame(1, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM buildings WHERE building_key = 'mining-facility-alpha' AND is_enabled = FALSE"));
+        self::assertSame(0, (int) $this->connection->fetchOne("SELECT condition_percent FROM buildings WHERE building_key = 'mining-facility-alpha'"));
+
+        $repair = $service->advance(
+            'peaceful-start',
+            'outpost-7',
+            1,
+            'meteorite-repair',
+            new TurnPlan(0, [new TurnBuildingCommand('mining-facility-alpha', enabled: true, repair: true)]),
+        );
+
+        self::assertSame([], $repair->toArray()['buildings']['disabled']);
+        self::assertSame(1, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM buildings WHERE building_key = 'mining-facility-alpha' AND is_enabled = TRUE AND condition_percent = 100"));
+    }
+
     public function testNextFreshTurnCanUseTheIncrementedVersion(): void
     {
         $service = self::getContainer()->get(AdvanceTurn::class);

@@ -18,11 +18,15 @@ final class DeterministicTurnSimulator
         private readonly BuildingStaffingBook $staffingBook = new BuildingStaffingBook(),
         private readonly ColonistServiceResolver $colonistServiceResolver = new ColonistServiceResolver(),
         private readonly ResourceSpoilageResolver $resourceSpoilageResolver = new ResourceSpoilageResolver(),
+        private readonly WeatherSchedule $weatherSchedule = new WeatherSchedule(),
+        private readonly EnvironmentalHazardResolver $hazardResolver = new EnvironmentalHazardResolver(),
     ) {
     }
 
     public function resolve(ColonySimulationState $state, TurnPlan $plan): SimulationOutcome
     {
+        $nextTick = $state->tick + 1;
+        $storm = $this->weatherSchedule->isStorm($nextTick);
         $resources = $state->resources();
         $capacityAdditions = $this->capacities->additionalCapacity($state->buildings());
 
@@ -56,6 +60,10 @@ final class DeterministicTurnSimulator
 
             if ($building->condition === 100) {
                 throw new InvalidArgumentException(sprintf('Building "%s" is already at full condition.', $command->key));
+            }
+
+            if ($storm && $building->type->isExterior()) {
+                throw new InvalidArgumentException(sprintf('Exterior building "%s" cannot be repaired during a storm.', $command->key));
             }
 
             $repairMetalRequirement += $command->repairMetalRequirement($building->condition, $building->level);
@@ -129,6 +137,10 @@ final class DeterministicTurnSimulator
                 ? $this->solarPanelOutput->perLevel($state->tick, $state->starDistanceMilliAu)
                 : ($recipe->outputs[ResourceType::ENERGY->value] ?? 0);
 
+            if ($storm && $building->type === BuildingType::WIND_TURBINE) {
+                $generatedPower *= GameBalance::STORM_WIND_TURBINE_MULTIPLIER;
+            }
+
             if ($generatedPower > 0) {
                 $powerGeneration += $this->conditionAdjusted($generatedPower, $building);
             }
@@ -151,6 +163,12 @@ final class DeterministicTurnSimulator
 
         foreach ($buildings as $building) {
             if (!$building->enabled || $building->condition === 0) {
+                $unpoweredBuildingKeys[] = $building->key;
+
+                continue;
+            }
+
+            if ($storm && $building->type->isExteriorExtractor()) {
                 $unpoweredBuildingKeys[] = $building->key;
 
                 continue;
@@ -210,7 +228,15 @@ final class DeterministicTurnSimulator
             $batteryChargeLimit,
             $energyStock->capacity - $energyAfterDischarge,
         );
-        $overflow[ResourceType::ENERGY->value] = $powerSurplus - $batteryCharged;
+        $generationBatteryCharge = $batteryCharged;
+        $hazards = $this->hazardResolver->resolve($nextTick, array_values($buildingMap), $poweredBuildingKeys);
+        $lightningEnergy = min(
+            $hazards->lightningEnergy,
+            max(0, $batteryChargeLimit - $batteryCharged),
+            max(0, $energyStock->capacity - $energyAfterDischarge - $batteryCharged),
+        );
+        $batteryCharged += $lightningEnergy;
+        $overflow[ResourceType::ENERGY->value] = $powerSurplus - $generationBatteryCharge;
         $consumption[ResourceType::ENERGY->value] = $poweredEnergyUse;
 
         $generatedByBuildings = $this->emptyResourceMap();
@@ -360,13 +386,17 @@ final class DeterministicTurnSimulator
             $energyAfterDischarge + $batteryCharged,
             $energyStock->capacity,
         );
+        $production[ResourceType::ENERGY->value] += $lightningEnergy;
         $consumption[ResourceType::ENERGY->value] = $poweredEnergyUse;
         $buildingConditions = [];
+        $disabledBuildingSet = array_fill_keys($hazards->disabledBuildingKeys, true);
 
-        foreach ($buildings as $building) {
-            $buildingConditions[$building->key] = isset($poweredBuildingSet[$building->key]) && !isset($repairedBuildingSet[$building->key])
-                ? max(0, $building->condition - 1)
-                : $building->condition;
+        foreach ($buildingMap as $building) {
+            $buildingConditions[$building->key] = isset($disabledBuildingSet[$building->key])
+                ? 0
+                : (isset($poweredBuildingSet[$building->key]) && !isset($repairedBuildingSet[$building->key])
+                    ? max(0, $building->condition - 1)
+                    : $building->condition);
         }
         ksort($buildingConditions, SORT_STRING);
 
@@ -415,6 +445,16 @@ final class DeterministicTurnSimulator
         $resources = $spoilage->resources;
         array_push($events, ...$spoilage->events);
 
+        foreach ($hazards->events as $event) {
+            if ($event->type === SimulationEventType::LIGHTNING_STRIKE && $hazards->lightningEnergy > 0) {
+                $events[] = new SimulationEvent($event->type, $event->severity, $lightningEnergy, $event->resource, $event->buildingKey);
+
+                continue;
+            }
+
+            $events[] = $event;
+        }
+
         if ($survival->deaths > 0) {
             $events[] = new SimulationEvent(
                 SimulationEventType::COLONIST_DIED,
@@ -439,6 +479,7 @@ final class DeterministicTurnSimulator
             $services->population,
             $staffing->assignments,
             $staffing->unstaffedBuildingKeys,
+            $hazards->disabledBuildingKeys,
         );
     }
 

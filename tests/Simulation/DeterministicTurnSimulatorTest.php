@@ -67,6 +67,69 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(160, $outcome->overflowed(ResourceType::ENERGY));
     }
 
+    public function testStormBoostsWindAndSuspendsExteriorExtraction(): void
+    {
+        $workers = [
+            new ColonistState('worker-alpha', ColonistProfession::WORKER, 100, 75),
+            new ColonistState('worker-beta', ColonistProfession::WORKER, 100, 75),
+        ];
+        $buildings = [
+            new BuildingState('mine-alpha', BuildingType::MINE, true, 100, 1, 1),
+            new BuildingState('turbine-alpha', BuildingType::WIND_TURBINE, true, 100, 2, 2),
+            new BuildingState('water-extractor-alpha', BuildingType::WATER_EXTRACTOR, true, 100, 3, 1),
+        ];
+
+        $outcome = $this->simulator()->resolve(
+            $this->emptyState($buildings, tick: 96, population: 2, colonists: $workers),
+            new TurnPlan(0),
+        );
+
+        self::assertSame(480, $outcome->produced(ResourceType::ENERGY));
+        self::assertSame(0, $outcome->produced(ResourceType::IRON_ORE));
+        self::assertSame(0, $outcome->produced(ResourceType::WATER));
+        self::assertContains('mine-alpha', $outcome->unpoweredBuildingKeys);
+        self::assertContains('water-extractor-alpha', $outcome->unpoweredBuildingKeys);
+        self::assertContains(
+            SimulationEventType::STORM_STARTED,
+            array_map(static fn ($event): SimulationEventType => $event->type, $outcome->events),
+        );
+    }
+
+    public function testLightningRodChargesCollectorsDuringStorm(): void
+    {
+        $buildings = [
+            new BuildingState('rod-alpha', BuildingType::LIGHTNING_ROD, true, 100, 1, 2),
+            new BuildingState('collector-alpha', BuildingType::POWER_COLLECTOR, true, 100, 2, 1),
+        ];
+        $outcome = $this->simulator()->resolve(
+            $this->emptyState($buildings, tick: 98, quantityOverrides: ['energy' => 100]),
+            new TurnPlan(0),
+        );
+
+        self::assertSame(200, $outcome->resource(ResourceType::ENERGY)->quantity);
+        self::assertSame(100, $outcome->produced(ResourceType::ENERGY));
+        self::assertSame(0, $outcome->overflowed(ResourceType::ENERGY));
+        self::assertSame(SimulationEventType::LIGHTNING_STRIKE, $outcome->events[0]->type);
+        self::assertSame(100, $outcome->events[0]->amount);
+    }
+
+    public function testExteriorRepairsAreRejectedDuringAStorm(): void
+    {
+        $state = $this->state(conditionOverrides: ['water-extractor-alpha' => 80]);
+        $plan = new TurnPlan(0, [new TurnBuildingCommand('water-extractor-alpha', repair: true)]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('cannot be repaired during a storm');
+        $this->simulator()->resolve(new ColonySimulationState(
+            $state->population,
+            $state->morale,
+            array_values($state->resources()),
+            $state->buildings(),
+            tick: 96,
+            colonists: $state->colonists(),
+        ), $plan);
+    }
+
     public function testWaterAndAllocatedFoodAreInaccessibleWithoutAnOperatingCanteen(): void
     {
         $colonist = new ColonistState('colonist-alpha', ColonistProfession::WORKER, 100, 75);

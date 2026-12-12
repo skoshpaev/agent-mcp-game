@@ -90,7 +90,6 @@ final class AdvanceColonyTurnTool
                         'landing_pad',
                         'starport',
                         'radio_antenna',
-                        'telescope',
                         'anti_meteor_laser',
                         'lightning_rod',
                         'greenhouse',

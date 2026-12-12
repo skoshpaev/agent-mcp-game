@@ -148,6 +148,11 @@ final class AdvanceTurn
                     );
                 }
 
+                foreach ($outcome->disabledBuildingKeys as $key) {
+                    $building = $buildingMap[$key];
+                    $building->setOperations(false, 0, $building->getPriority(), $building->getLevel());
+                }
+
                 foreach ($outcome->colonists as $colonistState) {
                     $colonistMap[$colonistState->key]->setCondition(
                         $colonistState->health,
@@ -218,6 +223,7 @@ final class AdvanceTurn
                         'condition' => $outcome->buildingConditions,
                         'staffing' => $outcome->staffing,
                         'unstaffed' => $outcome->unstaffedBuildingKeys,
+                        'disabled' => $outcome->disabledBuildingKeys,
                     ],
                     'events' => array_map(static fn (SimulationEvent $event): array => [
                         'type' => $event->type->value,

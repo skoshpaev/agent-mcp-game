@@ -26,7 +26,6 @@ final class BuildingStaffingBook
         'mine' => [[ColonistProfession::WORKER, ColonistProfession::ROBOTICIST]],
         'landing_pad' => [[ColonistProfession::WORKER]],
         'radio_antenna' => [[ColonistProfession::ENGINEER]],
-        'telescope' => [[ColonistProfession::ENGINEER]],
         'anti_meteor_laser' => [[ColonistProfession::GUARD]],
     ];
 
