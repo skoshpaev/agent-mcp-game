@@ -74,10 +74,9 @@ jobs:
           php bin/console lint:yaml config
           php bin/console lint:container --env=test
 
-      - name: Validate Docker Compose profiles
+      - name: Validate Docker Compose configuration
         run: |
           docker compose --env-file .env.example config --quiet
-          docker compose --env-file .env.example --profile n8n config --quiet
 
       - name: Build Nginx command center image
         run: docker compose build nginx

@@ -1,6 +1,6 @@
 COMPOSE := docker compose
 
-.PHONY: help init config build install up down status logs smoke migrate seed tick frontend-install frontend-build frontend-dev n8n-up n8n-import test-unit test-functional test-integration test-simulation test-mcp
+.PHONY: help init config build install up down status logs smoke migrate seed tick frontend-install frontend-build frontend-dev test-unit test-functional test-integration test-simulation test-mcp
 
 help:
 	@printf '%s\n' \
@@ -15,8 +15,6 @@ help:
 		'down         Stop services and preserve the PostgreSQL volume' \
 		'status       Show service status' \
 		'logs         Follow service logs' \
-		'n8n-up       Start the optional n8n service profile' \
-		'n8n-import   Import the Colony Zero status-observer workflow into n8n' \
 		'smoke        Start services and verify PHP, Nginx, and PostgreSQL' \
 		'migrate      Apply pending PostgreSQL schema migrations' \
 		'seed         Create the deterministic Peaceful Start world when it is absent' \
@@ -75,12 +73,6 @@ seed: migrate
 tick: up
 	@test -n "$(WORLD)" -a -n "$(COLONY)" -a -n "$(VERSION)" -a -n "$(KEY)" -a -n "$(FOOD)" || { printf '%s\n' 'Set WORLD, COLONY, VERSION, KEY, and FOOD.' >&2; exit 2; }
 	$(COMPOSE) exec -T php php bin/console app:turn:advance "$(WORLD)" "$(COLONY)" "$(VERSION)" "$(KEY)" "$(FOOD)" $(foreach building,$(REPAIRS),--repair="$(building)")
-
-n8n-up: install
-	$(COMPOSE) --profile n8n up --detach --build
-
-n8n-import: n8n-up
-	$(COMPOSE) --profile n8n exec -T -u node n8n n8n import:workflow --input=/opt/colony-zero/workflows/colony-status-observer.json
 
 test-unit: up
 	$(COMPOSE) exec -T php php bin/phpunit --testsuite Unit

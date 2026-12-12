@@ -39,29 +39,11 @@ Scenario seeding never overwrites an existing world. Replay commands use fixed p
 
 For a complete MCP-managed recovery from a replayed energy crisis, see the [agent demonstration](agent-demo.md).
 
-## Optional n8n observer
+## External n8n observer
 
-n8n is not required by the simulator or MCP server. Its optional Compose profile uses the existing PostgreSQL server in a separate `n8n` schema and keeps instance data and encryption keys in the `n8n_data` volume. No Redis service is used.
+n8n is managed and started separately from Colony Zero. The Colony Zero Compose project does not define, start, stop, or store data for n8n. Its own stack and database remain independent.
 
-The normal `make up` command leaves optional-profile containers alone. Use `make n8n-up` to start Colony Zero and n8n together; it enables the profile in the same Compose operation.
-
-Start n8n, import the example workflow, then open `http://127.0.0.1:5678`, review the imported draft, and publish it in the editor:
-
-```sh
-make n8n-up
-make n8n-import
-```
-
-The workflow is read-only: it accepts a world and colony key, fetches the persisted REST observation, and returns that JSON. After publishing, call it with:
-
-```sh
-curl --fail-with-body --silent --show-error \
-  -X POST http://127.0.0.1:5678/webhook/colony-zero-status \
-  -H 'Content-Type: application/json' \
-  --data '{"world_key":"peaceful-start","colony_key":"outpost-7"}'
-```
-
-Stop only the optional service with `docker compose --profile n8n stop n8n`; its PostgreSQL schema and named volume remain in place.
+The example read-only workflow is in `examples/n8n/colony-status-observer.json`. Before importing it into an external n8n instance, change its HTTP Request node URL from the internal Compose host `http://nginx` to the REST base address reachable from that instance. The workflow only reads colony state, events, and snapshots; it does not submit turns.
 
 ## Dependencies
 
@@ -86,7 +68,6 @@ docker compose exec -T php composer analyse
 docker compose exec -T php composer style:check
 docker compose exec -T php php bin/phpunit
 docker compose --env-file .env.example config --quiet
-docker compose --env-file .env.example --profile n8n config --quiet
 ```
 
 `composer validate` currently reports that no software license is declared. The project has not selected a license.

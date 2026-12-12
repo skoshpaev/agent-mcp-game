@@ -72,38 +72,5 @@ services:
       retries: 10
       start_period: 10s
 
-  n8n:
-    image: n8nio/n8n:3.5.6
-    profiles: [n8n]
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:${N8N_HTTP_PORT:-5678}:5678"
-    environment:
-      DB_TYPE: postgresdb
-      DB_POSTGRESDB_HOST: postgres
-      DB_POSTGRESDB_PORT: 5432
-      DB_POSTGRESDB_DATABASE: ${POSTGRES_DB:-colony_zero}
-      DB_POSTGRESDB_USER: ${POSTGRES_USER:-colony_zero}
-      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:-colony_zero_local}
-      DB_POSTGRESDB_SCHEMA: n8n
-      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
-      N8N_HOST: localhost
-      N8N_PORT: 5678
-      N8N_PROTOCOL: http
-      N8N_SECURE_COOKIE: "false"
-      N8N_WEBHOOK_URL: http://localhost:${N8N_HTTP_PORT:-5678}/
-      GENERIC_TIMEZONE: UTC
-      TZ: UTC
-      N8N_DIAGNOSTICS_ENABLED: "false"
-    volumes:
-      - n8n_data:/home/node/.n8n
-      - ./examples/n8n:/opt/colony-zero/workflows:ro
-    depends_on:
-      postgres:
-        condition: service_healthy
-      nginx:
-        condition: service_healthy
-
 volumes:
   postgres_data:
-  n8n_data:

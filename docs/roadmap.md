@@ -25,7 +25,7 @@ The owner replaced the original eight-building, aggregate-population prototype r
 | 12. MCP action tools | Complete | Bearer-protected, versioned, idempotent turn actions work through MCP. |
 | 13. MCP resources and prompts | Complete | Publish the implemented rulebook, colony status template, and five reusable role prompts. |
 | 14. Scenarios and console | Complete | Seed five isolated scenarios, replay fixed plans idempotently, evaluate forecasts, and show persisted mission status. |
-| 15. n8n | Complete | Optional PostgreSQL-backed profile imports and runs a credential-free, read-only colony status workflow. |
+| 15. n8n | External integration | n8n is managed separately; the sample observer remains available, but Colony Zero no longer runs or stores n8n. |
 | 16. CI and hardening | Complete | PHPStan, PSR-12 style checks, Composer audit, Symfony and Compose lint, and PostgreSQL-backed GitHub Actions are configured. |
 | 17. Documentation and demonstration | Complete | Reproducible setup, API/MCP instructions, diagrams, adaptive crisis demonstration, and final end-to-end verification. |
 | 18. Building maintenance | Complete | Deterministic wear and resource-costed repairs persist through turns and are available to REST, MCP, and Console clients. |
@@ -64,6 +64,24 @@ The owner replaced the original eight-building, aggregate-population prototype r
 - `docker compose --profile n8n exec -T n8n sh -ec 'wget -S -qO- http://127.0.0.1:5678/healthz >/dev/null'`: passed with HTTP 200.
 - n8n logs contain repeated `OAuth token request failed` messages, but the container starts and its health endpoint returns HTTP 200. This change addresses Compose profile removal; those OAuth log entries are a separate credential or external integration issue if a specific workflow is failing.
 - Existing `config/reference.php` and `.idea/` user changes remain untouched.
+
+## External n8n correction — 2026-12-12
+
+- The owner clarified that n8n is a separate, already-managed service and must not be started as part of the Colony Zero Compose project.
+- Removed the in-project n8n service, volume declaration, port setting, `make n8n-up` and `make n8n-import` targets, and profile-specific CI validation. Updated documentation to describe the sample as an external integration.
+- Stopped and removed only the project-managed `colony-zero-n8n-1` container created in this project; its named `n8n_data` volume was not removed. The separately managed n8n instance was not touched.
+- The observer workflow still requires its HTTP Request node URL to be changed from the old internal `http://nginx` address to a REST URL reachable from the external n8n instance.
+
+## Command Center colony art — 2026-12-12
+
+- Added a 4×4 building illustration atlas and a separate 4×4 colonist portrait atlas. Building cards use their building type to select an illustration; colonist rows show varied portraits.
+- Converted the generated atlases to WebP and use those optimized assets in the frontend.
+- `npm run build --prefix frontend`: passed; Vite emitted both WebP atlases and the dashboard bundle.
+- `docker compose --env-file .env.example config --quiet`: passed.
+- `git diff --check`: passed.
+- `docker compose build nginx`: passed; the pinned multi-stage image built the dashboard and both WebP files.
+- `docker compose exec -T nginx sh -ec 'wget -qO- http://127.0.0.1/command-center/ | grep -q "Colony Zero Command Center"; test -s /usr/share/nginx/html/command-center/assets/colonist-portraits-OSzhx3uN.webp; test -s /usr/share/nginx/html/command-center/assets/colony-buildings-4J8PLKj4.webp; wget -qO /dev/null http://127.0.0.1/command-center/assets/colonist-portraits-OSzhx3uN.webp; wget -qO /dev/null http://127.0.0.1/command-center/assets/colony-buildings-4J8PLKj4.webp'`: passed; the page and both image assets were served from Nginx.
+- `make smoke`: passed; PostgreSQL, PHP, Nginx, mission control, Command Center, and health routes passed. The active Colony Zero Compose services are Nginx, PHP, and PostgreSQL only.
 
 ## Phase 0 — Repository foundation
 
