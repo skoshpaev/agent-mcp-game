@@ -149,6 +149,7 @@ The required refined metal is removed from stock when a building is created. Ope
 | Water Tank | 100 kg metal | Adds 2,500 deciliters of water capacity per level. |
 | Storage | 200 kg metal | Adds 1,000 capacity units per level to each listed resource stock. |
 | Canteen | 150 kg metal | Consumes 10 energy per hour; provides water and allocated food service while powered and staffed. |
+| Greenhouse | 100 kg metal | Consumes 30 energy and 20 deciliters of water; produces 150 food points and 2 kg medicinal plants per hour. |
 | Bio-Dome | 150 kg metal | Consumes 30 energy and 20 deciliters of water; produces 150 food points, 20 kg vegetables, 20 kg grain, and 10 kg starch per hour. |
 | Dorm | 150 kg metal | Consumes 5 energy per hour; restores 1 psychological-condition point per level. |
 | Cabin | 100 kg metal | Consumes 5 energy per hour; restores 2 psychological-condition points per level. |
@@ -202,6 +203,7 @@ Solar output is zero from 18:00 through 05:59. Each world stores its star distan
 Production chains are server-owned. In particular:
 
 - Oxygen generators consume power and water to supply breathable air.
+- Greenhouses consume water and staffed growing time to produce food and medicinal plants.
 - Bio-Domes consume water and staffed growing time to produce vegetables, grain, and starch.
 - Processing Plants convert iron ore to metal and starch to bioplastic.
 - Factories produce spare parts and semiconductors from documented inputs.

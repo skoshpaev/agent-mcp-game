@@ -51,6 +51,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(1808, $outcome->resource(ResourceType::OXYGEN)->quantity);
         self::assertSame(2998, $outcome->resource(ResourceType::WATER)->quantity);
         self::assertSame(8030, $outcome->resource(ResourceType::FOOD)->quantity);
+        self::assertSame(2, $outcome->produced(ResourceType::MEDICINAL_PLANTS));
         self::assertSame(610, $outcome->resource(ResourceType::METALS)->quantity);
         self::assertSame(120, $outcome->produced(ResourceType::ENERGY));
         self::assertSame(115, $outcome->consumed(ResourceType::ENERGY));
