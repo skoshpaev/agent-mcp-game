@@ -12,8 +12,23 @@ The API is rooted at `/api/v1`. Observation calls read current state, events, an
 | `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/events` | Read recent simulation events. |
 | `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/snapshots` | Read historical colony snapshots. |
 | `POST /api/v1/worlds/{worldKey}/colonies/{colonyKey}/turns` | Submit one authorized management plan and resolve one turn. |
+| `POST /api/v1/operator/missions` | Start a fresh isolated mission using operator authorization. |
 
-The read-only web dashboard is served at `/command-center/`. It calls only the `GET` observation endpoints above, so it needs no command token and cannot advance a turn.
+The command center is served at `/command-center/`. It reads colony data through the `GET` endpoints and can start a new isolated mission with the operator-only endpoint. It cannot advance a game turn.
+
+## Start a new mission
+
+The operator endpoint creates a new scenario run and never overwrites or deletes an existing save. Each run key must be unique; retrying the same request returns the existing run without changing it. The MCP server does not expose this operation, and `COLONY_COMMAND_TOKEN` is not accepted. Configure a separate `COLONY_OPERATOR_TOKEN`; the command center asks for it when starting a mission and keeps it only in page memory.
+
+```sh
+curl --fail --silent --show-error \
+  -H "Authorization: Bearer ${COLONY_OPERATOR_TOKEN}" \
+  -H 'Content-Type: application/json' \
+  --data '{"scenario":"peaceful-start","run_key":"operator-run-20261212-1"}' \
+  http://127.0.0.1:8080/api/v1/operator/missions
+```
+
+`scenario` must name a catalog scenario. `run_key` must be a lowercase slug of at most 32 characters. The response returns the new world and colony keys; the initial state is seeded with that scenario's starting resources and buildings.
 
 Example:
 

@@ -13,6 +13,7 @@ use App\Entity\Colonist;
 use App\Entity\World;
 use App\Enum\BuildingType;
 use App\Enum\ResourceType;
+use App\Enum\WorldStatus;
 use App\Repository\BuildingRepository;
 use App\Repository\ColonyRepository;
 use App\Repository\ResourceStockRepository;
@@ -136,6 +137,24 @@ final class ColonyApiTest extends WebTestCase
         self::assertSame(0, $nextColony['population']);
     }
 
+    public function testColonyStateExposesBothTerminalWorldStatuses(): void
+    {
+        foreach ([WorldStatus::COMPLETED, WorldStatus::DEFEATED] as $status) {
+            $worldKey = 'terminal-'.$status->value;
+            $world = new World($worldKey, $worldKey, $status);
+            $this->entityManager->persist($world);
+            $this->entityManager->persist(new Colony($world, 'outpost-7', 'Outpost 7', 0, 0));
+        }
+        $this->entityManager->flush();
+
+        foreach ([WorldStatus::COMPLETED, WorldStatus::DEFEATED] as $status) {
+            $this->client->request('GET', '/api/v1/worlds/terminal-'.$status->value.'/colonies/outpost-7');
+
+            self::assertResponseIsSuccessful();
+            self::assertSame($status->value, $this->responseData()['world']['status']);
+        }
+    }
+
     public function testUnknownWorldReturnsStructuredNotFoundError(): void
     {
         $this->client->request('GET', '/api/v1/worlds/missing-world/colonies/outpost-7');
@@ -211,6 +230,52 @@ final class ColonyApiTest extends WebTestCase
         self::assertResponseHeaderSame('www-authenticate', 'Bearer');
         self::assertSame('unauthorized', $this->responseData()['error']['code']);
         self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+    }
+
+    public function testOperatorMissionStartDoesNotAcceptTheAgentCommandToken(): void
+    {
+        $this->client->request('POST', '/api/v1/operator/missions', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_AUTHORIZATION' => 'Bearer '.(getenv('COLONY_COMMAND_TOKEN') ?: 'test-agent-token'),
+        ], json_encode([
+            'scenario' => 'peaceful-start',
+            'run_key' => 'agent-forbidden',
+        ], JSON_THROW_ON_ERROR));
+
+        self::assertResponseStatusCodeSame(401);
+        self::assertSame('unauthorized', $this->responseData()['error']['code']);
+        self::assertSame(0, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM worlds WHERE world_key = 'peaceful-start-agent-forbidden'"));
+    }
+
+    public function testOperatorCanStartAnIsolatedFreshMissionIdempotently(): void
+    {
+        $request = json_encode([
+            'scenario' => 'peaceful-start',
+            'run_key' => 'operator-restart-1',
+        ], JSON_THROW_ON_ERROR);
+        $headers = [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_AUTHORIZATION' => 'Bearer '.(getenv('COLONY_OPERATOR_TOKEN') ?: 'test-operator-token'),
+        ];
+
+        $this->client->request('POST', '/api/v1/operator/missions', [], [], $headers, $request);
+
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame([
+            'created' => true,
+            'world_key' => 'peaceful-start-operator-restart-1',
+            'colony_key' => 'outpost-7',
+            'scenario' => 'peaceful-start',
+        ], $this->responseData());
+        self::assertSame('running', $this->connection->fetchOne("SELECT status FROM worlds WHERE world_key = 'peaceful-start-operator-restart-1'"));
+        self::assertSame(0, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM buildings b INNER JOIN colonies c ON c.id = b.colony_id INNER JOIN worlds w ON w.id = c.world_id WHERE w.world_key = 'peaceful-start-operator-restart-1'"));
+        self::assertSame(8640, (int) $this->connection->fetchOne("SELECT stock.quantity FROM resource_stocks stock INNER JOIN colonies c ON c.id = stock.colony_id INNER JOIN worlds w ON w.id = c.world_id WHERE w.world_key = 'peaceful-start-operator-restart-1' AND stock.resource_type = 'food'"));
+
+        $this->client->request('POST', '/api/v1/operator/missions', [], [], $headers, $request);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(false, $this->responseData()['created']);
+        self::assertSame(1, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM worlds WHERE world_key = 'peaceful-start-operator-restart-1'"));
     }
 
     public function testTurnCommandRejectsMalformedJsonAndUnsupportedMediaType(): void

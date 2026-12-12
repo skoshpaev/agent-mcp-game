@@ -60,6 +60,7 @@ sequenceDiagram
 ## Module responsibilities
 
 - **Transport:** HTTP controllers, MCP tools/resources/prompts, and Console commands parse bounded inputs and format outputs.
+- **Operator boundary:** starting a fresh mission is a REST-only operator command authenticated with `COLONY_OPERATOR_TOKEN`; it is separate from the agent's `COLONY_COMMAND_TOKEN` and is not registered as an MCP tool. It creates a new isolated world and preserves previous runs.
 - **Application:** command/query handlers coordinate validation, transactions, authorization, and shared use cases.
 - **Simulation:** pure deterministic rules calculate power, production, consumption, building condition, colonist health and psychological state, events, and campaign outcomes.
 - **Persistence:** Doctrine entities and repositories load/save PostgreSQL state and history.
