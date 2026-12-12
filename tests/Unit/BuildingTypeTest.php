@@ -61,6 +61,10 @@ final class BuildingTypeTest extends TestCase
         self::assertSame(100, BuildingType::WATER_EXTRACTOR->constructionMetalCostPerLevel());
         self::assertSame(100, BuildingType::WATER_TANK->constructionMetalCostPerLevel());
         self::assertSame(200, BuildingType::STORAGE->constructionMetalCostPerLevel());
+        self::assertSame(100, BuildingType::SOLAR_PANEL->constructionMetalCostPerLevel());
+        foreach (BuildingType::planetbaseTypes() as $type) {
+            self::assertGreaterThan(0, $type->constructionMetalCostPerLevel());
+        }
         self::assertSame(300, (new TurnPlan(0, [new TurnBuildingCommand(
             'wind-turbine-alpha',
             constructionType: BuildingType::WIND_TURBINE,
@@ -68,10 +72,4 @@ final class BuildingTypeTest extends TestCase
         )]))->constructionMetalCost());
     }
 
-    public function testConstructionCostIsUnavailableForUnimplementedBuildings(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-
-        BuildingType::SOLAR_PANEL->constructionMetalCostPerLevel();
-    }
 }

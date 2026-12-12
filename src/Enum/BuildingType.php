@@ -78,15 +78,7 @@ enum BuildingType: string
 
     public function hasImplementedRecipe(): bool
     {
-        return !in_array($this, self::planetbaseTypes(), true)
-            || in_array($this, [
-                self::OXYGEN_GENERATOR,
-                self::WATER_EXTRACTOR,
-                self::WIND_TURBINE,
-                self::POWER_COLLECTOR,
-                self::WATER_TANK,
-                self::STORAGE,
-            ], true);
+        return $this !== self::SOLAR_PANEL;
     }
 
     public function constructionMetalCostPerLevel(): int
@@ -101,9 +93,31 @@ enum BuildingType: string
             self::MINING_FACILITY,
             self::MAINTENANCE_WORKSHOP,
             self::POWER_COLLECTOR,
-            self::WATER_TANK => 100,
-            self::STORAGE => 200,
+            self::WATER_TANK,
+            self::AIRLOCK,
+            self::CABIN,
+            self::SOLAR_PANEL,
+            self::RADIO_ANTENNA,
+            self::LIGHTNING_ROD => 100,
+            self::CONNECTION => 50,
+            self::DORM,
+            self::CANTEEN,
+            self::BAR,
+            self::BIO_DOME,
+            self::SICK_BAY,
+            self::LAB,
+            self::MINE,
+            self::TELESCOPE => 150,
             self::WIND_TURBINE => 150,
+            self::STORAGE => 200,
+            self::PROCESSING_PLANT,
+            self::MULTI_DOME => 250,
+            self::FACTORY,
+            self::CONTROL_CENTER,
+            self::ROBOTICS_FACILITY,
+            self::LANDING_PAD => 300,
+            self::ANTI_METEOR_LASER => 350,
+            self::STARPORT => 600,
             default => throw new \InvalidArgumentException(sprintf('Construction cost is not defined for building type "%s".', $this->value)),
         };
     }
