@@ -50,4 +50,13 @@ final class BuildingRecipeTest extends TestCase
         self::assertSame([], $recipes->for(BuildingType::WATER_TANK)->outputs);
         self::assertSame([], $recipes->for(BuildingType::STORAGE)->outputs);
     }
+
+    public function testOxygenGeneratorConsumesWaterAtTheDocumentedRate(): void
+    {
+        $recipe = (new BuildingRecipeBook())->for(BuildingType::OXYGEN_GENERATOR);
+
+        self::assertSame(15, $recipe->energyPerLevel);
+        self::assertSame([ResourceType::WATER->value => 10], $recipe->inputs);
+        self::assertSame([ResourceType::OXYGEN->value => 20], $recipe->outputs);
+    }
 }

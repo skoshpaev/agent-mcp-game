@@ -77,7 +77,9 @@ final class AdvanceTurnTest extends KernelTestCase
         self::assertSame(['key' => 'peaceful-start', 'tick' => 1, 'version' => 1], $result->toArray()['world']);
         self::assertSame(76, $result->toArray()['colony']['morale']);
         self::assertSame(8520, $result->toArray()['resources']['food']['quantity']);
-        self::assertSame(38, $result->toArray()['resources']['water']['quantity']);
+        self::assertSame(28, $result->toArray()['resources']['water']['quantity']);
+        self::assertSame(22, $result->toArray()['resources']['water']['consumption']);
+        self::assertSame(20, $result->toArray()['resources']['oxygen']['production']);
         self::assertSame(0, $result->toArray()['resources']['food']['production']);
         self::assertSame(120, $result->toArray()['resources']['food']['consumption']);
 
@@ -101,7 +103,7 @@ final class AdvanceTurnTest extends KernelTestCase
         self::assertCount(1, $events);
         self::assertSame(SimulationEventType::BUILDING_INPUT_SHORTAGE, $events[0]->getType());
         self::assertSame(ResourceType::WATER, $events[0]->getResource());
-        self::assertSame(10, $events[0]->getAmount());
+        self::assertSame(20, $events[0]->getAmount());
     }
 
     public function testRepeatWithSameKeyAndPayloadDoesNotAdvanceTwice(): void

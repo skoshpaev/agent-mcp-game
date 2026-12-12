@@ -34,6 +34,7 @@ final class BuildingRecipeBook
             BuildingType::STORAGE => new BuildingRecipe(energyPerLevel: 0),
             BuildingType::OXYGEN_GENERATOR => new BuildingRecipe(
                 energyPerLevel: 15,
+                inputs: [ResourceType::WATER->value => 10],
                 outputs: [ResourceType::OXYGEN->value => 20],
             ),
             BuildingType::WATER_EXTRACTOR => new BuildingRecipe(

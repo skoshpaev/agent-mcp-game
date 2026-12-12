@@ -46,11 +46,12 @@ final class DeterministicTurnSimulatorTest extends TestCase
         ], 99), $outcome->buildingConditions);
         self::assertSame(1015, $outcome->resource(ResourceType::ENERGY)->quantity);
         self::assertSame(1808, $outcome->resource(ResourceType::OXYGEN)->quantity);
-        self::assertSame(3008, $outcome->resource(ResourceType::WATER)->quantity);
+        self::assertSame(2998, $outcome->resource(ResourceType::WATER)->quantity);
         self::assertSame(8030, $outcome->resource(ResourceType::FOOD)->quantity);
         self::assertSame(610, $outcome->resource(ResourceType::METALS)->quantity);
         self::assertSame(120, $outcome->produced(ResourceType::ENERGY));
         self::assertSame(105, $outcome->consumed(ResourceType::ENERGY));
+        self::assertSame(42, $outcome->consumed(ResourceType::WATER));
         self::assertEquals($outcome, $simulator->resolve($state, $plan));
     }
 
@@ -137,6 +138,9 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(0, $outcome->produced(ResourceType::FOOD));
         self::assertSame(40, $outcome->produced(ResourceType::WATER));
         self::assertSame(28, $outcome->resource(ResourceType::WATER)->quantity);
+        self::assertSame(0, $outcome->produced(ResourceType::OXYGEN));
+        self::assertSame(12, $outcome->consumed(ResourceType::WATER));
+        self::assertTrue($this->hasEvent($outcome, SimulationEventType::BUILDING_INPUT_SHORTAGE, 10));
         self::assertTrue($this->hasEvent($outcome, SimulationEventType::BUILDING_INPUT_SHORTAGE, 20));
     }
 
