@@ -98,6 +98,18 @@ All authoritative quantities are non-negative integers with explicit storage cap
 
 New raw-material and manufactured-resource stocks start empty with a capacity of 5,000 units each. Recipe quantities, power draws, staffing, and construction costs are balance data; each will be versioned in the code and recorded here before its feature is marked complete.
 
+### First exterior construction and operating rates
+
+Construction costs are paid in refined metal when a building is created. Operating rates are per building level per fictional hour and use integer units. Building condition scales production using the simulator's existing integer rule. These first recipes describe a neutral-weather baseline; the later weather phase will add deterministic storm modifiers.
+
+| Building | Construction cost per level | Operating rate per level |
+| --- | ---: | --- |
+| Wind Turbine | 150 kg metal | Generates 80 energy per hour in neutral weather. |
+| Power Collector | 100 kg metal | Charges or discharges up to 100 energy per hour; it does not create energy. |
+| Water Extractor | 100 kg metal | Consumes 15 energy and produces 40 deciliters of water per hour. |
+
+Solar Panel operation is deferred until a deterministic day/night and star-distance model can represent daylight-only output. Water Tank operation is deferred until storage capacity can be attributed to buildings instead of only to the colony-wide resource stock. Neither structure is enabled by this first operating slice.
+
 Production chains are server-owned. In particular:
 
 - Oxygen generators consume power and water to supply breathable air.
