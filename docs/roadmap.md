@@ -91,6 +91,15 @@ The owner replaced the original eight-building, aggregate-population prototype r
 - `docker compose build nginx`: passed.
 - `docker compose exec -T nginx sh -ec 'nginx -t && wget -qO- http://127.0.0.1/command-center/ | grep -q "Colony Zero Command Center" && for asset in /usr/share/nginx/html/command-center/assets/*.webp; do test -s "$asset"; wget -qO /dev/null "http://127.0.0.1/command-center/assets/${asset##*/}"; done'`: passed; Nginx served the dashboard and both image assets.
 
+## Colony portrait style — 2026-12-12
+
+- Replaced the crew portraits with a 4×4 atlas of distinct anime-style characters, using the owner's reference for clean linework and cel shading. The dark background matches the avatar cards.
+- Converted the atlas to WebP; the file is 257 KB.
+- `npm run build --prefix frontend`: passed; Vite emitted the new portrait atlas and dashboard bundle.
+- `docker compose build nginx && docker compose up -d --no-deps nginx`: passed; only Colony Zero's Nginx image was rebuilt and refreshed.
+- `docker compose exec -T nginx sh -ec 'nginx -t && wget -qO- http://127.0.0.1/command-center/ | grep -q "Colony Zero Command Center" && for asset in /usr/share/nginx/html/command-center/assets/*.webp; do test -s "$asset"; wget -qO /dev/null "http://127.0.0.1/command-center/assets/${asset##*/}"; done'`: passed; Nginx served the dashboard and both atlases.
+- `git diff --check`: passed.
+
 ## Phase 0 — Repository foundation
 
 ### Acceptance criteria
