@@ -1325,6 +1325,7 @@ function ResourceCard({ resource, onDetails }) {
     resource.produced ??
     resource.production ??
     resource.last_produced ??
+    resource.production_per_tick ??
     flows.produced ??
     flows.production
   );
@@ -1332,6 +1333,7 @@ function ResourceCard({ resource, onDetails }) {
     resource.consumed ??
     resource.consumption ??
     resource.last_consumed ??
+    resource.consumption_per_tick ??
     flows.consumed ??
     flows.consumption
   );
