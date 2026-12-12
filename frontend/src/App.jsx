@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
+import buildingAtlas from "./assets/colony-buildings.webp";
+import colonistAtlas from "./assets/colonist-portraits.webp";
 const API = "/api/v1";
 const REFRESH_INTERVAL = 10000;
 const PAGE_SIZE = 25;
@@ -522,16 +524,18 @@ const CSS = `
     gap: 11px;
   }
   .avatar {
-    width: 34px;
-    height: 34px;
+    width: 56px;
+    height: 56px;
     display: grid;
     place-items: center;
-    border-radius: 8px;
-    background: #193343;
+    border-radius: 50%;
+    background-color: #193343;
+    background-image: url("${colonistAtlas}");
+    background-size: 400% 400%;
+    background-repeat: no-repeat;
     border: 1px solid #2c4e61;
-    color: var(--cyan);
-    font-size: 16px;
-    font-weight: 600;
+    flex: 0 0 56px;
+    box-shadow: 0 0 14px #53d8f522;
   }
   .person-name {
     font-weight: 600;
@@ -599,9 +603,17 @@ const CSS = `
     gap: 10px;
     margin-bottom: 18px;
   }
-  .building-symbol {
-    font-size: 34px;
-    color: var(--cyan);
+  .building-art {
+    width: 104px;
+    height: 104px;
+    flex: 0 0 104px;
+    border: 1px solid #294052;
+    border-radius: 8px;
+    background-color: #101a24;
+    background-image: url("${buildingAtlas}");
+    background-size: 400% 400%;
+    background-repeat: no-repeat;
+    box-shadow: inset 0 0 20px #07101988;
   }
   .building-name {
     margin: 0 0 6px;
@@ -885,23 +897,51 @@ const RESOURCE_ICONS = {
   spare_parts: "⚙",
   fuel: "♨",
 };
-const BUILDING_ICONS = {
-  greenhouse: "✿",
-  solar_array: "☀",
-  solar_panel: "☀",
-  canteen: "◫",
-  habitat: "⌂",
-  dormitory: "⌂",
-  oxygen_generator: "◎",
-  water_extractor: "◉",
-  mine: "◆",
-  storage: "▣",
-  battery: "ϟ",
-  power_collector: "ϟ",
-  sick_bay: "✚",
-  factory: "⚙",
-  control_center: "◈",
+const BUILDING_SPRITES = {
+  airlock: 0,
+  connection: 1,
+  oxygen_generator: 2,
+  canteen: 3,
+  bio_dome: 4,
+  greenhouse: 4,
+  dorm: 5,
+  dormitory: 5,
+  cabin: 6,
+  sick_bay: 7,
+  storage: 8,
+  processing_plant: 9,
+  mining_facility: 9,
+  mine: 9,
+  factory: 10,
+  maintenance_workshop: 10,
+  lab: 11,
+  control_center: 12,
+  robotics_facility: 13,
+  bar: 14,
+  multi_dome: 14,
+  recreation_dome: 14,
+  solar_array: 15,
+  solar_panel: 15,
+  wind_turbine: 15,
+  power_collector: 15,
+  battery_storage: 15,
+  water_extractor: 2,
+  water_tank: 8,
+  landing_pad: 15,
+  starport: 15,
+  radio_antenna: 12,
+  telescope: 12,
+  anti_meteor_laser: 15,
+  lightning_rod: 15,
 };
+function spritePosition(index) {
+  const column = index % 4;
+  const row = Math.floor(index / 4);
+
+  return {
+    backgroundPosition: `${column * 100 / 3}% ${row * 100 / 3}%`,
+  };
+}
 function humanize(value) {
   return String(value ?? "Unknown")
     .replace(/[_-]/g, " ")
@@ -1360,12 +1400,6 @@ function Colonists({ items, onDetails }) {
                   colonist.name ??
                   colonist.key ??
                   "Unknown";
-                const initials = String(name)
-                  .split(/\s+/)
-                  .slice(0, 2)
-                  .map((part) => part[0])
-                  .join("")
-                  .toUpperCase();
                 const health = numeric(
                   colonist.health
                 );
@@ -1396,9 +1430,12 @@ function Colonists({ items, onDetails }) {
                   <tr key={colonist.key ?? index}>
                     <td>
                       <div className="person">
-                        <div className="avatar">
-                          {initials}
-                        </div>
+                        <div
+                          className="avatar"
+                          role="img"
+                          aria-label={`${name} portrait`}
+                          style={spritePosition(index % 16)}
+                        />
                         <div>
                           <div className="person-name">
                             {name}
@@ -1468,9 +1505,12 @@ function Buildings({ items, onDetails }) {
                 key={building.key ?? index}
               >
                 <div className="building-header">
-                  <div className="building-symbol">
-                    {BUILDING_ICONS[building.type] ?? "▥"}
-                  </div>
+                  <div
+                    className="building-art"
+                    role="img"
+                    aria-label={`${humanize(building.type)} illustration`}
+                    style={spritePosition(BUILDING_SPRITES[building.type] ?? 0)}
+                  />
                   <Badge
                     tone={
                       enabled === true
