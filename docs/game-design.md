@@ -56,7 +56,7 @@ The catalogue has two groups. Building names below are stable API concepts; snak
 | Processing Plant | Workers refine iron ore into metal and starch into bioplastic. |
 | Factory | Engineers produce spare parts, semiconductors, and weapons. |
 | Lab | Biologists synthesize meat and make medical kits from medicinal plants. |
-| Control Center | Operates the power grid, meteor radar, defense turrets, and landing pads. |
+| Control Center | Operates the power grid and colony-wide anti-meteor defense. |
 | Robotics Facility | Builds and repairs transport, mining, and construction robots. |
 | Bar | Drinks and arcade machines restore psychological well-being. |
 | Multi-Dome | Large recreation complex that improves mood and health through sport, plants, and rest areas. |
@@ -71,11 +71,10 @@ The catalogue has two groups. Building names below are stable API concepts; snak
 | Water Extractor | Pumps groundwater for life support, cultivation, and drinking fountains. |
 | Water Tank | Stores water for droughts or power shortages. |
 | Mine | Workers and mining robots extract iron ore from a rocky deposit. |
-| Landing Pad | Receives small colonist and visitor ships. |
-| Starport | Receives large passenger ships; its construction wins the game. |
-| Radio Antenna | Increases the frequency of colonist ship arrivals. |
-| Telescope | Warns of incoming meteorites and solar flares when linked to a Control Center. |
-| Anti-Meteor Laser | Automatically intercepts meteorites in range when operated from a Control Center. |
+| Landing Pad | Provides a touchdown point for the scenario's initial arrival; no later ships arrive. |
+| Starport | Records campaign victory when constructed; it does not trigger another arrival. |
+| Radio Antenna | Has no arrival effect in the single-landing campaign. |
+| Anti-Meteor Laser | Automatically intercepts meteorites across the colony when operated from a Control Center. |
 | Lightning Rod | Protects exterior structures from lightning on storm worlds and routes discharge energy to batteries. |
 
 The simulation does not ask for coordinates or render a base. Every constructed building is attached to colony-wide utility stocks for power, water, and oxygen. Connections are recorded as buildings but do not gate access to those shared stocks; there is no spatial layout or network segmentation. Mines assume an accessible iron deposit in each scenario. Staff assignments and staffing shortages are Phase 21 behavior.
@@ -137,7 +136,6 @@ Construction requires refined metal from the colony's resource stock. The intege
 | Landing Pad | 300 kg metal |
 | Starport | 600 kg metal |
 | Radio Antenna | 100 kg metal |
-| Telescope | 150 kg metal |
 | Anti-Meteor Laser | 350 kg metal |
 | Lightning Rod | 100 kg metal |
 
@@ -167,9 +165,8 @@ The required refined metal is removed from stock when a building is created. Ope
 | Bar | 150 kg metal | Consumes 10 energy per hour; restores 3 psychological-condition points per level. |
 | Multi-Dome | 250 kg metal | Consumes 40 energy per hour; restores 4 psychological-condition and 1 health point per level. |
 | Mine | 150 kg metal | Consumes 20 energy; produces 10 kg iron ore per hour. |
-| Radio Antenna | 100 kg metal | Consumes 10 energy per hour. It does not yet trigger colonist arrivals; recruitment is not implemented. |
-| Telescope | 150 kg metal | Consumes 10 energy per hour. Forecast effects are Phase 22 behavior. |
-| Anti-Meteor Laser | 350 kg metal | Consumes 25 energy per hour. Interception effects are Phase 22 behavior. |
+| Radio Antenna | 100 kg metal | Consumes 10 energy per hour; does not summon additional ships or colonists during this single-landing campaign. |
+| Anti-Meteor Laser | 350 kg metal | Consumes 25 energy per hour; with an operating Control Center, prevents meteorite strikes across the colony. |
 
 ### Staffing requirements
 
@@ -194,7 +191,6 @@ Powered service buildings affect the whole colony because the headless simulatio
 | Mine | Worker or Roboticist |
 | Landing Pad | Worker |
 | Radio Antenna | Engineer |
-| Telescope | Engineer |
 | Anti-Meteor Laser | Guard |
 
 ### Building-based storage capacity
@@ -223,9 +219,9 @@ The engine calculates production, consumption, shortages, spoilage, overflow, st
 
 ## Environment and damage
 
-Storms are deterministic scheduled conditions. They accelerate energy generation under the documented storm and generator rules. Lightning affects exterior structures and can be redirected by a Lightning Rod into battery storage. Solar flares and meteorites can be forecast by a Telescope connected to an operating Control Center.
+Storms occur deterministically for six hours every 240 turns, beginning after turn 96. During storms, Wind Turbines generate three times their neutral-weather output, while Mines and Water Extractors stop operating. Repairs to exterior structures are rejected during storms. One lightning strike occurs during each storm; an operating Lightning Rod protects all exterior structures and routes up to 100 energy per level into available Power Collector capacity. Without a rod, lightning disables one exterior structure.
 
-A meteorite strike disables one eligible building until repaired. It never harms colonists. Anti-Meteor Lasers may prevent strikes only when their power, range, weapon ammunition, and Control Center requirements are satisfied. Weather, warnings, strike selection, and repairs are resolved by the server in a stable order.
+One meteorite strike is scheduled every 720 turns, beginning on turn 360. It disables one exterior building until repaired and never harms colonists. An enabled, staffed, and powered Anti-Meteor Laser prevents the strike when an enabled, staffed, and powered Control Center is also present. Protection is colony-wide; there are no coordinates or weapon ammunition requirements. Weather, strike selection, and repairs are resolved by the server in a stable order. Colonists arrive only with the initial landing; no later arrivals occur.
 
 ## Agent turn and security boundary
 
@@ -239,4 +235,4 @@ Only validated commands can mutate state. A failed action rolls back completely.
 
 ## Implementation status
 
-This ruleset supersedes the original eight-building, aggregate-population prototype. Phase 19 persists individual colonist profiles. Phase 20 provides all 28 Planetbase building identifiers, documented resource requirements and baseline recipes, shared REST/MCP construction, building-based capacity, and a deterministic solar cycle. Phase 21 resolves individual needs, profession staffing, health and psychological changes, building service effects, medical treatment, spoilage, deaths, defeat, Starport victory, and terminal-world rejection. Storm and defense effects belong to Phase 22. There is no currency or trade system.
+This ruleset supersedes the original eight-building, aggregate-population prototype. Phase 19 persists individual colonist profiles. Phase 20 added the requested building identifiers, documented resource requirements and baseline recipes, shared REST/MCP construction, building-based capacity, and a deterministic solar cycle. Phase 22 removed the Telescope; 27 Planetbase structures remain active. Phase 21 resolves individual needs, profession staffing, health and psychological changes, building service effects, medical treatment, spoilage, deaths, defeat, Starport victory, and terminal-world rejection. Storm and defense effects belong to Phase 22. The initial landing is the only colonist arrival; there are no follow-up ships. There is no currency or trade system.
