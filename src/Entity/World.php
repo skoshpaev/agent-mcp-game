@@ -109,6 +109,15 @@ class World
         ++$this->version;
     }
 
+    public function finish(WorldStatus $status): void
+    {
+        if ($this->status !== WorldStatus::RUNNING || !in_array($status, [WorldStatus::COMPLETED, WorldStatus::DEFEATED], true)) {
+            throw new InvalidArgumentException('Only a running world can enter a terminal campaign status.');
+        }
+
+        $this->status = $status;
+    }
+
     public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;

@@ -83,6 +83,15 @@ class Colony
         return $this->population;
     }
 
+    public function setPopulation(int $population): void
+    {
+        if ($population < 0) {
+            throw new InvalidArgumentException('Population cannot be negative.');
+        }
+
+        $this->population = $population;
+    }
+
     public function getMorale(): int
     {
         return $this->morale;

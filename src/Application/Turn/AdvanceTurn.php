@@ -16,13 +16,16 @@ use App\Entity\SimulationEventRecord;
 use App\Entity\TurnCommand;
 use App\Entity\TurnSnapshot;
 use App\Enum\ResourceType;
+use App\Enum\BuildingType;
 use App\Enum\WorldStatus;
 use App\Repository\BuildingRepository;
 use App\Repository\ColonyRepository;
+use App\Repository\ColonistRepository;
 use App\Repository\ResourceStockRepository;
 use App\Repository\TurnCommandRepository;
 use App\Repository\WorldRepository;
 use App\Simulation\BuildingState;
+use App\Simulation\ColonistState;
 use App\Simulation\ColonySimulationState;
 use App\Simulation\DeterministicTurnSimulator;
 use App\Simulation\ResourceState;
@@ -40,6 +43,7 @@ final class AdvanceTurn
         private readonly ColonyRepository $colonies,
         private readonly ResourceStockRepository $stocks,
         private readonly BuildingRepository $buildings,
+        private readonly ColonistRepository $colonists,
         private readonly TurnCommandRepository $commands,
         private readonly DeterministicTurnSimulator $simulator,
     ) {
@@ -105,6 +109,22 @@ final class AdvanceTurn
                 $buildingMap = $this->applyBuildingCommands($colony, $plan);
                 [$resourceStates, $stockMap] = $this->resourceStates($colony);
                 $buildingStates = $this->buildingStates($buildingMap);
+                $colonistMap = [];
+                $colonistStates = [];
+
+                foreach ($this->colonists->findByWorldAndColonyKeys($worldKey, $colonyKey) as $colonist) {
+                    if (!$colonist->isAlive()) {
+                        continue;
+                    }
+
+                    $colonistMap[$colonist->getKey()] = $colonist;
+                    $colonistStates[] = new ColonistState(
+                        $colonist->getKey(),
+                        $colonist->getProfession(),
+                        $colonist->getHealth(),
+                        $colonist->getPsychologicalCondition(),
+                    );
+                }
                 $outcome = $this->simulator->resolve(
                     new ColonySimulationState(
                         $colony->getPopulation(),
@@ -113,6 +133,7 @@ final class AdvanceTurn
                         $buildingStates,
                         $world->getCurrentTick(),
                         $world->getStarDistanceMilliAu(),
+                        $colonistStates,
                     ),
                     $plan,
                 );
@@ -127,7 +148,24 @@ final class AdvanceTurn
                     );
                 }
 
+                foreach ($outcome->colonists as $colonistState) {
+                    $colonistMap[$colonistState->key]->setCondition(
+                        $colonistState->health,
+                        $colonistState->psychologicalCondition,
+                    );
+                }
+
                 $world->advanceOneTurn();
+                $hasStarport = array_any(
+                    $buildingMap,
+                    static fn (Building $building): bool => $building->getType() === BuildingType::STARPORT,
+                ) || $this->buildings->hasStarportInWorldExceptColony($world, $colony);
+                if ($hasStarport) {
+                    $world->finish(WorldStatus::COMPLETED);
+                } elseif ($outcome->population === 0 && $this->colonists->countLivingByWorldExceptColony($world, $colony) === 0) {
+                    $world->finish(WorldStatus::DEFEATED);
+                }
+                $colony->setPopulation($outcome->population);
                 $colony->setMorale($outcome->morale);
                 $tick = $world->getCurrentTick();
                 $version = $world->getVersion();
@@ -157,7 +195,7 @@ final class AdvanceTurn
                     $colony,
                     $tick,
                     $version,
-                    $colony->getPopulation(),
+                    $outcome->population,
                     $outcome->morale,
                     $snapshotResources,
                     $this->buildingSnapshot($buildingMap),
@@ -165,10 +203,10 @@ final class AdvanceTurn
                 $this->entityManager->persist($snapshot);
 
                 $result = new TurnResult([
-                    'world' => ['key' => $world->getKey(), 'tick' => $tick, 'version' => $version],
+                    'world' => ['key' => $world->getKey(), 'tick' => $tick, 'version' => $version, 'status' => $world->getStatus()->value],
                     'colony' => [
                         'key' => $colony->getKey(),
-                        'population' => $colony->getPopulation(),
+                        'population' => $outcome->population,
                         'morale' => $outcome->morale,
                     ],
                     'plan' => $plan->toArray(),

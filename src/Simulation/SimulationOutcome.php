@@ -17,6 +17,7 @@ final readonly class SimulationOutcome
      * @param list<string> $unpoweredBuildingKeys
      * @param array<string, int> $buildingConditions
      * @param list<SimulationEvent> $events
+     * @param list<ColonistState> $colonists
      */
     public function __construct(
         public int $morale,
@@ -30,6 +31,8 @@ final readonly class SimulationOutcome
         public int $foodDemand,
         public int $foodServed,
         public array $events,
+        public array $colonists,
+        public int $population,
     ) {
     }
 

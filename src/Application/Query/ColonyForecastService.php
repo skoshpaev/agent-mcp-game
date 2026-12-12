@@ -7,14 +7,17 @@ namespace App\Application\Query;
 use App\Application\Turn\TurnException\ColonyNotFound;
 use App\Application\Turn\TurnException\WorldNotFound;
 use App\Entity\Building;
+use App\Entity\Colonist;
 use App\Entity\Colony;
 use App\Entity\ResourceStock;
 use App\Enum\ResourceType;
 use App\Repository\BuildingRepository;
 use App\Repository\ColonyRepository;
+use App\Repository\ColonistRepository;
 use App\Repository\ResourceStockRepository;
 use App\Repository\WorldRepository;
 use App\Simulation\BuildingState;
+use App\Simulation\ColonistState;
 use App\Simulation\ColonySimulationState;
 use App\Simulation\DeterministicTurnSimulator;
 use App\Simulation\ResourceState;
@@ -28,6 +31,7 @@ final class ColonyForecastService
         private readonly ColonyRepository $colonies,
         private readonly ResourceStockRepository $stocks,
         private readonly BuildingRepository $buildings,
+        private readonly ColonistRepository $colonists,
         private readonly DeterministicTurnSimulator $simulator,
     ) {
     }
@@ -62,6 +66,18 @@ final class ColonyForecastService
             ),
             $this->buildings->findBy(['colony' => $colony]),
         );
+        $colonistStates = array_map(
+            static fn (Colonist $colonist): ColonistState => new ColonistState(
+                $colonist->getKey(),
+                $colonist->getProfession(),
+                $colonist->getHealth(),
+                $colonist->getPsychologicalCondition(),
+            ),
+            array_values(array_filter(
+                $this->colonists->findByWorldAndColonyKeys($worldKey, $colonyKey),
+                static fn (Colonist $colonist): bool => $colonist->isAlive(),
+            )),
+        );
         $outcome = $this->simulator->resolve(
             new ColonySimulationState(
                 $colony->getPopulation(),
@@ -70,6 +86,7 @@ final class ColonyForecastService
                 $buildings,
                 $world->getCurrentTick(),
                 $world->getStarDistanceMilliAu(),
+                $colonistStates,
             ),
             new TurnPlan($foodToCanteen),
         );
@@ -83,7 +100,7 @@ final class ColonyForecastService
             ],
             'colony' => [
                 'key' => $colony->getKey(),
-                'population' => $colony->getPopulation(),
+                'population' => $outcome->population,
                 'morale' => $colony->getMorale(),
             ],
             'forecast' => self::outcomeView($outcome, $foodToCanteen, $world->getCurrentTick() + 1),
@@ -109,6 +126,7 @@ final class ColonyForecastService
         return [
             'tick' => $nextTick,
             'morale' => $outcome->morale,
+            'population' => $outcome->population,
             'food' => [
                 'demand' => $outcome->foodDemand,
                 'allocated' => $foodToCanteen,

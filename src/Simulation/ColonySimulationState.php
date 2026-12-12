@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Simulation;
 
 use App\Enum\ResourceType;
+use App\Enum\ColonistProfession;
 use InvalidArgumentException;
 
 final readonly class ColonySimulationState
@@ -15,9 +16,13 @@ final readonly class ColonySimulationState
     /** @var list<BuildingState> */
     private array $buildings;
 
+    /** @var list<ColonistState> */
+    private array $colonists;
+
     /**
      * @param list<mixed> $resources
      * @param list<mixed> $buildings
+     * @param list<ColonistState>|null $colonists
      */
     public function __construct(
         public int $population,
@@ -26,6 +31,7 @@ final readonly class ColonySimulationState
         array $buildings,
         public int $tick = 0,
         public int $starDistanceMilliAu = 1000,
+        ?array $colonists = null,
     ) {
         if ($population < 0) {
             throw new InvalidArgumentException('Population cannot be negative.');
@@ -82,6 +88,27 @@ final readonly class ColonySimulationState
 
         $this->resources = $resourceMap;
         $this->buildings = $validatedBuildings;
+
+        if ($colonists === null) {
+            $colonists = [];
+
+            for ($index = 1; $index <= $population; ++$index) {
+                $colonists[] = new ColonistState(sprintf('simulation-colonist-%d', $index), ColonistProfession::WORKER, 100, $morale);
+            }
+        }
+
+        foreach ($colonists as $colonist) {
+            if ($colonist->health === 0) {
+                throw new InvalidArgumentException('Only living colonists can enter the turn simulator.');
+            }
+        }
+
+        if (count($colonists) !== $population) {
+            throw new InvalidArgumentException('Population must match the living colonist states.');
+        }
+
+        usort($colonists, static fn (ColonistState $left, ColonistState $right): int => strcmp($left->key, $right->key));
+        $this->colonists = $colonists;
     }
 
     public function resource(ResourceType $type): ResourceState
@@ -99,5 +126,11 @@ final readonly class ColonySimulationState
     public function buildings(): array
     {
         return $this->buildings;
+    }
+
+    /** @return list<ColonistState> */
+    public function colonists(): array
+    {
+        return $this->colonists;
     }
 }

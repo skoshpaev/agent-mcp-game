@@ -313,13 +313,36 @@ final class DeterministicTurnSimulatorTest extends TestCase
         );
         $outcome = $this->simulator()->resolve($state, new TurnPlan(foodToCanteen: 0));
 
-        self::assertSame(50, $outcome->morale);
+        self::assertSame(45, $outcome->morale);
+        self::assertSame(30, $outcome->colonists[0]->health);
+        self::assertSame(45, $outcome->colonists[0]->psychologicalCondition);
+        self::assertSame(12, $outcome->population);
         self::assertSame(0, $outcome->resource(ResourceType::OXYGEN)->quantity);
         self::assertSame(0, $outcome->resource(ResourceType::WATER)->quantity);
         self::assertSame(0, $outcome->resource(ResourceType::FOOD)->quantity);
         self::assertTrue($this->hasEvent($outcome, SimulationEventType::OXYGEN_SHORTAGE, 12));
         self::assertTrue($this->hasEvent($outcome, SimulationEventType::WATER_SHORTAGE, 12));
         self::assertTrue($this->hasEvent($outcome, SimulationEventType::FOOD_SHORTAGE, 120));
+    }
+
+    public function testAColonistDiesWhenHealthReachesZero(): void
+    {
+        $resources = array_map(
+            static fn (ResourceType $type): ResourceState => new ResourceState(
+                $type,
+                $type === ResourceType::FOOD ? 20 : ($type === ResourceType::OXYGEN ? 0 : 10),
+                5000,
+            ),
+            ResourceType::cases(),
+        );
+        $colonist = new \App\Simulation\ColonistState('injured-colonist', \App\Enum\ColonistProfession::WORKER, 40, 70);
+        $state = new ColonySimulationState(1, 70, $resources, [], colonists: [$colonist]);
+
+        $outcome = $this->simulator()->resolve($state, new TurnPlan(10));
+
+        self::assertSame(0, $outcome->population);
+        self::assertSame(0, $outcome->colonists[0]->health);
+        self::assertTrue($this->hasEvent($outcome, SimulationEventType::COLONIST_DIED, 1));
     }
 
     public function testFoodPlanCannotExceedPostProductionStock(): void

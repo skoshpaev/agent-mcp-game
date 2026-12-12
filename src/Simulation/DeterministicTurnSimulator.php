@@ -14,6 +14,7 @@ final class DeterministicTurnSimulator
         private readonly BuildingRecipeBook $recipes,
         private readonly BuildingCapacityBook $capacities,
         private readonly SolarPanelOutput $solarPanelOutput = new SolarPanelOutput(),
+        private readonly ColonistSurvivalResolver $survivalResolver = new ColonistSurvivalResolver(),
     ) {
     }
 
@@ -275,17 +276,19 @@ final class DeterministicTurnSimulator
 
         $foodServed = min($plan->foodToCanteen, $foodDemand);
         $demands = [
-            ResourceType::OXYGEN->value => $state->population,
-            ResourceType::WATER->value => $state->population,
+            ResourceType::OXYGEN->value => $state->population * GameBalance::OXYGEN_UNITS_PER_COLONIST_PER_TURN,
+            ResourceType::WATER->value => $state->population * GameBalance::WATER_DECILITERS_PER_COLONIST_PER_TURN,
             ResourceType::FOOD->value => $foodServed,
         ];
         $shortages = [];
+        $servedNeeds = [];
 
         foreach ($demands as $resourceKey => $demand) {
             $resource = $resources[$resourceKey];
             $consumed = min($resource->quantity, $demand);
             $shortage = $demand - $consumed;
             $consumption[$resourceKey] += $consumed;
+            $servedNeeds[$resourceKey] = $consumed;
             $resources[$resourceKey] = new ResourceState(
                 $resource->type,
                 $resource->quantity - $consumed,
@@ -301,20 +304,13 @@ final class DeterministicTurnSimulator
             }
         }
 
-        $moraleChange = 0;
-
         foreach ($shortages as $resourceKey => $shortage) {
-            [$eventType, $severity, $penalty] = match ($resourceKey) {
-                ResourceType::OXYGEN->value => [SimulationEventType::OXYGEN_SHORTAGE, SimulationSeverity::CRITICAL, 15],
-                ResourceType::WATER->value => [SimulationEventType::WATER_SHORTAGE, SimulationSeverity::WARNING, 5],
-                ResourceType::FOOD->value => [SimulationEventType::FOOD_SHORTAGE, SimulationSeverity::WARNING, 5],
+            [$eventType, $severity] = match ($resourceKey) {
+                ResourceType::OXYGEN->value => [SimulationEventType::OXYGEN_SHORTAGE, SimulationSeverity::CRITICAL],
+                ResourceType::WATER->value => [SimulationEventType::WATER_SHORTAGE, SimulationSeverity::WARNING],
+                ResourceType::FOOD->value => [SimulationEventType::FOOD_SHORTAGE, SimulationSeverity::WARNING],
             };
-            $moraleChange -= $penalty;
             $events[] = new SimulationEvent($eventType, $severity, $shortage, ResourceType::from($resourceKey));
-        }
-
-        if ($shortages === []) {
-            $moraleChange = 1;
         }
 
         if ($overflow[ResourceType::ENERGY->value] > 0) {
@@ -341,8 +337,23 @@ final class DeterministicTurnSimulator
         }
         ksort($buildingConditions, SORT_STRING);
 
+        $survival = $this->survivalResolver->resolve(
+            $state,
+            $servedNeeds[ResourceType::OXYGEN->value],
+            $servedNeeds[ResourceType::WATER->value],
+            $foodServed,
+        );
+
+        if ($survival->deaths > 0) {
+            $events[] = new SimulationEvent(
+                SimulationEventType::COLONIST_DIED,
+                SimulationSeverity::CRITICAL,
+                $survival->deaths,
+            );
+        }
+
         return new SimulationOutcome(
-            max(0, min(100, $state->morale + $moraleChange)),
+            $survival->morale,
             $resources,
             $production,
             $consumption,
@@ -353,6 +364,8 @@ final class DeterministicTurnSimulator
             $foodDemand,
             $foodServed,
             $events,
+            $survival->colonists,
+            $survival->population,
         );
     }
 

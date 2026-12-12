@@ -12,4 +12,5 @@ enum SimulationEventType: string
     case OXYGEN_SHORTAGE = 'oxygen_shortage';
     case WATER_SHORTAGE = 'water_shortage';
     case STORAGE_OVERFLOW = 'storage_overflow';
+    case COLONIST_DIED = 'colonist_died';
 }
