@@ -80,8 +80,16 @@ The owner replaced the original eight-building, aggregate-population prototype r
 - `docker compose --env-file .env.example config --quiet`: passed.
 - `git diff --check`: passed.
 - `docker compose build nginx`: passed; the pinned multi-stage image built the dashboard and both WebP files.
-- `docker compose exec -T nginx sh -ec 'wget -qO- http://127.0.0.1/command-center/ | grep -q "Colony Zero Command Center"; test -s /usr/share/nginx/html/command-center/assets/colonist-portraits-OSzhx3uN.webp; test -s /usr/share/nginx/html/command-center/assets/colony-buildings-4J8PLKj4.webp; wget -qO /dev/null http://127.0.0.1/command-center/assets/colonist-portraits-OSzhx3uN.webp; wget -qO /dev/null http://127.0.0.1/command-center/assets/colony-buildings-4J8PLKj4.webp'`: passed; the page and both image assets were served from Nginx.
+- Nginx runtime verification passed; see the Building atlas cleanup entry below for the exact check against the final asset filenames.
 - `make smoke`: passed; PostgreSQL, PHP, Nginx, mission control, Command Center, and health routes passed. The active Colony Zero Compose services are Nginx, PHP, and PostgreSQL only.
+
+## Building atlas cleanup — 2026-12-12
+
+- Visual inspection found colored cutout-edge artifacts in the initial transparent building atlas. Replaced it with a clean, opaque 4×4 atlas on the dashboard's dark background and retained the same sprite mapping.
+- `npm run build --prefix frontend`: passed; Vite emitted the corrected building atlas, colonist portraits, and dashboard bundle.
+- `git diff --check`: passed.
+- `docker compose build nginx`: passed.
+- `docker compose exec -T nginx sh -ec 'nginx -t && wget -qO- http://127.0.0.1/command-center/ | grep -q "Colony Zero Command Center" && for asset in /usr/share/nginx/html/command-center/assets/*.webp; do test -s "$asset"; wget -qO /dev/null "http://127.0.0.1/command-center/assets/${asset##*/}"; done'`: passed; Nginx served the dashboard and both image assets.
 
 ## Phase 0 — Repository foundation
 
