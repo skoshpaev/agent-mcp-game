@@ -44,7 +44,7 @@ The catalogue has two groups. Building names below are stable API concepts; snak
 | Dorm | Shared bunks provide high-capacity sleeping space. |
 | Cabin | Private one-person room; restores rest faster than a dorm bunk. |
 | Sick Bay | Medics treat injury, radiation exposure, and illness using medical kits. |
-| Storage | Protects stored materials from outdoor spoilage and speeds cargo loading. |
+| Storage | Protects stored materials from outdoor spoilage and increases resource capacity. |
 | Processing Plant | Workers refine iron ore into metal and starch into bioplastic. |
 | Factory | Engineers produce spare parts, semiconductors, and weapons. |
 | Lab | Biologists synthesize meat and make medical kits from medicinal plants. |
@@ -63,9 +63,9 @@ The catalogue has two groups. Building names below are stable API concepts; snak
 | Water Extractor | Pumps groundwater for life support, cultivation, and drinking fountains. |
 | Water Tank | Stores water for droughts or power shortages. |
 | Mine | Workers and mining robots extract iron ore from a rocky deposit. |
-| Landing Pad | Receives small colonist, trader, and visitor ships. |
-| Starport | Receives large trade and passenger ships; its construction wins the game. |
-| Radio Antenna | Increases the frequency of trade and colonist ships. |
+| Landing Pad | Receives small colonist and visitor ships. |
+| Starport | Receives large passenger ships; its construction wins the game. |
+| Radio Antenna | Increases the frequency of colonist ship arrivals. |
 | Telescope | Warns of incoming meteorites and solar flares when linked to a Control Center. |
 | Anti-Meteor Laser | Automatically intercepts meteorites in range when operated from a Control Center. |
 | Lightning Rod | Protects exterior structures from lightning on storm worlds and routes discharge energy to batteries. |
@@ -121,7 +121,7 @@ Each stock retains its scenario-defined base capacity. Storage buildings add a d
 | Water Tank | `water` | 2,500 deciliters |
 | Storage | `food`, `metals`, `vegetables`, `grain`, `artificial_meat`, `starch`, `iron_ore`, `bioplastic`, `spare_parts`, `semiconductors`, `weapons`, `medicinal_plants`, `medical_kits`, `robots` | 1,000 units for each stock |
 
-Solar Panel operation is deferred until a deterministic day/night and star-distance model can represent daylight-only output. Storage capacity is implemented independently from future spoilage protection and cargo-loading behavior; the current project has no spoilage or trading simulation.
+Solar Panel operation is deferred until a deterministic day/night and star-distance model can represent daylight-only output. Storage capacity is implemented independently from future spoilage protection. Trading, traders, and cargo loading are outside the game scope; there is no trade simulation.
 
 Production chains are server-owned. In particular:
 
@@ -153,4 +153,4 @@ Only validated commands can mutate state. A failed action rolls back completely.
 
 ## Implementation status
 
-This ruleset supersedes the original eight-building, aggregate-population prototype. Existing code and completed roadmap phases remain historical evidence of the prototype; they do not imply that the new catalogue, individual survival rules, or campaign outcomes are implemented. Phase 19 now persists individual colonist profiles. Phase 20 is in progress: the resource vocabulary, multi-resource recipe foundation, 28 stable building identifiers, and an empty Peaceful Start seed with a 72-hour food reserve are present. Wind Turbine, Power Collector, Water Extractor, Water Tank, and Storage costs and energy/storage behavior are implemented. Storage capacity does not yet protect against spoilage or affect cargo loading. Most new building types still lack complete costs and operating rules and are rejected in turn plans.
+This ruleset supersedes the original eight-building, aggregate-population prototype. Existing code and completed roadmap phases remain historical evidence of the prototype; they do not imply that the new catalogue, individual survival rules, or campaign outcomes are implemented. Phase 19 now persists individual colonist profiles. Phase 20 is in progress: the resource vocabulary, multi-resource recipe foundation, 28 stable building identifiers, and an empty Peaceful Start seed with a 72-hour food reserve are present. Wind Turbine, Power Collector, Water Extractor, Water Tank, and Storage costs and energy/storage behavior are implemented. Storage capacity does not yet protect against spoilage. Trading, traders, and cargo loading are not part of the game. Most new building types still lack complete costs and operating rules and are rejected in turn plans.
