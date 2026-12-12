@@ -908,7 +908,8 @@ const NAVIGATION = [
   { id: "resources", icon: "⬡", label: "Resources" },
   { id: "colonists", icon: "♙", label: "Colonists" },
   { id: "buildings", icon: "▥", label: "Infrastructure" },
-  { id: "events", icon: "≋", label: "Event Log" },
+  { id: "events", icon: "≋", label: "Simulation Events" },
+  { id: "agent-actions", icon: "⌁", label: "Agent Actions" },
   { id: "snapshots", icon: "◷", label: "Snapshots" },
   { id: "telemetry", icon: "⌘", label: "Raw Telemetry" },
 ];
@@ -1707,6 +1708,50 @@ function Events({
     </Section>
   );
 }
+function AgentActions({ items, page, onMore, loading, onDetails }) {
+  return (
+    <Section title="Agent Action Log" count={items.length}>
+      <div className="panel">
+        {items.length === 0 ? (
+          <Empty>No MCP tool calls recorded for this colony.</Empty>
+        ) : (
+          items.map((action) => {
+            const tone = action.status === "succeeded"
+              ? "green"
+              : action.status === "failed" ? "red" : "yellow";
+            const marker = tone === "red"
+              ? "danger"
+              : tone === "yellow" ? "warn" : "";
+            return (
+              <div className="event" key={action.id}>
+                <div className={`event-marker ${marker}`} />
+                <div className="event-content">
+                  <div className="event-title">{action.description}</div>
+                  <div className="event-message">
+                    {action.result_description ?? "Call is still running."}
+                  </div>
+                  <div className="event-meta">
+                    {humanize(action.status)} · {action.tool} · {action.created_at ?? ""}
+                  </div>
+                </div>
+                <button className="button small" onClick={() => onDetails(action)}>
+                  Details ↗
+                </button>
+              </div>
+            );
+          })
+        )}
+        {page?.has_more && (
+          <div className="pagination">
+            <button className="button" disabled={loading} onClick={onMore}>
+              {loading ? "Loading..." : "Load older actions ↓"}
+            </button>
+          </div>
+        )}
+      </div>
+    </Section>
+  );
+}
 function Snapshots({
   items,
   page,
@@ -1896,8 +1941,10 @@ export default function App() {
   const [colonyKey, setColonyKey] = useState("");
   const [state, setState] = useState(null);
   const [events, setEvents] = useState([]);
+  const [agentActions, setAgentActions] = useState([]);
   const [snapshots, setSnapshots] = useState([]);
   const [eventPage, setEventPage] = useState(null);
+  const [agentActionPage, setAgentActionPage] = useState(null);
   const [snapshotPage, setSnapshotPage] = useState(null);
   const [activeTab, setActiveTab] = useState("overview");
   const [autoRefresh, setAutoRefresh] = useState(true);
@@ -1932,6 +1979,10 @@ export default function App() {
   const currentEvents =
     loadedHistoryPath === basePath
       ? events
+      : [];
+  const currentAgentActions =
+    loadedHistoryPath === basePath
+      ? agentActions
       : [];
   const currentSnapshots =
     loadedHistoryPath === basePath
@@ -2069,7 +2120,12 @@ export default function App() {
       return;
     }
     const controller = new AbortController();
+    let historyInFlight = false;
     async function loadHistory() {
+      if (historyInFlight) {
+        return;
+      }
+      historyInFlight = true;
       setHistoryLoading(true);
       setHistoryError("");
       try {
@@ -2084,11 +2140,16 @@ export default function App() {
             { limit: PAGE_SIZE },
             controller.signal
           ),
+          apiGet(
+            `${basePath}/agent-actions`,
+            { limit: PAGE_SIZE },
+            controller.signal
+          ),
         ]);
         if (controller.signal.aborted) {
           return;
         }
-        const [eventResult, snapshotResult] = results;
+        const [eventResult, snapshotResult, agentActionResult] = results;
         const errors = [];
         if (eventResult.status === "fulfilled") {
           setEvents(
@@ -2116,17 +2177,34 @@ export default function App() {
             `Snapshots: ${errorMessage(snapshotResult.reason)}`
           );
         }
+        if (agentActionResult.status === "fulfilled") {
+          setAgentActions(extractList(agentActionResult.value, "agent_actions"));
+          setAgentActionPage(getPage(agentActionResult.value));
+        } else {
+          setAgentActions([]);
+          setAgentActionPage(null);
+          errors.push(`Agent actions: ${errorMessage(agentActionResult.reason)}`);
+        }
         setLoadedHistoryPath(basePath);
         setHistoryError(errors.join(" | "));
       } finally {
+        historyInFlight = false;
         if (!controller.signal.aborted) {
           setHistoryLoading(false);
         }
       }
     }
     loadHistory();
-    return () => controller.abort();
-  }, [basePath, refreshKey]);
+    const interval = autoRefresh
+      ? setInterval(loadHistory, REFRESH_INTERVAL)
+      : null;
+    return () => {
+      controller.abort();
+      if (interval) {
+        clearInterval(interval);
+      }
+    };
+  }, [basePath, autoRefresh, refreshKey]);
   const payload =
     currentState?.data ??
     currentState ??
@@ -2265,6 +2343,36 @@ export default function App() {
       }
     } finally {
       setSnapshotsLoading(false);
+    }
+  }
+  async function loadMoreAgentActions() {
+    if (
+      eventsLoading ||
+      !basePath ||
+      loadedHistoryPath !== basePath ||
+      !agentActionPage?.has_more ||
+      agentActionPage.next_cursor == null
+    ) {
+      return;
+    }
+    setEventsLoading(true);
+    try {
+      const result = await apiGet(
+        `${basePath}/agent-actions`,
+        { limit: PAGE_SIZE, before_id: agentActionPage.next_cursor }
+      );
+      if (selectionRef.current !== basePath) return;
+      setAgentActions((previous) =>
+        deduplicate(
+          [...previous, ...extractList(result, "agent_actions")],
+          (action) => action.id
+        )
+      );
+      setAgentActionPage(getPage(result));
+    } catch (error) {
+      if (selectionRef.current === basePath) setHistoryError(errorMessage(error));
+    } finally {
+      setEventsLoading(false);
     }
   }
   const selectionRef = React.useRef(basePath);
@@ -2500,6 +2608,16 @@ export default function App() {
             onDetails={setDetails}
           />
         );
+      case "agent-actions":
+        return (
+          <AgentActions
+            items={currentAgentActions}
+            page={loadedHistoryPath === basePath ? agentActionPage : null}
+            loading={eventsLoading || historyLoading}
+            onMore={loadMoreAgentActions}
+            onDetails={setDetails}
+          />
+        );
       case "snapshots":
         return (
           <Snapshots
@@ -2547,9 +2665,11 @@ export default function App() {
                     colonies,
                     state: currentState,
                     events: currentEvents,
+                    agent_actions: currentAgentActions,
                     snapshots: currentSnapshots,
                     pagination: {
                       events: eventPage,
+                      agent_actions: agentActionPage,
                       snapshots: snapshotPage,
                     },
                   },

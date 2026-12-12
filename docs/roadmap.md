@@ -34,6 +34,24 @@ The owner replaced the original eight-building, aggregate-population prototype r
 | 21. Survival and campaign outcomes | Complete | Individual survival, profession staffing, canteen access, health/morale services, daily spoilage, persisted deaths, defeat, Starport victory, and terminal-world rejection are implemented. |
 | 22. Weather, hazards, and alerts | Complete | Deterministic storms and hazards, exterior work restrictions, lightning and meteorite protection, persisted events, and live read-only storm status are implemented. Telescope forecasting is removed. |
 | 23. Operator campaign controls | Complete | The command center displays victory and defeat and can start a fresh isolated campaign through a separate operator-authenticated REST endpoint. |
+| 24. Agent action audit log | Complete | Registered MCP tool calls persist sanitized arguments, a readable intent, completion status, and result/error description; the Command Center exposes them separately from simulation events. |
+
+## Phase 24 — Agent action audit log — 2026-12-12
+
+- Status: complete.
+- Added PostgreSQL-backed records for all seven registered MCP tools. Each call is logged before execution and then marked successful or failed; interrupted calls remain visibly started. Logs include read-only observations, forecasts, successful and rejected turn actions, and unscoped world/colony listing calls.
+- Credential-like argument keys are recursively removed, authorization headers are never stored, and MCP session identifiers are represented only by a short prefix of a SHA-256 hash.
+- Added `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/agent-actions` with bounded `limit` and exclusive `before_id` pagination. The selected colony view also includes unscoped setup calls. Simulation events remain in their own endpoint and dashboard tab.
+- Added an Agent Actions dashboard tab with human-readable intent and result, tool name, status, timestamp, details, and older-page loading.
+- Scope limitation: MCP protocol discovery, prompt/resource reads, unknown tool names, and requests rejected by MCP schema validation before a tool method runs are not recorded. The audit log covers registered MCP tool invocations.
+- `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction --env=test`: passed; migration `Version20261212211500` applied to the test database.
+- `docker compose exec -T php php bin/phpunit tests/Controller/McpApiTest.php`: passed; 1 test, 104 assertions, covering the MCP tool audit records and paginated REST response.
+- `docker compose exec -T php php bin/console doctrine:schema:validate --env=test`: passed; mappings and test database schema are in sync.
+- `docker compose exec -T php composer analyse`: passed; PHPStan reported no errors.
+- `docker compose exec -T php composer style:check`: passed; no files required formatting.
+- `npm run build --prefix frontend`: passed; Vite built the dashboard and image assets.
+- `git diff --check`: passed.
+- Next: continue with the earliest incomplete roadmap phase; no later game mechanics were added in this phase.
 
 ## Read-only Command Center — 2026-12-11
 
