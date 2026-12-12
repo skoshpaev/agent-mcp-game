@@ -145,7 +145,7 @@ final class AgentActionRecorder
 
             if (is_array($world) && is_int($world['tick'] ?? null)) {
                 return $toolName === 'advance_colony_turn'
-                    ? sprintf('Advanced the colony to turn %d.', $world['tick'])
+                    ? sprintf('Advanced one tick; the colony is now at tick %d.', $world['tick'])
                     : sprintf('Read colony state at turn %d.', $world['tick']);
             }
         }

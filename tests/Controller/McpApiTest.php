@@ -270,6 +270,10 @@ final class McpApiTest extends WebTestCase
         self::assertSame(9, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM agent_action_logs'));
         self::assertSame(1, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM agent_action_logs WHERE tool_name = 'advance_colony_turn' AND status = 'failed'"));
         self::assertSame(2, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM agent_action_logs WHERE tool_name = 'advance_colony_turn' AND status = 'succeeded'"));
+        self::assertSame(
+            'Advanced one tick; the colony is now at tick 1.',
+            $this->connection->fetchOne("SELECT result_description FROM agent_action_logs WHERE tool_name = 'advance_colony_turn' AND status = 'succeeded' ORDER BY id ASC LIMIT 1"),
+        );
 
         $this->client->request('GET', '/api/v1/worlds/peaceful-start/colonies/outpost-7/agent-actions?limit=2');
         self::assertResponseIsSuccessful();
