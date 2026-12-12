@@ -71,7 +71,7 @@ final class ColonyApiTest extends WebTestCase
         self::assertSame('stable', $ava['psychological_status']);
         self::assertSame(8640, $data['resources']['food']['quantity']);
         self::assertSame(15000, $data['resources']['food']['capacity']);
-        self::assertCount(8, $data['buildings']);
+        self::assertCount(9, $data['buildings']);
         self::assertSame('habitat-alpha', $data['buildings'][0]['key']);
     }
 
@@ -294,7 +294,7 @@ final class ColonyApiTest extends WebTestCase
         $result = $this->responseData();
         self::assertSame(200, $result['resources']['metals']['consumption']);
         self::assertSame(410, $result['resources']['metals']['quantity']);
-        self::assertSame(9, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM buildings'));
+        self::assertSame(10, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM buildings'));
 
         $this->client->request('GET', '/api/v1/worlds/peaceful-start/colonies/outpost-7/snapshots');
         $snapshot = $this->responseData()['items'][0];
@@ -426,7 +426,7 @@ final class ColonyApiTest extends WebTestCase
         self::assertResponseStatusCodeSame(422);
         self::assertSame('invalid_turn_command', $this->responseData()['error']['code']);
         self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
-        self::assertSame(8, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM buildings'));
+        self::assertSame(9, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM buildings'));
         self::assertSame(50, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'metals'"));
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_snapshots'));
     }

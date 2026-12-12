@@ -107,11 +107,11 @@ final class ScenarioWorkflowTest extends KernelTestCase
         self::assertSame('energy-crisis-command', $replayResult['world_key']);
 
         $evaluateCommand = new CommandTester(self::getContainer()->get(EvaluateColonyCommand::class));
-        self::assertSame(0, $evaluateCommand->execute([
+        self::assertSame(1, $evaluateCommand->execute([
             'world-key' => $seed->worldKey,
             'colony-key' => $seed->colonyKey,
         ]));
-        self::assertStringContainsString('PASSED', $evaluateCommand->getDisplay());
+        self::assertStringContainsString('NOT PASSED', $evaluateCommand->getDisplay());
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT current_tick FROM worlds WHERE world_key = :key', ['key' => $seed->worldKey]));
 
         $listCommand = new CommandTester(self::getContainer()->get(ListScenariosCommand::class));

@@ -20,6 +20,7 @@ final class LegacyPrototypeBuildingFixture
             ['greenhouse-alpha', BuildingType::GREENHOUSE, 4],
             ['battery-alpha', BuildingType::BATTERY_STORAGE, 5],
             ['maintenance-workshop-alpha', BuildingType::MAINTENANCE_WORKSHOP, 6],
+            ['canteen-alpha', BuildingType::CANTEEN, 7],
             ['mining-facility-alpha', BuildingType::MINING_FACILITY, 10],
             ['solar-array-alpha', BuildingType::SOLAR_ARRAY, 50],
         ];

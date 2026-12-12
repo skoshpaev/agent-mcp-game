@@ -78,7 +78,7 @@ final class AdvanceTurnTest extends KernelTestCase
         );
 
         self::assertSame(['key' => 'peaceful-start', 'tick' => 1, 'version' => 1, 'status' => 'running'], $result->toArray()['world']);
-        self::assertSame(75, $result->toArray()['colony']['morale']);
+        self::assertSame(76, $result->toArray()['colony']['morale']);
         self::assertSame(8520, $result->toArray()['resources']['food']['quantity']);
         self::assertSame(28, $result->toArray()['resources']['water']['quantity']);
         self::assertSame(22, $result->toArray()['resources']['water']['consumption']);
@@ -93,7 +93,7 @@ final class AdvanceTurnTest extends KernelTestCase
         self::assertNotNull($colony);
         self::assertSame(1, $world->getCurrentTick());
         self::assertSame(1, $world->getVersion());
-        self::assertSame(75, $colony->getMorale());
+        self::assertSame(76, $colony->getMorale());
 
         $snapshot = self::getContainer()->get(TurnSnapshotRepository::class)->findOneByColonyAndTick($colony, 1);
         self::assertNotNull($snapshot);
@@ -136,7 +136,7 @@ final class AdvanceTurnTest extends KernelTestCase
 
         self::assertNotNull($colonist);
         self::assertSame(50, $colonist->getHealth());
-        self::assertSame(63, $colonist->getPsychologicalCondition());
+        self::assertSame(64, $colonist->getPsychologicalCondition());
         self::assertSame(12, (int) $this->connection->fetchOne("SELECT population FROM colonies WHERE colony_key = 'outpost-7'"));
     }
 

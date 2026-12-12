@@ -31,13 +31,14 @@ final class DeterministicTurnSimulatorTest extends TestCase
 
         $outcome = $simulator->resolve($state, $plan);
 
-        self::assertSame(76, $outcome->morale);
+        self::assertSame(77, $outcome->morale);
         self::assertSame(120, $outcome->foodDemand);
         self::assertSame(120, $outcome->foodServed);
-        self::assertSame(['habitat-alpha', 'oxygen-generator-alpha', 'water-extractor-alpha', 'greenhouse-alpha', 'battery-alpha', 'maintenance-workshop-alpha', 'mining-facility-alpha', 'solar-array-alpha'], $outcome->poweredBuildingKeys);
+        self::assertSame(['habitat-alpha', 'oxygen-generator-alpha', 'water-extractor-alpha', 'greenhouse-alpha', 'battery-alpha', 'maintenance-workshop-alpha', 'canteen-alpha', 'mining-facility-alpha', 'solar-array-alpha'], $outcome->poweredBuildingKeys);
         self::assertSame([], $outcome->unpoweredBuildingKeys);
         self::assertSame(array_fill_keys([
             'battery-alpha',
+            'canteen-alpha',
             'greenhouse-alpha',
             'habitat-alpha',
             'maintenance-workshop-alpha',
@@ -46,13 +47,13 @@ final class DeterministicTurnSimulatorTest extends TestCase
             'solar-array-alpha',
             'water-extractor-alpha',
         ], 99), $outcome->buildingConditions);
-        self::assertSame(1015, $outcome->resource(ResourceType::ENERGY)->quantity);
+        self::assertSame(1005, $outcome->resource(ResourceType::ENERGY)->quantity);
         self::assertSame(1808, $outcome->resource(ResourceType::OXYGEN)->quantity);
         self::assertSame(2998, $outcome->resource(ResourceType::WATER)->quantity);
         self::assertSame(8030, $outcome->resource(ResourceType::FOOD)->quantity);
         self::assertSame(610, $outcome->resource(ResourceType::METALS)->quantity);
         self::assertSame(120, $outcome->produced(ResourceType::ENERGY));
-        self::assertSame(105, $outcome->consumed(ResourceType::ENERGY));
+        self::assertSame(115, $outcome->consumed(ResourceType::ENERGY));
         self::assertSame(42, $outcome->consumed(ResourceType::WATER));
         self::assertEquals($outcome, $simulator->resolve($state, $plan));
     }
@@ -64,6 +65,24 @@ final class DeterministicTurnSimulatorTest extends TestCase
 
         self::assertSame(160, $outcome->produced(ResourceType::ENERGY));
         self::assertSame(160, $outcome->overflowed(ResourceType::ENERGY));
+    }
+
+    public function testWaterAndAllocatedFoodAreInaccessibleWithoutAnOperatingCanteen(): void
+    {
+        $colonist = new ColonistState('colonist-alpha', ColonistProfession::WORKER, 100, 75);
+        $state = $this->emptyState(
+            quantityOverrides: ['oxygen' => 10, 'water' => 10, 'food' => 10],
+            population: 1,
+            colonists: [$colonist],
+        );
+
+        $outcome = $this->simulator()->resolve($state, new TurnPlan(10));
+
+        self::assertSame(0, $outcome->foodServed);
+        self::assertSame(0, $outcome->consumed(ResourceType::WATER));
+        self::assertSame(10, $outcome->resource(ResourceType::WATER)->quantity);
+        self::assertSame(0, $outcome->consumed(ResourceType::FOOD));
+        self::assertSame(10, $outcome->resource(ResourceType::FOOD)->quantity);
     }
 
     public function testSolarPanelOnlyProducesDuringDaylightAndScalesWithStarDistance(): void
@@ -176,7 +195,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(80, $outcome->produced(ResourceType::ENERGY));
         self::assertSame(15, $outcome->consumed(ResourceType::ENERGY));
         self::assertSame(40, $outcome->produced(ResourceType::WATER));
-        self::assertSame(39, $outcome->resource(ResourceType::WATER)->quantity);
+        self::assertSame(40, $outcome->resource(ResourceType::WATER)->quantity);
         self::assertSame(65, $outcome->overflowed(ResourceType::ENERGY));
     }
 
@@ -205,13 +224,13 @@ final class DeterministicTurnSimulatorTest extends TestCase
         $state = $this->state(enabledOverrides: ['solar-array-alpha' => false]);
         $outcome = $this->simulator()->resolve($state, new TurnPlan(foodToCanteen: 120));
 
-        self::assertSame(915, $outcome->resource(ResourceType::ENERGY)->quantity);
-        self::assertSame(85, $outcome->consumed(ResourceType::ENERGY));
+        self::assertSame(905, $outcome->resource(ResourceType::ENERGY)->quantity);
+        self::assertSame(95, $outcome->consumed(ResourceType::ENERGY));
         self::assertSame(['mining-facility-alpha', 'solar-array-alpha'], $outcome->unpoweredBuildingKeys);
         self::assertSame(100, $outcome->buildingConditions['mining-facility-alpha']);
         self::assertSame(100, $outcome->buildingConditions['solar-array-alpha']);
         self::assertSame(99, $outcome->buildingConditions['habitat-alpha']);
-        self::assertTrue($this->hasEvent($outcome, SimulationEventType::POWER_SHORTAGE, 5));
+        self::assertTrue($this->hasEvent($outcome, SimulationEventType::POWER_SHORTAGE, 15));
     }
 
     public function testGreenhouseCannotUseWaterProducedInTheSameTurn(): void
@@ -334,9 +353,9 @@ final class DeterministicTurnSimulatorTest extends TestCase
         );
         $outcome = $this->simulator()->resolve($state, new TurnPlan(foodToCanteen: 0));
 
-        self::assertSame(45, $outcome->morale);
+        self::assertSame(46, $outcome->morale);
         self::assertSame(30, $outcome->colonists[0]->health);
-        self::assertSame(45, $outcome->colonists[0]->psychologicalCondition);
+        self::assertSame(46, $outcome->colonists[0]->psychologicalCondition);
         self::assertSame(12, $outcome->population);
         self::assertSame(0, $outcome->resource(ResourceType::OXYGEN)->quantity);
         self::assertSame(0, $outcome->resource(ResourceType::WATER)->quantity);
@@ -423,6 +442,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
             ['greenhouse-alpha', BuildingType::GREENHOUSE, 4],
             ['battery-alpha', BuildingType::BATTERY_STORAGE, 5],
             ['maintenance-workshop-alpha', BuildingType::MAINTENANCE_WORKSHOP, 6],
+            ['canteen-alpha', BuildingType::CANTEEN, 7],
             ['mining-facility-alpha', BuildingType::MINING_FACILITY, 10],
             ['solar-array-alpha', BuildingType::SOLAR_ARRAY, 50],
         ];

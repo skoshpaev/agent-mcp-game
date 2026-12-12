@@ -16,6 +16,8 @@ final class DeterministicTurnSimulator
         private readonly SolarPanelOutput $solarPanelOutput = new SolarPanelOutput(),
         private readonly ColonistSurvivalResolver $survivalResolver = new ColonistSurvivalResolver(),
         private readonly BuildingStaffingBook $staffingBook = new BuildingStaffingBook(),
+        private readonly ColonistServiceResolver $colonistServiceResolver = new ColonistServiceResolver(),
+        private readonly ResourceSpoilageResolver $resourceSpoilageResolver = new ResourceSpoilageResolver(),
     ) {
     }
 
@@ -187,6 +189,15 @@ final class DeterministicTurnSimulator
             );
         }
 
+        $canteenOperational = false;
+
+        foreach ($buildings as $building) {
+            if ($building->type === BuildingType::CANTEEN && isset($poweredBuildingSet[$building->key])) {
+                $canteenOperational = true;
+                break;
+            }
+        }
+
         $batteryDischarged = min(
             max(0, $poweredEnergyUse - $powerGeneration),
             $energyStock->quantity,
@@ -295,7 +306,7 @@ final class DeterministicTurnSimulator
             throw new InvalidArgumentException('Food allocated to the canteen exceeds the available post-production stock.');
         }
 
-        $foodServed = min($plan->foodToCanteen, $foodDemand);
+        $foodServed = $canteenOperational ? min($plan->foodToCanteen, $foodDemand) : 0;
         $demands = [
             ResourceType::OXYGEN->value => $state->population * GameBalance::OXYGEN_UNITS_PER_COLONIST_PER_TURN,
             ResourceType::WATER->value => $state->population * GameBalance::WATER_DECILITERS_PER_COLONIST_PER_TURN,
@@ -306,7 +317,8 @@ final class DeterministicTurnSimulator
 
         foreach ($demands as $resourceKey => $demand) {
             $resource = $resources[$resourceKey];
-            $consumed = min($resource->quantity, $demand);
+            $canAccessNeed = $resourceKey !== ResourceType::WATER->value || $canteenOperational;
+            $consumed = $canAccessNeed ? min($resource->quantity, $demand) : 0;
             $shortage = $demand - $consumed;
             $consumption[$resourceKey] += $consumed;
             $servedNeeds[$resourceKey] = $consumed;
@@ -364,6 +376,44 @@ final class DeterministicTurnSimulator
             $servedNeeds[ResourceType::WATER->value],
             $foodServed,
         );
+        $activeServiceLevels = [];
+
+        foreach ($buildings as $building) {
+            if (!isset($poweredBuildingSet[$building->key])) {
+                continue;
+            }
+
+            if (in_array($building->type, [
+                BuildingType::CANTEEN,
+                BuildingType::DORM,
+                BuildingType::CABIN,
+                BuildingType::SICK_BAY,
+                BuildingType::BAR,
+                BuildingType::MULTI_DOME,
+            ], true)) {
+                $activeServiceLevels[$building->type->value] = ($activeServiceLevels[$building->type->value] ?? 0) + $building->level;
+            }
+        }
+
+        $services = $this->colonistServiceResolver->resolve(
+            $survival->colonists,
+            $activeServiceLevels,
+            $state->resource(ResourceType::MEDICAL_KITS)->quantity,
+        );
+
+        if ($services->medicalKitsConsumed > 0) {
+            $medicalKits = $resources[ResourceType::MEDICAL_KITS->value];
+            $resources[ResourceType::MEDICAL_KITS->value] = new ResourceState(
+                ResourceType::MEDICAL_KITS,
+                $medicalKits->quantity - $services->medicalKitsConsumed,
+                $medicalKits->capacity,
+            );
+            $consumption[ResourceType::MEDICAL_KITS->value] += $services->medicalKitsConsumed;
+        }
+
+        $spoilage = $this->resourceSpoilageResolver->resolve($resources, $state->buildings(), $state->tick);
+        $resources = $spoilage->resources;
+        array_push($events, ...$spoilage->events);
 
         if ($survival->deaths > 0) {
             $events[] = new SimulationEvent(
@@ -374,7 +424,7 @@ final class DeterministicTurnSimulator
         }
 
         return new SimulationOutcome(
-            $survival->morale,
+            $services->morale,
             $resources,
             $production,
             $consumption,
@@ -385,8 +435,8 @@ final class DeterministicTurnSimulator
             $foodDemand,
             $foodServed,
             $events,
-            $survival->colonists,
-            $survival->population,
+            $services->colonists,
+            $services->population,
             $staffing->assignments,
             $staffing->unstaffedBuildingKeys,
         );
