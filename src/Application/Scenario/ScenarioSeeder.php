@@ -10,6 +10,7 @@ use App\Entity\ResourceStock;
 use App\Entity\World;
 use App\Enum\BuildingType;
 use App\Enum\ResourceType;
+use App\Repository\ColonyRepository;
 use App\Repository\WorldRepository;
 use App\Simulation\MissionSettings;
 use Doctrine\ORM\EntityManagerInterface;
@@ -49,8 +50,10 @@ final class ScenarioSeeder
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly WorldRepository $worlds,
+        private readonly ColonyRepository $colonies,
         private readonly ScenarioCatalog $catalog,
         private readonly InitialColonistRoster $colonistRoster,
+        private readonly MissionNameGenerator $names,
     ) {
     }
 
@@ -62,13 +65,17 @@ final class ScenarioSeeder
         $worldKey = $this->worldKey($scenarioKey, $runKey);
         $colonyKey = 'outpost-7';
 
-        $created = $this->entityManager->wrapInTransaction(function (EntityManagerInterface $entityManager) use ($scenario, $worldKey, $colonyKey, $settings): bool {
-            if ($this->worlds->findOneByKey($worldKey) !== null) {
+        $created = $this->entityManager->wrapInTransaction(function (EntityManagerInterface $entityManager) use ($scenario, $worldKey, $colonyKey, $settings, $runKey): bool {
+            $existingWorld = $this->worlds->findOneByKey($worldKey);
+
+            if ($existingWorld !== null) {
                 return false;
             }
 
-            $world = new World($worldKey, $scenario->name, starDistanceMilliAu: $scenario->starDistanceMilliAu, gameSettings: $settings);
-            $colony = new Colony($world, $colonyKey, 'Outpost 7', $scenario->population, $scenario->morale);
+            $worldName = $runKey === null ? $scenario->name : $this->availableWorldName($worldKey);
+            $colonyName = $runKey === null ? 'Outpost 7' : $this->availableColonyName($worldKey);
+            $world = new World($worldKey, $worldName, starDistanceMilliAu: $scenario->starDistanceMilliAu, gameSettings: $settings);
+            $colony = new Colony($world, $colonyKey, $colonyName, $scenario->population, $scenario->morale);
             $entityManager->persist($world);
             $entityManager->persist($colony);
 
@@ -105,6 +112,28 @@ final class ScenarioSeeder
         });
 
         return new ScenarioSeedResult($scenario, $worldKey, $colonyKey, $created);
+    }
+
+    private function availableWorldName(string $seed): string
+    {
+        for ($attempt = 0; ; ++$attempt) {
+            $name = $this->names->worldName($seed, $attempt);
+
+            if (!$this->worlds->nameExists($name)) {
+                return $name;
+            }
+        }
+    }
+
+    private function availableColonyName(string $seed): string
+    {
+        for ($attempt = 0; ; ++$attempt) {
+            $name = $this->names->colonyName($seed, $attempt);
+
+            if (!$this->colonies->nameExists($name)) {
+                return $name;
+            }
+        }
     }
 
     private function worldKey(string $scenarioKey, ?string $runKey): string

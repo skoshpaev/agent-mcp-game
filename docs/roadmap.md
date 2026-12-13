@@ -834,3 +834,23 @@ Implement rare deterministic six-hour storms every 240 turns, with the first sto
 ## Phase completion record
 
 At each phase boundary, update the phase status and evidence above with completed work, commands, actual results, commit hashes, limitations, blockers, and the next phase. Never infer completion from configuration alone.
+
+## Phase 28 — Operator save management
+
+- Scope: let a human operator permanently delete an individual colony or an entire world from the local command center; keep deletion outside MCP. Document how an agent chooses its target world and colony.
+- Status: implementation complete; database deletion behavior still needs runtime verification.
+- Progress: added token-free local operator `DELETE` endpoints. Each request must confirm the selected world or colony display name exactly. Deleting a colony cascades its game state and removes its associated agent action records; deleting a world removes all its colonies and scoped agent action records. The command center now offers separate Delete station and Delete world controls with a consequence summary and exact-name confirmation. REST and MCP target selection are documented: list worlds, then list colonies for the selected world; dashboard selectors do not change the agent's configured keys.
+- Verification: `php -l src/Controller/OperatorSaveController.php`, `php bin/console debug:router api_operator_world_delete`, `php bin/console debug:router api_operator_colony_delete`, `npm run build` from `frontend/`, and `git diff --check` passed. No integration tests, database deletion, or browser interaction were run.
+- Limitations: deletion routes are registered and frontend bundles successfully, but endpoint behavior against PostgreSQL and visual confirmation of the dialogs remain unverified.
+- Blockers: none.
+- Next: verify deletion against isolated test data and inspect the command-center confirmation flow in a browser.
+
+## Phase 29 — Destroy buildings at zero condition
+
+- Scope: remove a building from the colony when its condition reaches zero and record the destruction.
+- Status: implementation complete; migration and persistence behavior need runtime verification.
+- Progress: turn resolution now identifies zero-condition buildings, emits a critical `building_destroyed` event, removes them from persistence and the end-of-turn building snapshot, and returns their keys in `buildings.destroyed`. Repairs to a zero-condition building are rejected. A zero-condition Airlock no longer unlocks building operation or capacity. The meteorite rule now removes its target because the strike sets condition to zero.
+- Verification: PHP syntax checks for the simulator, outcome, turn application, forecast service, event enum, and migration passed; `php bin/console lint:container` and `git diff --check` passed. `docker compose exec -T php php bin/console doctrine:migrations:status` showed only `Version20261213190000` pending, and `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction` applied it successfully. No tests were run. Runtime behavior and existing zero-condition saves remain to be verified.
+- Limitations: older saves that already contain zero-condition buildings will remove them on the next accepted turn.
+- Blockers: none.
+- Next: verify the migration and turn persistence against isolated test data.

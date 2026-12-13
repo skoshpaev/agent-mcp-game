@@ -22,6 +22,11 @@ final class ColonyRepository extends ServiceEntityRepository
         return $this->findOneBy(['world' => $world, 'key' => $key]);
     }
 
+    public function nameExists(string $name): bool
+    {
+        return $this->count(['name' => $name]) > 0;
+    }
+
     /** @return list<Colony> */
     public function findPageByWorldAfterKey(World $world, int $limit, ?string $afterKey): array
     {

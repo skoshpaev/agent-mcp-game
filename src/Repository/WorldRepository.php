@@ -22,6 +22,11 @@ final class WorldRepository extends ServiceEntityRepository
         return $this->findOneBy(['key' => $key]);
     }
 
+    public function nameExists(string $name): bool
+    {
+        return $this->count(['name' => $name]) > 0;
+    }
+
     public function findOneByKeyForUpdate(string $key): ?World
     {
         $world = $this->findOneByKey($key);

@@ -6,6 +6,7 @@ The API is rooted at `/api/v1`. Observation calls read current state, events, an
 
 | Method and path | Purpose |
 | --- | --- |
+| `GET /api/v1/rulebook` | Read the complete Markdown game rulebook. |
 | `GET /api/v1/worlds` | List worlds in key order. |
 | `GET /api/v1/worlds/{worldKey}/colonies` | List colonies in a world in key order. |
 | `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}` | Read the current world (including `environment.storm_active`), colony, inventory, and buildings. |
@@ -15,8 +16,14 @@ The API is rooted at `/api/v1`. Observation calls read current state, events, an
 | `POST /api/v1/worlds/{worldKey}/colonies/{colonyKey}/turns` | Submit one authorized management plan and resolve one turn. |
 | `GET /api/v1/operator/settings` | Read baseline mission settings for the local command center. |
 | `POST /api/v1/operator/missions` | Start a fresh isolated mission after explicit session-reset confirmation. |
+| `DELETE /api/v1/operator/worlds/{worldKey}` | Permanently delete a world and all its colonies after exact-name confirmation. |
+| `DELETE /api/v1/operator/worlds/{worldKey}/colonies/{colonyKey}` | Permanently delete one colony after exact-name confirmation. |
 
-The command center is served at `/command-center/`. It reads colony data through the `GET` endpoints and can start a new isolated mission through the local mission endpoint. It cannot advance a game turn.
+The command center is served at `/command-center/`. It reads colony data through the `GET` endpoints and can start a new isolated mission or delete a selected world or colony through local operator endpoints. Deletion requires typing the selected display name exactly. Deleting a colony removes its simulation history and related agent action records; deleting a world removes all of its colonies and related records. These endpoints are not exposed through MCP. The command center cannot advance a game turn.
+
+## How an agent selects a world and colony
+
+MCP does not automatically inherit the world and colony selected in the command center. An agent calls `list_worlds` to see available worlds, then calls `list_colonies` with the chosen `world_key`. The agent or its workflow supplies those keys to status, forecast, and turn tools. A workflow can pin keys in its prompt or choose them dynamically from the list results. Starting a new mission creates a new world and colony key; update the agent workflow's target keys before resuming it.
 
 ## Start a new mission
 
@@ -33,7 +40,7 @@ curl --fail --silent --show-error \
   http://127.0.0.1:8080/api/v1/operator/missions
 ```
 
-`scenario` must name a catalog scenario. `run_key` must be a lowercase slug of at most 32 characters. `agent_sessions_cleared` must be `true`; otherwise, the mission is not created. `settings` is optional; omitted settings use the baseline returned by `GET /api/v1/operator/settings`. The server rejects unknown recipe, resource, or weather fields, non-integer or out-of-range values, and invalid storm windows. Each probability is applied once per configured event cycle using a stable hash of the world key, event type, and cycle number. Mission requests are bounded to 16,384 bytes. The response returns the new world and colony keys; the initial state is seeded with that scenario's starting resources and buildings.
+`scenario` must name a catalog scenario. `run_key` must be a lowercase slug of at most 32 characters. `agent_sessions_cleared` must be `true`; otherwise, the mission is not created. `settings` is optional; omitted settings use the baseline returned by `GET /api/v1/operator/settings`. The server rejects unknown recipe, resource, or weather fields, non-integer or out-of-range values, and invalid storm windows. Each probability is applied once per configured event cycle using a stable hash of the world key, event type, and cycle number. Mission requests are bounded to 16,384 bytes. The response returns the new world and colony keys. For operator-created missions, display names are generated from the world key, so retrying the same run keeps the same names while separate missions receive varied, collision-checked names. The initial state is seeded with that scenario's starting resources and buildings.
 
 Example:
 
@@ -81,7 +88,7 @@ curl --fail --silent --show-error \
   http://127.0.0.1:8080/api/v1/worlds/peaceful-start/colonies/outpost-7/turns
 ```
 
-`expected_version` is a non-negative integer. `idempotency_key` is 1–64 safe ASCII characters. `food_to_canteen` is required and is measured in food points. `buildings` is optional and accepts at most 16 unique building commands. For an existing building, set `enabled`, `priority` (1–100, lower numbers receive power first), or both. Set `repair` to `true` to restore that building to full condition. Repair requires `(100 - condition) × level` spare parts, charged before production; a repaired building does not accrue wear during that turn. Repairing a building already at full condition is rejected. For construction, provide a new `key`, supported `type`, and optional `level` (1–5). Construction requires the refined-metal amount listed for that building type in `docs/game-design.md`, multiplied by level. At most one building may be constructed per turn, and a colony may contain at most 32 buildings. New buildings can operate during the turn in which they are built. Construction-metal and repair-spare-parts requirements are checked independently; insufficient stock in either resource rejects and rolls back the entire turn.
+`expected_version` is a non-negative integer. `idempotency_key` is 1–64 safe ASCII characters. `food_to_canteen` is required and is measured in food points. `buildings` is optional and accepts at most 16 unique building commands. For an existing building, set `enabled`, `priority` (1–100, lower numbers receive power first), or both. Set `repair` to `true` to restore that building to full condition. Repair requires `(100 - condition) × level` spare parts, charged before production; a repaired building does not accrue wear during that turn. Repairing a building already at full condition or at zero condition is rejected. A building that reaches zero condition is removed at the end of the turn and appears in the `buildings.destroyed` result with a `building_destroyed` event. For construction, provide a new `key`, supported `type`, and optional `level` (1–5). Construction requires the refined-metal amount listed for that building type in `docs/game-design.md`, multiplied by level. At most one building may be constructed per turn, and a colony may contain at most 32 buildings. New buildings can operate during the turn in which they are built. Construction-metal and repair-spare-parts requirements are checked independently; insufficient stock in either resource rejects and rolls back the entire turn.
 
 `food_to_canteen` is a serving target measured in food points. The server composes fresh meals from available vegetables, grain, and artificial meat in maximum-diversity order, then uses stored food points for any remaining target; an ingredient shortage serves a partial amount and is recorded as a food shortage. One food point consumes 1 g of every ingredient in that portion.
 

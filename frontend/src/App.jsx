@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import buildingAtlas from "./assets/colony-buildings.webp";
 import colonistAtlas from "./assets/colonist-portraits.webp";
+import RulebookPage from "./Rulebook.jsx";
 const API = "/api/v1";
 const REFRESH_INTERVAL = 10000;
 const PAGE_SIZE = 25;
@@ -219,6 +220,118 @@ const CSS = `
     font-size: 16px;
     line-height: 1.9;
   }
+  .wiki-section {
+    max-width: 1500px;
+  }
+  .wiki-intro {
+    margin: 8px 0 0;
+    color: var(--muted);
+  }
+  .wiki-layout {
+    display: grid;
+    grid-template-columns: minmax(210px, 270px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .wiki-toc {
+    position: sticky;
+    top: 105px;
+    max-height: calc(100vh - 125px);
+    overflow-y: auto;
+  }
+  .wiki-toc h2 {
+    margin: 0 0 12px;
+    font-size: 20px;
+  }
+  .wiki-toc nav {
+    display: grid;
+    gap: 5px;
+  }
+  .wiki-toc-link {
+    color: #a8bbcf;
+    text-decoration: none;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .wiki-toc-link:hover,
+  .wiki-article a {
+    color: var(--cyan);
+  }
+  .wiki-toc-link.level-3 {
+    padding-left: 14px;
+    color: var(--muted);
+  }
+  .wiki-article {
+    min-width: 0;
+    padding: 30px;
+    overflow-wrap: anywhere;
+  }
+  .wiki-article h1,
+  .wiki-article h2,
+  .wiki-article h3 {
+    scroll-margin-top: 105px;
+    line-height: 1.25;
+  }
+  .wiki-article h1 {
+    margin-top: 0;
+    color: var(--cyan);
+  }
+  .wiki-article h2 {
+    margin-top: 38px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--border);
+  }
+  .wiki-article h3 {
+    margin-top: 28px;
+    color: #c9d8e8;
+  }
+  .wiki-article p,
+  .wiki-article li {
+    color: #bdcada;
+  }
+  .wiki-article li + li {
+    margin-top: 5px;
+  }
+  .wiki-article code,
+  .wiki-code {
+    padding: 2px 5px;
+    color: #a6e6f4;
+    background: #101e2c;
+    border-radius: 4px;
+  }
+  .wiki-code {
+    display: block;
+    padding: 16px;
+    overflow-x: auto;
+  }
+  .wiki-table-wrap {
+    margin: 18px 0 24px;
+    overflow-x: auto;
+  }
+  .wiki-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 520px;
+  }
+  .wiki-table th,
+  .wiki-table td {
+    padding: 11px 13px;
+    border: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  .wiki-table th {
+    color: #dce7f3;
+    background: #142131;
+  }
+  .wiki-table td {
+    color: #bdcada;
+  }
+  .wiki-article hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 28px 0;
+  }
   .main {
     min-width: 0;
     padding: 28px;
@@ -384,6 +497,11 @@ const CSS = `
     background: #123443;
     color: var(--cyan);
     border-color: #2b6174;
+  }
+  .button.danger {
+    color: #ff9aa8;
+    border-color: #8d4050;
+    background: #291720;
   }
   .button.small {
     min-height: 28px;
@@ -1060,6 +1178,16 @@ const CSS = `
       flex-shrink: 0;
       white-space: nowrap;
     }
+    .wiki-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .wiki-toc {
+      position: static;
+      max-height: 300px;
+    }
+    .wiki-article {
+      padding: 20px;
+    }
     .topbar {
       padding: 14px;
     }
@@ -1102,6 +1230,7 @@ const CSS = `
 `;
 const NAVIGATION = [
   { id: "overview", icon: "◈", label: "Overview" },
+  { id: "wiki", icon: "▤", label: "Rules Wiki" },
   { id: "resources", icon: "⬡", label: "Resources" },
   { id: "colonists", icon: "♙", label: "Colonists" },
   { id: "buildings", icon: "▥", label: "Infrastructure" },
@@ -2370,6 +2499,10 @@ export default function App() {
   const [missionSettingsLoading, setMissionSettingsLoading] = useState(false);
   const [startPending, setStartPending] = useState(false);
   const [startError, setStartError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [loadedStatePath, setLoadedStatePath] = useState("");
   const [loadedHistoryPath, setLoadedHistoryPath] = useState("");
   const basePath =
@@ -2939,6 +3072,50 @@ export default function App() {
       setStartPending(false);
     }
   }
+  function openDeleteDialog(kind) {
+    const target = kind === "world" ? selectedWorld : selectedColony;
+    if (!target) return;
+    setDeleteTarget({ kind, key: String(getKey(target)), name: target.name ?? humanize(getKey(target)) });
+    setDeleteConfirmation("");
+    setDeleteError("");
+  }
+  async function deleteSelectedSave(event) {
+    event.preventDefault();
+    if (!deleteTarget || deleteConfirmation !== deleteTarget.name) return;
+    setDeletePending(true);
+    setDeleteError("");
+    const path = deleteTarget.kind === "world"
+      ? `/operator/worlds/${encodeURIComponent(worldKey)}`
+      : `/operator/worlds/${encodeURIComponent(worldKey)}/colonies/${encodeURIComponent(colonyKey)}`;
+    try {
+      const response = await fetch(`${API}${path}`, {
+        method: "DELETE",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmation: deleteConfirmation }),
+      });
+      const text = await response.text();
+      const data = text ? JSON.parse(text) : null;
+      if (!response.ok) throw new Error(data?.error?.message ?? `HTTP ${response.status}`);
+      if (deleteTarget.kind === "world") {
+        setWorldKey("");
+        setColonyKey("");
+      } else {
+        setColonyKey("");
+      }
+      setState(null);
+      setEvents([]);
+      setAgentActions([]);
+      setSnapshots([]);
+      setLoadedStatePath("");
+      setLoadedHistoryPath("");
+      setDeleteTarget(null);
+      setRefreshKey((previous) => previous + 1);
+    } catch (error) {
+      setDeleteError(errorMessage(error));
+    } finally {
+      setDeletePending(false);
+    }
+  }
   function renderOverview() {
     return (
       <>
@@ -3034,6 +3211,9 @@ export default function App() {
     );
   }
   function renderContent() {
+    if (activeTab === "wiki") {
+      return <RulebookPage />;
+    }
     if (!basePath) {
       return (
         <div className="panel">
@@ -3343,6 +3523,12 @@ export default function App() {
             >
               Start new mission
             </button>
+            <button className="button danger" disabled={!selectedColony} onClick={() => openDeleteDialog("colony")}>
+              Delete station
+            </button>
+            <button className="button danger" disabled={!selectedWorld} onClick={() => openDeleteDialog("world")}>
+              Delete world
+            </button>
           </div>
           {errors.length > 0 && (
             <div className="error" role="alert">
@@ -3543,6 +3729,35 @@ export default function App() {
                 </button>
                 <button className="button primary" type="submit" disabled={startPending || missionSettingsLoading || !missionSettings || stormTimingInvalid}>
                   {startPending ? "Starting mission…" : "Yes, start new mission"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+      {deleteTarget && (
+        <div className="modal-backdrop">
+          <section className="modal" role="dialog" aria-modal="true" aria-labelledby="delete-save-title">
+            <div className="modal-header">
+              <h2 id="delete-save-title">Delete {deleteTarget.kind === "world" ? "world" : "station"}?</h2>
+              <button className="button small" type="button" disabled={deletePending} onClick={() => setDeleteTarget(null)}>Cancel ✕</button>
+            </div>
+            <form className="modal-body" onSubmit={deleteSelectedSave}>
+              <p>
+                {deleteTarget.kind === "world"
+                  ? `This permanently deletes “${deleteTarget.name}”, every station in it, all simulation history, and related agent action records.`
+                  : `This permanently deletes station “${deleteTarget.name}”, its simulation history, and related agent action records. The world and other stations remain.`}
+              </p>
+              <p>This cannot be undone. Type the name exactly to confirm.</p>
+              <div className="field">
+                <label htmlFor="delete-confirmation">Name confirmation</label>
+                <input id="delete-confirmation" type="text" autoComplete="off" value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} />
+              </div>
+              {deleteError && <div className="error" role="alert">{deleteError}</div>}
+              <div className="mission-confirm-actions">
+                <button className="button" type="button" disabled={deletePending} onClick={() => setDeleteTarget(null)}>Cancel</button>
+                <button className="button danger" type="submit" disabled={deletePending || deleteConfirmation !== deleteTarget.name}>
+                  {deletePending ? "Deleting…" : `Delete ${deleteTarget.kind === "world" ? "world" : "station"}`}
                 </button>
               </div>
             </form>

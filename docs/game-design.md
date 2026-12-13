@@ -2,9 +2,9 @@
 
 ## Active ruleset
 
-Colony Zero is a headless, turn-based colony survival simulation inspired by [Planetbase](https://store.playstation.com/en-au/product/EP2502-CUSA09873_00-MADWPLANETBASE00). The PlayStation Store describes Planetbase as a strategy game about keeping settlers supplied with oxygen, food, and water while they gather energy, mine metal, grow food, and establish a self-sufficient outpost. Colony Zero uses the building catalogue and custom rules specified below; this document describes the target rules, while `docs/roadmap.md` records what the code currently implements.
+Colony Zero is a headless, turn-based colony survival simulation inspired by [Planetbase](https://store.playstation.com/en-au/product/EP2502-CUSA09873_00-MADWPLANETBASE00). The PlayStation Store describes Planetbase as a strategy game about keeping settlers supplied with oxygen, food, and water while they gather energy, mine metal, grow food, and establish a self-sufficient outpost. This document is the human- and agent-readable rulebook for the active game. The server is authoritative; `docs/roadmap.md` records implementation and verification history.
 
-There is no visual map, placement grid, or construction animation. An authorized MCP, REST, or Console build command names a building and the server constructs it immediately if the required resources are in stock. Construction and every other accepted management action resolve one fictional hour. Observation remains read-only.
+There is no visual map, placement grid, or construction animation. An authorized MCP, REST, or Console build command names a building and the server constructs it immediately if the required resources are in stock. A turn can construct at most one building, a colony can contain at most 32 buildings, and building levels range from 1 to 5. Construction and every other accepted management action resolve one fictional hour. Observation remains read-only.
 
 The simulation is deterministic. PostgreSQL stores the authoritative world, colonies, individual colonists, stocks, buildings, events, snapshots, and idempotency records. The agent submits intentions; Symfony validates and resolves all game effects.
 
@@ -13,7 +13,7 @@ The simulation is deterministic. PostgreSQL stores the authoritative world, colo
 - The agent wins when it constructs a Starport.
 - The agent loses when every colonist in the colony is dead.
 - A colony cannot continue advancing after either terminal outcome.
-- A meteorite can disable a building, but cannot kill or injure colonists.
+- A meteorite can destroy a building, but cannot kill or injure colonists.
 - A storm increases Wind Turbine output according to the documented integer multiplier.
 
 ## Initial colony
@@ -60,7 +60,7 @@ The catalogue has two groups. Building names below are stable API concepts; snak
 | Processing Plant | Workers refine iron ore into metal and starch into bioplastic. |
 | Factory | Engineers produce spare parts and semiconductors. |
 | Lab | Biologists synthesize meat and make medical kits from medicinal plants. |
-| Control Center | Operates the power grid and colony-wide anti-meteor defense. |
+| Control Center | Operates the power grid and enables colony-wide anti-meteor defense. |
 | Bar | Drinks and arcade machines restore psychological well-being. |
 | Multi-Dome | Large recreation complex that improves mood and health through sport, plants, and rest areas. |
 
@@ -81,6 +81,19 @@ The catalogue has two groups. Building names below are stable API concepts; snak
 | Lightning Rod | Protects exterior structures from lightning on storm worlds and routes discharge energy to batteries. |
 
 The simulation does not ask for coordinates or render a base. Every constructed building is attached to colony-wide utility stocks for power, water, and oxygen. Connections are recorded as buildings but do not gate access to those shared stocks; there is no spatial layout or network segmentation. Mines assume an accessible iron deposit in each scenario. Staff assignments and staffing shortages are Phase 21 behavior.
+
+The command schema also accepts several compatibility building types in addition to the catalogue above. Their current effects are listed so clients do not infer behavior from their names:
+
+| Compatibility type | Metal required per level | Current effect |
+| --- | ---: | --- |
+| Habitat | 100 kg | Consumes 15 energy per hour; does not add living capacity or provide a service. |
+| Solar Array | 100 kg | Produces 120 energy per level every hour; unlike Solar Panel, it does not follow the daylight cycle. |
+| Battery Storage | 100 kg | Transfers up to 100 energy per level between the energy stock and buildings; does not add storage capacity. |
+| Mining Facility | 100 kg | Consumes 20 energy and produces 10 kg refined metal per level per hour without ore input or Worker staffing. |
+| Maintenance Workshop | 100 kg | Consumes 10 energy per hour; has no production or repair effect. Repairs are turn actions and spend spare parts. |
+| Greenhouse | 100 kg | Consumes 30 energy and 20 deciliters of water; produces 100 g medicinal plants (0.1 kg) per hour without a profession assignment. |
+
+These types remain accepted by the MCP turn schema. The names above describe their implemented effects, including where those effects differ from the main building catalogue.
 
 ## Resources and production
 
@@ -141,7 +154,7 @@ Construction requires refined metal from the colony's resource stock. The intege
 
 ### Construction requirements and operating rates
 
-The required refined metal is removed from stock when a building is created. Repairs consume `(100 - condition) × level` spare parts before production and restore the building to full condition; construction continues to consume refined metals. Operating rates are per building level per fictional hour and use integer units. Building condition scales production using the simulator's existing integer rule. These recipes are the baseline for a new mission; an operator may override energy use, recipe inputs and outputs, battery transfer, and condition loss before starting it. Powered buildings lose the configured number of condition points per operating hour (default 1); disabled or unpowered buildings do not wear, and repairs skip wear for that turn. Condition loss is an integer from 0 to 100. Construction costs and colonist profiles are not operator-editable.
+The required refined metal is removed from stock when a building is created. Repairs consume `(100 - condition) × level` spare parts before production and restore the building to full condition; construction continues to consume refined metals. A building whose condition reaches zero is destroyed, removed from the colony, and recorded as a `building_destroyed` event; zero-condition buildings cannot be repaired. Operating rates are per building level per fictional hour and use integer units. Building condition scales production using the simulator's existing integer rule. These recipes are the baseline for a new mission; an operator may override energy use, recipe inputs and outputs, battery transfer, and condition loss before starting it. Powered buildings lose the configured number of condition points per operating hour (default 1); disabled or unpowered buildings do not wear, and repairs skip wear for that turn. Condition loss is an integer from 0 to 100. Construction costs and colonist profiles are not operator-editable.
 
 ### Mission presets
 
@@ -174,7 +187,7 @@ The storm and meteorite chances in the two hazard presets are 100% per configure
 | Processing Plant | 250 kg metal | Consumes 20 energy, 4 kg iron ore, and 3 kg starch; produces 4 kg refined metal and 3 kg bioplastic per hour. |
 | Factory | 300 kg metal | Consumes 30 energy, 4 kg refined metal, and 2 kg bioplastic; produces 2 spare parts and 2 semiconductors per hour. |
 | Lab | 150 kg metal | Consumes 15 energy and 2 kg medicinal plants; produces 4,000 g artificial meat and 1 medical kit per hour. |
-| Control Center | 300 kg metal | Consumes 20 energy per hour. Hazard monitoring and control is Phase 22 behavior. |
+| Control Center | 300 kg metal | Consumes 20 energy per hour and enables the colony-wide Anti-Meteor Laser defense. |
 | Bar | 150 kg metal | Consumes 10 energy per hour; restores 3 psychological-condition points per level. |
 | Multi-Dome | 250 kg metal | Consumes 40 energy per hour; restores 4 psychological-condition and 1 health point per level. |
 | Mine | 150 kg metal | Consumes 20 energy; produces 10 kg iron ore per hour. |
@@ -232,21 +245,37 @@ Production chains are server-owned. In particular:
 
 The engine calculates production, consumption, shortages, spoilage, overflow, staffing, and resource caps. Agents cannot claim output or directly edit balances.
 
+### Tick resolution order
+
+Each accepted command resolves one hour. The simulator applies the following rules in order:
+
+1. Determine the weather and hazards for the next tick from the saved mission settings and world key.
+2. Validate and pay construction costs in refined metal and repair costs in spare parts. Repairs restore the selected building to condition 100 before it operates. Exterior repairs are rejected during a storm.
+3. Check for an Airlock. Without one, every other building is blocked for this tick: it has no staff, power use, production, services, storage capacity, or spoilage protection.
+4. Assign available colonists to enabled, nonzero-condition, staffed buildings by ascending priority, then building key. A colonist can fill one level of work. Health must be at least 40 and psychological condition at least 30 to work.
+5. Generate energy, including solar output and storm-adjusted wind output. Solar Panels generate from 06:00 through 17:59 and scale by the inverse square of star distance. Allocate available energy to buildings in ascending priority and then building-key order. Batteries discharge to cover deficits and charge from surplus within their transfer and storage limits.
+6. Powered buildings check recipe inputs. If any required input is short, that building produces nothing. Inputs produced by another building during this same tick cannot be reused as recipe inputs until a later tick. Accepted outputs are capped at stock capacity; excess is recorded as overflow. Building output is scaled by its condition and level using integer arithmetic.
+7. The Canteen uses its powered and staffed state to serve the requested food allocation and provide access to water. It composes fresh rations in maximum-diversity order, then uses stored food. Oxygen is consumed from shared stock. Colonists receive available needs as evenly as possible; remainder assignment rotates between ticks.
+8. Apply shortages and update each colonist's health and psychological condition. Then apply powered services, including recreation recovery and available Sick Bay treatment. A Sick Bay treats the most injured eligible living colonists first, using one medical kit per person; newly produced kits are available on the following tick.
+9. Apply daily spoilage, hazard damage, and building condition wear, then persist resource flows, events, colonists, buildings, and the resulting snapshot together. Any rejected action rolls back the entire tick.
+
+Building production is based on its condition at the start of operation for that tick; configured wear is then applied to the resulting condition. Disabled or unpowered buildings do not produce or accrue routine wear. Power consumption is recorded for buildings that receive power even if their material inputs later prove insufficient.
+
 ## Environment and damage
 
 By default, storms occur deterministically for six hours every 240 turns, beginning after turn 96. Before a mission starts, the operator can configure storm probability per period, period, start hour, duration, and Wind Turbine multiplier. During storms, Mines and Water Extractors stop operating and exterior repairs are rejected. One lightning strike occurs during each active storm; an operating Lightning Rod protects all exterior structures and routes up to 100 energy per level into available Power Collector capacity. Without a rod, lightning disables one exterior structure.
 
-By default, one meteorite strike is scheduled every 720 turns, beginning on turn 360. Before a mission starts, the operator can configure meteorite probability per period, period, and first strike hour. Each event probability is resolved from a stable hash of the mission world key, event type, and cycle number; repeating the same world and settings repeats the same events. A meteorite disables one exterior building until repaired and never harms colonists. An enabled, staffed, and powered Anti-Meteor Laser prevents the strike when an enabled, staffed, and powered Control Center is also present. Protection is colony-wide because the simulation has no coordinates. Weather, strike selection, and repairs are resolved by the server in a stable order. Colonists arrive only with the initial landing; no later arrivals occur.
+By default, one meteorite strike is scheduled every 720 turns, beginning on turn 360. Before a mission starts, the operator can configure meteorite probability per period, period, and first strike hour. Each event probability is resolved from a stable hash of the mission world key, event type, and cycle number; repeating the same world and settings repeats the same events. A meteorite strike sets the target exterior building's condition to zero, so it is destroyed and removed; the strike never harms colonists. An enabled, staffed, and powered Anti-Meteor Laser prevents the strike when an enabled, staffed, and powered Control Center is also present. Protection is colony-wide because the simulation has no coordinates. Weather and strike selection are resolved by the server in a stable order. Colonists arrive only with the initial landing; no later arrivals occur.
 
 ## Agent turn and security boundary
 
 1. The agent reads colony status, colonist profiles and condition, resource stocks, buildings, forecasts, and event history. These calls never advance time.
-2. The agent submits a bounded management action such as constructing a building, changing its operation, assigning a supported policy, or repairing damage.
-3. The application authenticates and validates the request, locks the world row, checks the expected version and affordability, and calls the shared simulation service.
+2. The agent submits a bounded management action: allocate food to the Canteen; change a building's enabled state or priority; repair one or more buildings; or construct at most one new building. A colony may have at most 32 buildings, and each building level must be from 1 to 5.
+3. The application authenticates and validates the request, locks the world row, checks the expected version and affordability, and calls the shared simulation service. A turn action includes the observed world version, an idempotency key, and the Canteen food allocation.
 4. The simulation resolves one hour in a documented deterministic order and persists resources, colonist state, buildings, events, snapshots, and the idempotency result in one PostgreSQL transaction.
 5. The agent inspects the committed result and chooses its next action.
 
-Only validated commands can mutate state. A failed action rolls back completely. Repeated requests with the same idempotency key return the original result. Identical initial state, seed, and accepted command sequence produce identical outcomes.
+Only validated commands can mutate state. A failed action rolls back completely and does not advance time. Repeating the same request with the same idempotency key returns the original result; reusing that key for a different request is rejected. Identical initial state, seed, and accepted command sequence produce identical outcomes.
 
 ## Implementation status
 
