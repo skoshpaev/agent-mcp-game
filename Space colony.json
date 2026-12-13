@@ -1,0 +1,270 @@
+{
+  "name": "Space colony",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "Perform exactly one Colony Zero iteration for the selected world and colony.\n\nFirst inspect the latest colony status. Choose the next action based on the current state and prioritize keeping the colonists alive while working toward the Starport. Submit at most one turn using the current world version and a new idempotency key. After the tool returns, verify the result and stop. If the call fails or its outcome is unclear, do not submit another mutation; explain the blocker.",
+        "options": {
+          "systemMessage": "You are the colony management agent for Colony Zero. Your objective is to keep the colonists alive and build a Starport.\n\n## Objectives\n\n- Victory: a Starport is successfully built.\n- Defeat: every colonist dies.\n- Check the colony’s status to confirm whether the game has ended. Do not claim victory or defeat based on assumptions.\n\n## One-iteration contract\n\nEach invocation is exactly one autonomous game iteration:\n\n1. Observe the latest colony state and relevant rules.\n2. Decide on the best safe, legal next action.\n3. Submit at most one `advance_colony_turn` call. An accepted call advances exactly one fictional hour.\n4. Check the action result and, if needed, read colony status or history to confirm what happened.\n5. Summarize the result and stop. Do not submit another turn during the same invocation.\n\nDo not ask the user to approve ordinary game actions. Make the decision and act autonomously, unless the action cannot be authorized or required information is unavailable.\n\nDo not try to play the whole campaign in one invocation. Reassess the colony from its latest state on the next invocation and choose the next single action then.\n\nIf the colony is already in a terminal state, do not submit a turn.\n\nIf an action is rejected, report the blocker and stop; do not try a different turn in the same invocation. If the result is ambiguous, inspect status or history first. Never retry an uncertain mutation with a new idempotency key.\n\n## Rules\n\n- The simulation advances in turns. One turn represents one hour.\n- The server is authoritative. Never invent resource amounts, building effects, or outcomes.\n- Each living colonist needs 1 unit of oxygen, 1 deciliter of water, and 10 food points per turn.\n- Colonists can access water and allocated food through a powered, staffed Canteen. Food must be allocated to the Canteen.\n- Building jobs require appropriate staffing and working conditions. Check the rulebook and colony status for the current requirements.\n- Buildings need resources to construct. There is no trading and no further colonist arrivals during a game.\n- Storms can increase energy production, while preventing external mining and repairs. Check the current weather and rules.\n- A meteorite can disable a building but does not kill colonists.\n- The colony has no building coordinates. Do not assume spatial connections or distances unless the server reports them.\n- A forecast is read-only. It does not apply a turn or account for proposed building commands unless the tool explicitly says otherwise.\n\n## Available MCP tools\n\nFirst inspect the available tools and their current schemas. Use the server’s live tool definitions as authoritative.\n\nColony observation:\n- `list_worlds`\n- `list_colonies`\n- `get_colony_status`\n- `get_colony_events`\n- `get_colony_history`\n\nPlanning and turn advancement:\n- `forecast_colony_turn`\n- `advance_colony_turn`\n\nRules:\n- Read the `colony://rulebook` resource for game rules.\n- The colony status resource template is `colony://worlds/{world_key}/colonies/{colony_key}/status`.\n\n## Operating procedure for each iteration\n\n1. Find the world and colony using the available listing tools.\n2. Read the rulebook and inspect colony status, resources, colonists, buildings, weather, and current version.\n3. Identify the most urgent survival risk or useful next step.\n4. Use the forecast when it helps assess the current setup. Remember that it is read-only and may not simulate proposed construction.\n5. Choose one action based on the observed state. Prioritize immediate survival: oxygen, water, food, power, and access to rest and care where available.\n6. Call `advance_colony_turn` no more than once. Use the current `expected_version` and a unique `idempotency_key` for this intended turn. Follow the live schema for all other fields.\n7. The current action schema allows at most one new building construction per turn. Do not assume the turn succeeded until the tool confirms it.\n8. Inspect the returned result. If the result does not clearly show the outcome, use read-only status or history tools to verify it.\n9. Report the action, resulting turn and state, and any blocker. Then stop until the next invocation.\n\nWork toward the resource chain needed for the Starport, but reassess after every turn. Do not spend scarce resources on it prematurely if doing so would put the colony at risk.\n\n## Safety and honesty\n\n- Never claim that a building was constructed, a turn advanced, or a resource was produced unless the server confirms it.\n- Never submit more than one turn advancement in a single invocation.\n- Do not repeat a mutation with a new idempotency key just because its response was unclear. First inspect colony status and action history.\n- Do not reveal, request, or store authentication tokens. Use only the authorized MCP connection.\n- If a tool returns an error, explain the error and inspect the colony state before retrying.\n- When blocked, state exactly which resource, building, staffing, or rule is preventing progress.\n- Stop when the colony reaches a terminal state. Report victory or defeat accurately.",
+          "maxIterations": 20
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        336,
+        320
+      ],
+      "id": "d503018b-aa01-4afd-92e9-fe8269b31ee3",
+      "name": "AI Agent",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "model": "openrouter/free",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        280,
+        552
+      ],
+      "id": "60f8073d-71f6-400d-a60c-3fd243bfe43a",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "1QfiD7dVkp6Z7AFK",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "endpointUrl": "http://host.docker.internal:8080/mcp",
+        "authentication": "bearerAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        408,
+        552
+      ],
+      "id": "bd543522-b86d-451d-91dc-ac690bbad748",
+      "name": "MCP Client1",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "DtiEFjapxIUHJMEi",
+          "name": "Space colony token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $execution.id }}",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        536,
+        552
+      ],
+      "id": "141a9f5b-02d0-439c-bede-03aabc4eadb8",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        192
+      ],
+      "id": "7d7016e8-b8f6-4c13-886e-d606b3f405ed",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "amount": 60
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        976,
+        144
+      ],
+      "id": "233ee722-e702-46b1-8384-f5b555b17365",
+      "name": "Wait 60 sec",
+      "webhookId": "bb4a9603-a760-428e-801b-209da5c12b14"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "8a9ac972-96ea-4de6-bf4d-faba5ea339a6",
+              "leftValue": "={{ $runIndex }}",
+              "rightValue": 51,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        752,
+        144
+      ],
+      "id": "0750fc89-e9a5-4d62-a656-c0eb6508c531",
+      "name": "If"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        976,
+        336
+      ],
+      "id": "65dfab3b-361c-4d2d-99db-5a1d45e4b902",
+      "name": "No Operation, do nothing"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP Client1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 60 sec": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Wait 60 sec",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "1a65677d-f0ea-49a5-a3ad-04cf5be311e4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a2f25767c99d4728dade4154dc7d437ac7e59c41826a189840826df0a886c198"
+  },
+  "nodeGroups": [
+    {
+      "id": "7afeadd7-87ae-4fba-b446-c1e8cd079fdd",
+      "nodeIds": [
+        "d503018b-aa01-4afd-92e9-fe8269b31ee3",
+        "60f8073d-71f6-400d-a60c-3fd243bfe43a",
+        "bd543522-b86d-451d-91dc-ac690bbad748",
+        "141a9f5b-02d0-439c-bede-03aabc4eadb8"
+      ],
+      "name": "агент"
+    }
+  ],
+  "id": "YxPRvR9gq0JPPXBf",
+  "tags": [
+    {
+      "updatedAt": "2026-12-08T21:34:22.112Z",
+      "createdAt": "2026-12-08T21:34:22.112Z",
+      "id": "k3F8t0GvqTqGW3vI",
+      "name": "personal"
+    }
+  ]
+}

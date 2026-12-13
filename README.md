@@ -19,7 +19,7 @@ Observation requests never advance the game. The simulation, rather than the age
 
 ## Project status
 
-Repository foundation, Docker infrastructure, Symfony 7.4, PostgreSQL persistence, five deterministic starting scenarios, transactional turn resolution, REST observations and commands, and a Streamable HTTP MCP server are implemented and verified. MCP clients can read the rulebook and live colony status, select a role prompt, inspect current state and history, forecast one turn, and submit an authenticated, versioned, idempotent action. Console commands list and seed scenarios, replay a deterministic plan, evaluate the next-turn forecast, and display persisted mission status. An example read-only n8n workflow is available for an independently managed n8n instance.
+Repository foundation, Docker infrastructure, Symfony 7.4, PostgreSQL persistence, five deterministic starting scenarios, transactional turn resolution, REST observations and commands, and a Streamable HTTP MCP server are implemented and verified. MCP clients can read the rulebook and live colony status, select a role prompt, inspect current state and history, forecast one turn, and submit an authenticated, versioned, idempotent action. Console commands list and seed scenarios, replay a deterministic plan, evaluate the next-turn forecast, and display persisted mission status. n8n examples are provided for an independently managed n8n instance, including the [one-iteration colony agent workflow](Space%20colony.json).
 
 ## Quick start
 
@@ -96,4 +96,4 @@ See [the roadmap](docs/roadmap.md), [game design](docs/game-design.md), and [arc
 
 REST observations, turn commands, and pagination are documented in [the API guide](docs/api.md). MCP observation, forecast, authorization, and action tools are documented in [the MCP guide](docs/mcp.md).
 Follow the [agent-managed energy crisis demonstration](docs/agent-demo.md) to see an MCP client recover a scenario and restore normal production.
-The external read-only n8n status workflow is documented in [the development guide](docs/development.md#external-n8n-observer).
+The n8n workflow exports and setup notes are documented in [the development guide](docs/development.md#external-n8n-workflows).

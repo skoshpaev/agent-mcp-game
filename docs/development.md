@@ -39,11 +39,15 @@ Scenario seeding never overwrites an existing world. Replay commands use fixed p
 
 For a complete MCP-managed recovery from a replayed energy crisis, see the [agent demonstration](agent-demo.md).
 
-## External n8n observer
+## External n8n workflows
 
 n8n is managed and started separately from Colony Zero. The Colony Zero Compose project does not define, start, stop, or store data for n8n. Its own stack and database remain independent.
 
-The example read-only workflow is in `examples/n8n/colony-status-observer.json`. Before importing it into an external n8n instance, change its HTTP Request node URL from the internal Compose host `http://nginx` to the REST base address reachable from that instance. The workflow only reads colony state, events, and snapshots; it does not submit turns.
+The repository root contains [`Space colony.json`](../Space%20colony.json), an n8n workflow export for an AI colony manager. Import it into the separately running n8n instance using **Workflows → Import from File**, connect or select the OpenRouter account and MCP bearer credential, and check that the MCP endpoint is reachable from the n8n container. The export points to `http://host.docker.internal:8080/mcp`, which suits Docker Desktop when Colony Zero is published on port 8080; change it for other network layouts. The export contains credential references, not their secret values, so n8n must be connected to the local `COLONY_COMMAND_TOKEN` from `.env` before an agent can advance turns.
+
+The workflow starts manually and then waits 60 seconds between agent iterations. Each AI Agent invocation is instructed to submit no more than one turn; the surrounding workflow can repeat up to 52 times. The workflow is inactive in the export and must be activated or started manually in n8n. Stop it before starting a new mission, clear or reset its agent memory/session as appropriate, and update the target world and colony selection strategy if the current prompt or memory pins them.
+
+The separate read-only status workflow remains at `examples/n8n/colony-status-observer.json`. Before importing it, change its HTTP Request node URL from the internal Compose host `http://nginx` to the REST base address reachable from that n8n instance. It reads colony state, events, and snapshots; it does not submit turns. For MCP tool semantics and authorization, see the [MCP guide](mcp.md).
 
 ## Dependencies
 

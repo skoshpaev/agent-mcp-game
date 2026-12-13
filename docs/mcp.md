@@ -29,6 +29,8 @@ The first client invocation discovers the tool through the MCP protocol, then ca
 7. Call `forecast_colony_turn` with a proposed food allocation to preview one hour under current building settings.
 8. Call `advance_colony_turn` with the current version, a new idempotency key, food allocation, and optional building commands.
 
+An n8n AI Agent example that follows a one-turn-per-invocation contract is available as [`Space colony.json`](../Space%20colony.json). Its export and connection setup are described in the [development guide](development.md#external-n8n-workflows). The workflow can invoke the agent repeatedly on its own schedule, so stop it when the mission ends or before changing missions.
+
 Run the local MCP protocol check with `make test-mcp`. It initializes a client session; discovers tools, resources, a resource template, and prompts; reads the rulebook and colony status; rejects invalid schemas and an unauthenticated action; proves observations and forecasts leave the world tick unchanged; advances one authorized turn; and proves an identical retry does not advance twice. `php bin/console debug:mcp` lists the registered capabilities.
 
 ## Rulebook and role prompts

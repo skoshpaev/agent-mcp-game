@@ -36,6 +36,13 @@ The owner replaced the original eight-building, aggregate-population prototype r
 | 23. Operator campaign controls | Complete | The command center displays victory and defeat and can start a fresh isolated campaign through a separate operator-authenticated REST endpoint. |
 | 24. Agent action audit log | Complete | Registered MCP tool calls persist sanitized arguments, a readable intent, completion status, and result/error description; the Command Center exposes them separately from simulation events. |
 
+## n8n agent workflow export — 2026-12-13
+
+- Added the supplied inactive `Space colony.json` AI-agent workflow export at the repository root, alongside the existing read-only observer example.
+- Documented import, MCP endpoint and credential setup, the per-invocation single-turn contract, and the separate scheduled loop in the README, MCP guide, and development guide.
+- Verification: the copied JSON parsed successfully and its SHA-256 matched the supplied export; `git diff --check` passed.
+- Flow review notes: the system prompt does not mention the new-mission rule that no building can be used until at least one structure has been constructed. The outer 60-second loop can run up to 52 iterations, and its loop condition only checks the run index; consider adding stop conditions for terminal state, blocked/rejected turns, and desired run length. The AI Agent's internal iteration limit is 20, which could also be reduced to limit extra tool calls while retaining the one-advance rule. No workflow logic was changed.
+
 ## Phase 24 — Agent action audit log — 2026-12-12
 
 - Status: complete.
