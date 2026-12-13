@@ -93,7 +93,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(1005, $outcome->resource(ResourceType::ENERGY)->quantity);
         self::assertSame(1808, $outcome->resource(ResourceType::OXYGEN)->quantity);
         self::assertSame(2998, $outcome->resource(ResourceType::WATER)->quantity);
-        self::assertSame(8030, $outcome->resource(ResourceType::FOOD)->quantity);
+        self::assertSame(7880, $outcome->resource(ResourceType::FOOD)->quantity);
         self::assertSame(100, $outcome->produced(ResourceType::MEDICINAL_PLANTS));
         self::assertSame(610, $outcome->resource(ResourceType::METALS)->quantity);
         self::assertSame(120, $outcome->produced(ResourceType::ENERGY));
@@ -271,7 +271,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(3, $outcome->consumed(ResourceType::STARCH));
     }
 
-    public function testBioDomeUsesWaterToGrowFoodAndCrops(): void
+    public function testBioDomeUsesWaterToGrowCropsWithoutProducingPackagedFood(): void
     {
         $dome = new BuildingState('bio-dome-alpha', BuildingType::BIO_DOME, true, 100, 1, 1);
         $turbine = new BuildingState('wind-turbine-alpha', BuildingType::WIND_TURBINE, true, 100, 2, 1);
@@ -285,9 +285,9 @@ final class DeterministicTurnSimulatorTest extends TestCase
             new TurnPlan(0),
         );
 
-        self::assertSame(150, $outcome->produced(ResourceType::FOOD));
-        self::assertSame(20, $outcome->produced(ResourceType::VEGETABLES));
-        self::assertSame(20, $outcome->produced(ResourceType::GRAIN));
+        self::assertSame(0, $outcome->produced(ResourceType::FOOD));
+        self::assertSame(20_000, $outcome->produced(ResourceType::VEGETABLES));
+        self::assertSame(20_000, $outcome->produced(ResourceType::GRAIN));
         self::assertSame(10, $outcome->produced(ResourceType::STARCH));
         self::assertSame(20, $outcome->consumed(ResourceType::WATER));
     }
@@ -400,14 +400,21 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertTrue($this->hasEvent($outcome, SimulationEventType::BUILDING_INPUT_SHORTAGE, 20));
     }
 
-    public function testProductionOverflowIsDiscardedAtStorageCapacity(): void
+    public function testIngredientOverflowIsDiscardedAtStorageCapacity(): void
     {
-        $state = $this->state(quantityOverrides: ['food' => 15000]);
+        $dome = new BuildingState('bio-dome-alpha', BuildingType::BIO_DOME, true, 100, 1, 1);
+        $turbine = new BuildingState('wind-turbine-alpha', BuildingType::WIND_TURBINE, true, 100, 2, 1);
+        $state = $this->emptyState(
+            [$dome, $turbine],
+            quantityOverrides: ['water' => 20, 'vegetables' => 5_000_000],
+            population: 1,
+            colonists: [new ColonistState('biologist-alpha', ColonistProfession::BIOLOGIST, 100, 75)],
+        );
         $outcome = $this->simulator()->resolve($state, new TurnPlan(foodToCanteen: 120));
 
-        self::assertSame(150, $outcome->overflowed(ResourceType::FOOD));
-        self::assertSame(14880, $outcome->resource(ResourceType::FOOD)->quantity);
-        self::assertTrue($this->hasEvent($outcome, SimulationEventType::STORAGE_OVERFLOW, 150));
+        self::assertSame(20_000, $outcome->overflowed(ResourceType::VEGETABLES));
+        self::assertSame(5_000_000, $outcome->resource(ResourceType::VEGETABLES)->quantity);
+        self::assertTrue($this->hasEvent($outcome, SimulationEventType::STORAGE_OVERFLOW, 20_000));
     }
 
     public function testBuildingConditionAndLevelScaleOutputUsingIntegerArithmetic(): void
@@ -418,8 +425,9 @@ final class DeterministicTurnSimulatorTest extends TestCase
         );
         $outcome = $this->simulator()->resolve($state, new TurnPlan(foodToCanteen: 120));
 
-        self::assertSame(297, $outcome->produced(ResourceType::FOOD));
-        self::assertSame(8177, $outcome->resource(ResourceType::FOOD)->quantity);
+        self::assertSame(0, $outcome->produced(ResourceType::FOOD));
+        self::assertSame(198, $outcome->produced(ResourceType::MEDICINAL_PLANTS));
+        self::assertSame(7880, $outcome->resource(ResourceType::FOOD)->quantity);
     }
 
     public function testRepairRestoresConditionAndChargesSparePartsBeforeProduction(): void
@@ -563,15 +571,40 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertTrue($this->hasEvent($outcome, SimulationEventType::COLONIST_DIED, 1));
     }
 
-    public function testFoodPlanCannotExceedPostProductionStock(): void
+    public function testCanteenServesAvailableRationStockAndReportsFoodShortage(): void
     {
         $state = $this->state(
             quantityOverrides: ['food' => 0, 'water' => 0],
             enabledOverrides: ['greenhouse-alpha' => false, 'water-extractor-alpha' => false],
         );
 
-        $this->expectException(InvalidArgumentException::class);
-        $this->simulator()->resolve($state, new TurnPlan(foodToCanteen: 1));
+        $outcome = $this->simulator()->resolve($state, new TurnPlan(foodToCanteen: 1));
+
+        self::assertSame(0, $outcome->foodServed);
+        self::assertTrue($this->hasEvent($outcome, SimulationEventType::FOOD_SHORTAGE, 120));
+    }
+
+    public function testDiverseFreshMealAddsItsBonusToPsychologicalRecovery(): void
+    {
+        $canteen = new BuildingState('canteen-alpha', BuildingType::CANTEEN, true, 100, 1, 1);
+        $turbine = new BuildingState('wind-turbine-alpha', BuildingType::WIND_TURBINE, true, 100, 2, 1);
+        $state = $this->emptyState(
+            [$canteen, $turbine],
+            quantityOverrides: [
+                'oxygen' => 1,
+                'water' => 1,
+                'vegetables' => 10,
+                'grain' => 10,
+                'artificial_meat' => 10,
+            ],
+            population: 1,
+            colonists: [new ColonistState('worker-alpha', ColonistProfession::WORKER, 100, 75)],
+        );
+
+        $outcome = $this->simulator()->resolve($state, new TurnPlan(foodToCanteen: 10));
+
+        self::assertSame(2, $outcome->foodDiversityBonus);
+        self::assertSame(79, $outcome->colonists[0]->psychologicalCondition);
     }
 
     /**
@@ -593,9 +626,9 @@ final class DeterministicTurnSimulatorTest extends TestCase
             [ResourceType::FOOD, 8000, 15000],
             [ResourceType::ENERGY, 1000, 3000],
             [ResourceType::METALS, 600, 5000],
-            [ResourceType::VEGETABLES, 0, 5000],
-            [ResourceType::GRAIN, 0, 5000],
-            [ResourceType::ARTIFICIAL_MEAT, 0, 5000],
+            [ResourceType::VEGETABLES, 0, 5_000_000],
+            [ResourceType::GRAIN, 0, 5_000_000],
+            [ResourceType::ARTIFICIAL_MEAT, 0, 5_000_000],
             [ResourceType::STARCH, 0, 5000],
             [ResourceType::IRON_ORE, 0, 5000],
             [ResourceType::BIOPLASTIC, 0, 5000],
@@ -657,7 +690,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
             static fn (ResourceType $type): ResourceState => new ResourceState(
                 $type,
                 $quantityOverrides[$type->value] ?? ($type === ResourceType::METALS ? 600 : 0),
-                $type === ResourceType::MEDICINAL_PLANTS ? 5000000 : 5000,
+                in_array($type, [ResourceType::MEDICINAL_PLANTS, ResourceType::VEGETABLES, ResourceType::GRAIN, ResourceType::ARTIFICIAL_MEAT], true) ? 5_000_000 : 5000,
             ),
             ResourceType::cases(),
         );

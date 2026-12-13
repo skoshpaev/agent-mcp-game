@@ -20,6 +20,7 @@ final class DeterministicTurnSimulator
         private readonly ResourceSpoilageResolver $resourceSpoilageResolver = new ResourceSpoilageResolver(),
         private readonly WeatherSchedule $weatherSchedule = new WeatherSchedule(),
         private readonly EnvironmentalHazardResolver $hazardResolver = new EnvironmentalHazardResolver(),
+        private readonly RationComposer $rationComposer = new RationComposer(),
     ) {
     }
 
@@ -374,17 +375,14 @@ final class DeterministicTurnSimulator
         }
 
         $foodDemand = $state->population * GameBalance::FOOD_POINTS_PER_COLONIST_PER_TURN;
-        $foodAvailable = $resources[ResourceType::FOOD->value]->quantity;
-
-        if ($plan->foodToCanteen > $foodAvailable) {
-            throw new InvalidArgumentException('Food allocated to the canteen exceeds the available post-production stock.');
-        }
-
-        $foodServed = $canteenOperational ? min($plan->foodToCanteen, $foodDemand) : 0;
+        $ration = $this->rationComposer->compose(
+            $canteenOperational ? min($plan->foodToCanteen, $foodDemand) : 0,
+            $resources,
+        );
+        $foodServed = $ration->foodServed;
         $demands = [
             ResourceType::OXYGEN->value => $state->population * GameBalance::OXYGEN_UNITS_PER_COLONIST_PER_TURN,
             ResourceType::WATER->value => $state->population * GameBalance::WATER_DECILITERS_PER_COLONIST_PER_TURN,
-            ResourceType::FOOD->value => $foodServed,
         ];
         $shortages = [];
         $servedNeeds = [];
@@ -402,13 +400,32 @@ final class DeterministicTurnSimulator
                 $resource->capacity,
             );
 
-            if ($resourceKey === ResourceType::FOOD->value) {
-                $shortage = $foodDemand - $foodServed;
-            }
-
             if ($shortage > 0) {
                 $shortages[$resourceKey] = $shortage;
             }
+        }
+
+        foreach ($ration->ingredientConsumption as $resourceKey => $amount) {
+            if ($amount === 0) {
+                continue;
+            }
+            $resource = $resources[$resourceKey];
+            $resources[$resourceKey] = new ResourceState($resource->type, $resource->quantity - $amount, $resource->capacity);
+            $consumption[$resourceKey] += $amount;
+        }
+
+        if ($ration->storedFoodConsumed > 0) {
+            $food = $resources[ResourceType::FOOD->value];
+            $resources[ResourceType::FOOD->value] = new ResourceState(
+                ResourceType::FOOD,
+                $food->quantity - $ration->storedFoodConsumed,
+                $food->capacity,
+            );
+            $consumption[ResourceType::FOOD->value] += $ration->storedFoodConsumed;
+        }
+
+        if ($foodDemand > $foodServed) {
+            $shortages[ResourceType::FOOD->value] = $foodDemand - $foodServed;
         }
 
         foreach ($shortages as $resourceKey => $shortage) {
@@ -453,6 +470,7 @@ final class DeterministicTurnSimulator
             $servedNeeds[ResourceType::OXYGEN->value],
             $servedNeeds[ResourceType::WATER->value],
             $foodServed,
+            $ration->diversityBonus,
         );
         $activeServiceLevels = [];
 
@@ -522,6 +540,7 @@ final class DeterministicTurnSimulator
             $buildingConditions,
             $foodDemand,
             $foodServed,
+            $ration->diversityBonus,
             $events,
             $services->colonists,
             $services->population,

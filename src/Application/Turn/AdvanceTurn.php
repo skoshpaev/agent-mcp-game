@@ -218,7 +218,7 @@ final class AdvanceTurn
                         'morale' => $outcome->morale,
                     ],
                     'plan' => $plan->toArray(),
-                    'food' => ['demand' => $outcome->foodDemand, 'served' => $outcome->foodServed],
+                    'food' => ['demand' => $outcome->foodDemand, 'served' => $outcome->foodServed, 'diversity_bonus' => $outcome->foodDiversityBonus],
                     'resources' => $snapshotResources,
                     'buildings' => [
                         'powered' => $outcome->poweredBuildingKeys,

@@ -21,7 +21,7 @@ final class ScenarioEvaluator
     {
         $state = $this->reader->state($worldKey, $colonyKey);
         $foodDemand = $state['colony']['population'] * GameBalance::FOOD_POINTS_PER_COLONIST_PER_TURN;
-        $foodAllocation = min($foodDemand, $state['resources']['food']['quantity']);
+        $foodAllocation = $foodDemand;
         $forecast = $this->forecasts->nextTurn($worldKey, $colonyKey, $foodAllocation)['forecast'];
         $events = [];
 

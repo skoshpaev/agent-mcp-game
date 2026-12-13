@@ -6,7 +6,7 @@ namespace App\Simulation;
 
 final class ColonistSurvivalResolver
 {
-    public function resolve(ColonySimulationState $state, int $oxygenServed, int $waterServed, int $foodServed): ColonistSurvivalResult
+    public function resolve(ColonySimulationState $state, int $oxygenServed, int $waterServed, int $foodServed, int $foodDiversityBonus = 0): ColonistSurvivalResult
     {
         $colonists = $state->colonists();
         $count = count($colonists);
@@ -27,7 +27,7 @@ final class ColonistSurvivalResolver
                 + ($waterMissing ? GameBalance::WATER_SHORTAGE_PSYCHOLOGICAL_DAMAGE : 0)
                 + ($foodDeficit > 0 ? GameBalance::FOOD_SHORTAGE_PSYCHOLOGICAL_DAMAGE : 0);
             $psychologicalCondition = $healthLoss === 0
-                ? min(100, $colonist->psychologicalCondition + GameBalance::PSYCHOLOGICAL_RECOVERY_PER_TURN)
+                ? min(100, $colonist->psychologicalCondition + GameBalance::PSYCHOLOGICAL_RECOVERY_PER_TURN + $foodDiversityBonus)
                 : max(0, $colonist->psychologicalCondition - $psychologicalLoss);
             $health = max(0, $colonist->health - $healthLoss);
             $deaths += $health === 0 ? 1 : 0;

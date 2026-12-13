@@ -33,6 +33,7 @@ final readonly class SimulationOutcome
         public array $buildingConditions,
         public int $foodDemand,
         public int $foodServed,
+        public int $foodDiversityBonus,
         public array $events,
         public array $colonists,
         public int $population,

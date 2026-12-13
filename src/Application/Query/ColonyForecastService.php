@@ -125,6 +125,9 @@ final class ColonyForecastService
                 'consumption' => $outcome->consumed($type),
                 'overflow' => $outcome->overflowed($type),
             ];
+            if (in_array($type, [ResourceType::VEGETABLES, ResourceType::GRAIN, ResourceType::ARTIFICIAL_MEAT], true)) {
+                $resources[$type->value]['unit'] = 'grams';
+            }
         }
 
         return [
@@ -135,6 +138,7 @@ final class ColonyForecastService
                 'demand' => $outcome->foodDemand,
                 'allocated' => $foodToCanteen,
                 'served' => $outcome->foodServed,
+                'diversity_bonus' => $outcome->foodDiversityBonus,
             ],
             'resources' => $resources,
             'buildings' => [

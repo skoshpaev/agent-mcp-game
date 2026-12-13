@@ -144,7 +144,7 @@ final class AdvanceTurnTest extends KernelTestCase
         );
 
         self::assertGreaterThan(0, $unlocked->toArray()['resources']['water']['production']);
-        self::assertGreaterThan(0, $unlocked->toArray()['resources']['food']['production']);
+        self::assertGreaterThan(0, $unlocked->toArray()['resources']['medicinal_plants']['production']);
         self::assertNotContains('water-extractor-alpha', $unlocked->toArray()['buildings']['unpowered']);
     }
 
@@ -272,34 +272,32 @@ final class AdvanceTurnTest extends KernelTestCase
         }
     }
 
-    public function testInvalidFoodAllocationRollsBackWithoutAdvancingWorld(): void
+    public function testFoodAllocationIsCappedAtDemandAndUsesAvailableStock(): void
     {
-        try {
-            self::getContainer()->get(AdvanceTurn::class)->advance(
-                'peaceful-start',
-                'outpost-7',
-                0,
-                'agent-invalid-1',
-                new TurnPlan(10000),
-            );
-            self::fail('Food allocation above the available stock should be rejected.');
-        } catch (InvalidArgumentException) {
-            self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
-            self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_commands'));
-            self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_snapshots'));
-            self::assertSame(8640, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'food'"));
-        }
+        $result = self::getContainer()->get(AdvanceTurn::class)->advance(
+            'peaceful-start',
+            'outpost-7',
+            0,
+            'agent-food-target-cap',
+            new TurnPlan(10000),
+        );
+
+        self::assertSame(120, $result->toArray()['food']['served']);
+        self::assertSame(1, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+        self::assertSame(8520, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'food'"));
     }
 
-    public function testMeteoriteEventAndBuildingDamageRollBackWithFailedTurnAndRetryOnce(): void
+    public function testFailedConstructionDoesNotAdvanceScheduledMeteoriteTurn(): void
     {
         $this->connection->executeStatement("UPDATE worlds SET current_tick = 359 WHERE world_key = 'peaceful-start'");
         $this->entityManager->clear();
         $service = self::getContainer()->get(AdvanceTurn::class);
 
         try {
-            $service->advance('peaceful-start', 'outpost-7', 0, 'meteorite-failed', new TurnPlan(100000));
-            self::fail('An invalid resource allocation should roll back hazard changes.');
+            $service->advance('peaceful-start', 'outpost-7', 0, 'meteorite-failed', new TurnPlan(120, [
+                new TurnBuildingCommand('starport-alpha', constructionType: \App\Enum\BuildingType::STARPORT, level: 2),
+            ]));
+            self::fail('Construction above the available metal stock should be rejected.');
         } catch (InvalidArgumentException) {
             self::assertSame(359, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
             self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM simulation_events WHERE tick = 360'));
