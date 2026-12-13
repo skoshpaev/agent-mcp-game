@@ -227,6 +227,28 @@ const CSS = `
     display: grid;
     gap: 16px;
   }
+  .operator-warning {
+    padding: 16px 18px;
+    border: 1px solid #b27b36;
+    border-left: 5px solid var(--yellow);
+    border-radius: 8px;
+    background: #241d13;
+    color: #f4e5c8;
+  }
+  .operator-warning strong {
+    display: block;
+    margin-bottom: 6px;
+  }
+  .operator-warning ul {
+    margin: 8px 0;
+    padding-left: 24px;
+  }
+  .mission-confirm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 20px;
+  }
   .settings-group {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -2252,7 +2274,6 @@ export default function App() {
   const [lastUpdated, setLastUpdated] = useState(null);
   const [details, setDetails] = useState(null);
   const [startDialogOpen, setStartDialogOpen] = useState(false);
-  const [operatorToken, setOperatorToken] = useState("");
   const [missionSettings, setMissionSettings] = useState(null);
   const [missionSettingsLoading, setMissionSettingsLoading] = useState(false);
   const [startPending, setStartPending] = useState(false);
@@ -2704,16 +2725,15 @@ export default function App() {
   const terminalStatus = ["completed", "defeated"].includes(world.status)
     ? world.status
     : null;
-  async function loadMissionSettings(event) {
-    event.preventDefault();
-    setMissionSettingsLoading(true);
+  async function openNewMissionDialog() {
+    setStartDialogOpen(true);
     setStartError("");
+    setMissionSettingsLoading(true);
     setMissionSettings(null);
     try {
       const response = await fetch(`${API}/operator/settings`, {
         headers: {
           Accept: "application/json",
-          Authorization: `Bearer ${operatorToken}`,
         },
       });
       const text = await response.text();
@@ -2760,12 +2780,12 @@ export default function App() {
         headers: {
           Accept: "application/json",
           "Content-Type": "application/json",
-          Authorization: `Bearer ${operatorToken}`,
         },
         body: JSON.stringify({
           scenario: "peaceful-start",
           run_key: `web-${suffix.slice(0, 24)}`,
           settings: missionSettings,
+          agent_sessions_cleared: true,
         }),
       });
       const text = await response.text();
@@ -2774,7 +2794,6 @@ export default function App() {
         throw new Error(data?.error?.message ?? `HTTP ${response.status}`);
       }
       setStartDialogOpen(false);
-      setOperatorToken("");
       setMissionSettings(null);
       setWorldKey(data.world_key);
       setColonyKey("");
@@ -3186,10 +3205,7 @@ export default function App() {
             </button>
             <button
               className="button"
-              onClick={() => {
-                setStartError("");
-                setStartDialogOpen(true);
-              }}
+              onClick={openNewMissionDialog}
             >
               Start new mission
             </button>
@@ -3244,38 +3260,20 @@ export default function App() {
             aria-labelledby="start-mission-title"
           >
             <div className="modal-header">
-              <h2 id="start-mission-title">{missionSettings ? "Mission start settings" : "Start a new mission?"}</h2>
-              <button
-                className="button small"
-                type="button"
-                onClick={() => {
-                  setStartDialogOpen(false);
-                  setOperatorToken("");
-                  setMissionSettings(null);
-                  setStartError("");
-                }}
-              >
-                Cancel
-              </button>
+              <h2 id="start-mission-title">Start a new mission?</h2>
             </div>
-            <form className="modal-body" onSubmit={missionSettings ? startNewMission : loadMissionSettings}>
-              <p>This creates a fresh Peaceful Start campaign and keeps every existing save intact.</p>
-              <p>Enter the operator token. The agent command token does not authorize this action. Character profiles and starting population are unchanged.</p>
-              <div className="field">
-                <label htmlFor="operator-token">Operator token</label>
-                <input
-                  id="operator-token"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  value={operatorToken}
-                  onChange={(event) => {
-                    setOperatorToken(event.target.value);
-                    setMissionSettings(null);
-                    setStartError("");
-                  }}
-                />
+            <form className="modal-body" onSubmit={startNewMission}>
+              <div className="operator-warning" role="note">
+                <strong>Before starting, prepare your agents:</strong>
+                <ul>
+                  <li>Stop any running agent or n8n workflows for the current mission.</li>
+                  <li>Clear the agents’ previous conversation or memory, or start fresh agent sessions.</li>
+                  <li>After starting, point your agents to the new world and colony.</li>
+                </ul>
+                <span>The control panel cannot clear memory held by n8n or an AI provider. Existing colony saves remain available.</span>
               </div>
+              <p>Choose the rules for the fresh mission below. Character profiles and starting population stay unchanged.</p>
+              {missionSettingsLoading && <p role="status">Loading mission settings…</p>}
               {missionSettings && (
                 <div className="mission-settings" style={{ marginTop: 18 }}>
                   <section className="settings-card">
@@ -3339,9 +3337,21 @@ export default function App() {
                 </div>
               )}
               {startError && <div className="error" role="alert">{startError}</div>}
-              <div className="section-count" style={{ marginTop: 20 }}>
-                <button className="button primary" type="submit" disabled={startPending || missionSettingsLoading || !operatorToken}>
-                  {missionSettingsLoading ? "Loading settings…" : startPending ? "Starting mission…" : missionSettings ? "Start fresh mission" : "Continue to mission settings"}
+              <div className="mission-confirm-actions">
+                <button
+                  className="button"
+                  type="button"
+                  disabled={startPending}
+                  onClick={() => {
+                    setStartDialogOpen(false);
+                    setMissionSettings(null);
+                    setStartError("");
+                  }}
+                >
+                  No, cancel
+                </button>
+                <button className="button primary" type="submit" disabled={startPending || missionSettingsLoading || !missionSettings}>
+                  {startPending ? "Starting mission…" : "Yes, start new mission"}
                 </button>
               </div>
             </form>
