@@ -139,7 +139,7 @@ Construction requires refined metal from the colony's resource stock. The intege
 
 ### Construction requirements and operating rates
 
-The required refined metal is removed from stock when a building is created. Operating rates are per building level per fictional hour and use integer units. Building condition scales production using the simulator's existing integer rule. These recipes are the baseline for a new mission; an operator may override energy use, recipe inputs and outputs, and battery transfer before starting it. Construction costs and colonist profiles are not operator-editable.
+The required refined metal is removed from stock when a building is created. Operating rates are per building level per fictional hour and use integer units. Building condition scales production using the simulator's existing integer rule. These recipes are the baseline for a new mission; an operator may override energy use, recipe inputs and outputs, battery transfer, and condition loss before starting it. Powered buildings lose the configured number of condition points per operating hour (default 1); disabled or unpowered buildings do not wear, and repairs skip wear for that turn. Condition loss is an integer from 0 to 100. Construction costs and colonist profiles are not operator-editable.
 
 | Building | Metal required per level | Operating rate per level |
 | --- | ---: | --- |

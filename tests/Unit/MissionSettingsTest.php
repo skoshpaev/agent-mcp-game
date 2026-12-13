@@ -18,6 +18,21 @@ final class MissionSettingsTest extends TestCase
         self::assertSame(100, $settings['recipes']['greenhouse']['outputs']['medicinal_plants']);
         self::assertSame(100, $settings['weather']['storm_probability_percent']);
         self::assertSame(100, $settings['weather']['meteorite_probability_percent']);
+        self::assertSame(1, $settings['building_condition_loss_per_turn']);
+    }
+
+    public function testBuildingConditionLossCanBeConfiguredWithinBounds(): void
+    {
+        $settings = MissionSettings::fromArray(['building_condition_loss_per_turn' => 8])->toArray();
+
+        self::assertSame(8, $settings['building_condition_loss_per_turn']);
+    }
+
+    public function testItRejectsOutOfRangeBuildingConditionLoss(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        MissionSettings::fromArray(['building_condition_loss_per_turn' => 101]);
     }
 
     public function testItAcceptsProductionAndWeatherOverrides(): void

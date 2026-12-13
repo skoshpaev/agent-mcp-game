@@ -257,6 +257,7 @@ final class ColonyApiTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSame(150, $this->responseData()['settings']['recipes']['greenhouse']['outputs']['food']);
         self::assertSame(100, $this->responseData()['settings']['weather']['storm_probability_percent']);
+        self::assertSame(1, $this->responseData()['settings']['building_condition_loss_per_turn']);
     }
 
     public function testOperatorMissionSettingsHaveABoundedButSufficientRequestLimit(): void
@@ -278,6 +279,7 @@ final class ColonyApiTest extends WebTestCase
             'settings' => [
                 'recipes' => ['greenhouse' => ['outputs' => ['food' => 123, 'medicinal_plants' => 1]]],
                 'weather' => ['storm_probability_percent' => 25],
+                'building_condition_loss_per_turn' => 8,
             ],
         ], JSON_THROW_ON_ERROR);
         $headers = ['CONTENT_TYPE' => 'application/json'];
@@ -297,6 +299,7 @@ final class ColonyApiTest extends WebTestCase
         $storedSettings = json_decode((string) $this->connection->fetchOne("SELECT game_settings::text FROM worlds WHERE world_key = 'peaceful-start-operator-restart-1'"), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame(123, $storedSettings['recipes']['greenhouse']['outputs']['food']);
         self::assertSame(25, $storedSettings['weather']['storm_probability_percent']);
+        self::assertSame(8, $storedSettings['building_condition_loss_per_turn']);
 
         $this->client->request('POST', '/api/v1/operator/missions', [], [], $headers, $request);
 

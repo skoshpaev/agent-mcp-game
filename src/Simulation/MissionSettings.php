@@ -26,19 +26,20 @@ final readonly class MissionSettings
     private function __construct(
         public array $recipes,
         public array $weather,
+        public int $buildingConditionLossPerTurn,
     ) {
     }
 
     public static function defaults(): self
     {
-        return new self((new BuildingRecipeBook())->configuration(), self::DEFAULT_WEATHER);
+        return new self((new BuildingRecipeBook())->configuration(), self::DEFAULT_WEATHER, 1);
     }
 
     /** @param array<string, mixed> $values */
     public static function fromArray(array $values): self
     {
         $defaults = self::defaults();
-        self::assertKeys($values, ['recipes', 'weather'], 'settings');
+        self::assertKeys($values, ['recipes', 'weather', 'building_condition_loss_per_turn'], 'settings');
 
         $recipes = $defaults->recipes;
 
@@ -105,13 +106,21 @@ final readonly class MissionSettings
             throw new InvalidArgumentException('Storm wind multiplier must be at least 1.');
         }
 
-        return new self($recipes, $weather);
+        $conditionLoss = array_key_exists('building_condition_loss_per_turn', $values)
+            ? self::integer($values['building_condition_loss_per_turn'], 'settings.building_condition_loss_per_turn', 0, 100)
+            : $defaults->buildingConditionLossPerTurn;
+
+        return new self($recipes, $weather, $conditionLoss);
     }
 
-    /** @return array{recipes: array<string, array{energy_per_level: int, inputs: array<string, int>, outputs: array<string, int>, battery_transfer_per_level: int}>, weather: array<string, int>} */
+    /** @return array{recipes: array<string, array{energy_per_level: int, inputs: array<string, int>, outputs: array<string, int>, battery_transfer_per_level: int}>, weather: array<string, int>, building_condition_loss_per_turn: int} */
     public function toArray(): array
     {
-        return ['recipes' => $this->recipes, 'weather' => $this->weather];
+        return [
+            'recipes' => $this->recipes,
+            'weather' => $this->weather,
+            'building_condition_loss_per_turn' => $this->buildingConditionLossPerTurn,
+        ];
     }
 
     private static function integer(mixed $value, string $field, int $minimum, int $maximum): int

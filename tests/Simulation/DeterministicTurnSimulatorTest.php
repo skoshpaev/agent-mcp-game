@@ -13,6 +13,7 @@ use App\Simulation\BuildingState;
 use App\Simulation\ColonistState;
 use App\Simulation\ColonySimulationState;
 use App\Simulation\DeterministicTurnSimulator;
+use App\Simulation\MissionSettings;
 use App\Simulation\ResourceState;
 use App\Simulation\SimulationEventType;
 use App\Simulation\SimulationOutcome;
@@ -99,6 +100,19 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(115, $outcome->consumed(ResourceType::ENERGY));
         self::assertSame(42, $outcome->consumed(ResourceType::WATER));
         self::assertEquals($outcome, $simulator->resolve($state, $plan));
+    }
+
+    public function testConfiguredConditionLossAppliesToOperatingBuildings(): void
+    {
+        $state = $this->state(
+            enabledOverrides: ['solar-array-alpha' => false],
+            missionSettings: MissionSettings::fromArray(['building_condition_loss_per_turn' => 8]),
+        );
+
+        $outcome = $this->simulator()->resolve($state, new TurnPlan(foodToCanteen: 120));
+
+        self::assertSame(92, $outcome->buildingConditions['oxygen-generator-alpha']);
+        self::assertSame(100, $outcome->buildingConditions['solar-array-alpha']);
     }
 
     public function testWindTurbineOutputScalesWithLevel(): void
@@ -544,6 +558,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
         array $enabledOverrides = [],
         array $conditionOverrides = [],
         array $levelOverrides = [],
+        ?MissionSettings $missionSettings = null,
     ): ColonySimulationState {
         $resourceDefaults = [
             [ResourceType::OXYGEN, 1800, 5000],
@@ -594,7 +609,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
             $buildingDefaults,
         );
 
-        return new ColonySimulationState(12, 75, $resources, $buildings);
+        return new ColonySimulationState(12, 75, $resources, $buildings, missionSettings: $missionSettings);
     }
 
     /**

@@ -429,7 +429,7 @@ final class DeterministicTurnSimulator
             $buildingConditions[$building->key] = isset($disabledBuildingSet[$building->key])
                 ? 0
                 : (isset($poweredBuildingSet[$building->key]) && !isset($repairedBuildingSet[$building->key])
-                    ? max(0, $building->condition - 1)
+                    ? max(0, $building->condition - $settings->buildingConditionLossPerTurn)
                     : $building->condition);
         }
         ksort($buildingConditions, SORT_STRING);
