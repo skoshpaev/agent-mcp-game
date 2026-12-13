@@ -40,6 +40,11 @@ final class BuildingStaffingBook
         $availableColonists = [];
 
         foreach ($colonists as $colonist) {
+            if ($colonist->health < GameBalance::MINIMUM_HEALTH_FOR_WORK
+                || $colonist->psychologicalCondition < GameBalance::MINIMUM_PSYCHOLOGICAL_CONDITION_FOR_WORK) {
+                continue;
+            }
+
             $availableColonists[$colonist->key] = $colonist->profession;
         }
 

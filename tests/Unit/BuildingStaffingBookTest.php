@@ -36,4 +36,20 @@ final class BuildingStaffingBookTest extends TestCase
         self::assertSame([], $assignments->assignments['mine-alpha']);
         self::assertSame(['generator-alpha', 'mine-alpha'], $assignments->unstaffedBuildingKeys);
     }
+
+    public function testCriticalHealthOrPsychologicalConditionMakesColonistUnavailableForWork(): void
+    {
+        $assignments = (new BuildingStaffingBook())->assign(
+            [new BuildingState('generator-alpha', BuildingType::OXYGEN_GENERATOR, true, 100, 1, 3)],
+            [
+                new ColonistState('critical-health', ColonistProfession::ENGINEER, 29, 90),
+                new ColonistState('critical-psychology', ColonistProfession::ENGINEER, 90, 29),
+                new ColonistState('at-threshold', ColonistProfession::ENGINEER, 30, 30),
+            ],
+        );
+
+        self::assertSame(1, $assignments->staffedLevels['generator-alpha']);
+        self::assertSame(['at-threshold'], $assignments->assignments['generator-alpha']);
+        self::assertSame(['generator-alpha'], $assignments->unstaffedBuildingKeys);
+    }
 }

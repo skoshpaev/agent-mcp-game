@@ -26,7 +26,7 @@ At 10 points per colonist per turn, 8,640 food points cover 72 turns for 12 colo
 
 Each colonist is an independently persisted character with a stable identity, profile, backstory, profession, physical health, and psychological condition/status. Health and psychological condition use bounded integer values from 0 to 100. Condition 60–100 is `stable`, 30–59 is `strained`, and 0–29 is `critical`; health zero overrides the psychological category with `deceased`. Death is terminal for that character. Population shown in observations is derived from living colonists, not independently edited by an agent.
 
-Professions determine which production and service jobs a colonist can staff. The supported job families are workers, biologists, engineers, medics, and guards. The agent cannot set health or psychological condition directly.
+Professions determine which production and service jobs a colonist can staff. The supported job families are workers, biologists, engineers, medics, and guards. A colonist with health below 30 or psychological condition below 30 is unavailable for all work; a value of exactly 30 is eligible. Ineligible colonists remain alive and continue to consume survival resources, but do not staff production or service buildings. Fewer staffed levels mean lower building output and service capacity. The agent cannot set health or psychological condition directly.
 
 ### Individual survival
 
