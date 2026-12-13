@@ -196,6 +196,23 @@ const CSS = `
     letter-spacing: 1.5px;
     text-transform: uppercase;
   }
+  .field.invalid input[type="number"] {
+    border-color: #df657b;
+    box-shadow: 0 0 0 2px #df657b33;
+  }
+  .storm-timing-note {
+    margin: 0 0 12px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .storm-timing-warning {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border: 1px solid #a45565;
+    border-radius: 6px;
+    background: #291720;
+    color: #ffb4c0;
+  }
   select, .button {
     min-height: 39px;
     padding: 10px 14px;
@@ -2768,8 +2785,34 @@ export default function App() {
       weather: { ...current.weather, [field]: Number(value) },
     }));
   }
+  const stormTiming = missionSettings?.weather;
+  const stormTimingInvalid = Boolean(
+    stormTiming && stormTiming.storm_start_hour + stormTiming.storm_duration_hours > stormTiming.storm_period_hours
+  );
+  function fitStormTimingToPeriod() {
+    setMissionSettings((current) => {
+      if (!current) return current;
+
+      const period = Math.max(1, current.weather.storm_period_hours);
+      const start = Math.min(Math.max(0, current.weather.storm_start_hour), period - 1);
+      const duration = Math.min(Math.max(1, current.weather.storm_duration_hours), period - start);
+
+      return {
+        ...current,
+        weather: {
+          ...current.weather,
+          storm_start_hour: start,
+          storm_duration_hours: duration,
+        },
+      };
+    });
+  }
   async function startNewMission(event) {
     event.preventDefault();
+    if (stormTimingInvalid) {
+      setStartError("Adjust the storm timing so it fits inside the storm period before starting.");
+      return;
+    }
     setStartPending(true);
     setStartError("");
     const suffix = globalThis.crypto?.randomUUID?.().replace(/-/g, "")
@@ -3278,6 +3321,19 @@ export default function App() {
                 <div className="mission-settings" style={{ marginTop: 18 }}>
                   <section className="settings-card">
                     <h3>Weather and hazards</h3>
+                    <p className="storm-timing-note">
+                      Storm start and duration are hours within each storm period. Leaving a timing field automatically adjusts the start or duration if they no longer fit.
+                    </p>
+                    {!stormTimingInvalid && stormTiming && (
+                      <p className="storm-timing-note" role="status">
+                        Current schedule: every {stormTiming.storm_period_hours} hours, starts at hour {stormTiming.storm_start_hour}, lasts {stormTiming.storm_duration_hours} hours.
+                      </p>
+                    )}
+                    {stormTimingInvalid && (
+                      <p className="storm-timing-warning" role="alert">
+                        The storm does not fit inside this period. The start hour or duration will be adjusted when you leave a timing field.
+                      </p>
+                    )}
                     <div className="settings-group">
                       {[
                         ["storm_probability_percent", "Storm chance per period (%)"],
@@ -3289,16 +3345,28 @@ export default function App() {
                         ["meteorite_period_hours", "Meteorite period (hours)"],
                         ["first_meteorite_hour", "First meteorite (mission hour)"],
                       ].map(([field, label]) => (
-                        <div className="field" key={field}>
+                        <div className={`field ${stormTimingInvalid && ["storm_period_hours", "storm_start_hour", "storm_duration_hours"].includes(field) ? "invalid" : ""}`} key={field}>
                           <label htmlFor={`weather-${field}`}>{label}</label>
                           <input
                             id={`weather-${field}`}
                             type="number"
                             min={field.endsWith("probability_percent") ? 0 : field === "storm_start_hour" || field === "first_meteorite_hour" ? 0 : 1}
-                            max={field.endsWith("probability_percent") ? 100 : 1000000}
+                            max={field.endsWith("probability_percent")
+                              ? 100
+                              : field === "storm_start_hour"
+                                ? Math.max(0, missionSettings.weather.storm_period_hours - 1)
+                                : field === "storm_duration_hours"
+                                  ? Math.max(1, missionSettings.weather.storm_period_hours - missionSettings.weather.storm_start_hour)
+                                  : 1000000}
                             step="1"
                             value={missionSettings.weather[field]}
                             onChange={(event) => updateMissionWeather(field, event.target.value)}
+                            onBlur={
+                              ["storm_period_hours", "storm_start_hour", "storm_duration_hours"].includes(field)
+                                ? fitStormTimingToPeriod
+                                : undefined
+                            }
+                            aria-invalid={stormTimingInvalid && ["storm_period_hours", "storm_start_hour", "storm_duration_hours"].includes(field)}
                           />
                         </div>
                       ))}
@@ -3350,7 +3418,7 @@ export default function App() {
                 >
                   No, cancel
                 </button>
-                <button className="button primary" type="submit" disabled={startPending || missionSettingsLoading || !missionSettings}>
+                <button className="button primary" type="submit" disabled={startPending || missionSettingsLoading || !missionSettings || stormTimingInvalid}>
                   {startPending ? "Starting mission…" : "Yes, start new mission"}
                 </button>
               </div>
