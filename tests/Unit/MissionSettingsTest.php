@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Unit;
+
+use App\Simulation\MissionSettings;
+use InvalidArgumentException;
+use PHPUnit\Framework\TestCase;
+
+final class MissionSettingsTest extends TestCase
+{
+    public function testDefaultsDescribeCurrentBuildingAndWeatherBalance(): void
+    {
+        $settings = MissionSettings::defaults()->toArray();
+
+        self::assertSame(150, $settings['recipes']['greenhouse']['outputs']['food']);
+        self::assertSame(100, $settings['recipes']['greenhouse']['outputs']['medicinal_plants']);
+        self::assertSame(100, $settings['weather']['storm_probability_percent']);
+        self::assertSame(100, $settings['weather']['meteorite_probability_percent']);
+    }
+
+    public function testItAcceptsProductionAndWeatherOverrides(): void
+    {
+        $settings = MissionSettings::fromArray([
+            'recipes' => [
+                'greenhouse' => [
+                    'outputs' => ['food' => 225, 'medicinal_plants' => 50],
+                ],
+            ],
+            'weather' => [
+                'storm_probability_percent' => 20,
+                'meteorite_probability_percent' => 5,
+            ],
+        ])->toArray();
+
+        self::assertSame(225, $settings['recipes']['greenhouse']['outputs']['food']);
+        self::assertSame(50, $settings['recipes']['greenhouse']['outputs']['medicinal_plants']);
+        self::assertSame(20, $settings['weather']['storm_probability_percent']);
+        self::assertSame(5, $settings['weather']['meteorite_probability_percent']);
+        self::assertSame(15, $settings['recipes']['oxygen_generator']['energy_per_level']);
+    }
+
+    public function testItRejectsUnknownRecipeParameters(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        MissionSettings::fromArray(['recipes' => ['greenhouse' => ['outputs' => ['credits' => 1]]]]);
+    }
+
+    public function testItRejectsOutOfRangeProbabilities(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        MissionSettings::fromArray(['weather' => ['storm_probability_percent' => 101]]);
+    }
+
+    public function testStormMustFitInsideItsPeriod(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        MissionSettings::fromArray(['weather' => [
+            'storm_period_hours' => 10,
+            'storm_start_hour' => 7,
+            'storm_duration_hours' => 4,
+        ]]);
+    }
+}

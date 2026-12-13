@@ -56,4 +56,21 @@ final class BuildingRecipeBook
             batteryTransferPerLevel: $recipe['battery'],
         );
     }
+
+    /** @return array<string, array{energy_per_level: int, inputs: array<string, int>, outputs: array<string, int>, battery_transfer_per_level: int}> */
+    public function configuration(): array
+    {
+        $configuration = [];
+
+        foreach (self::RECIPES as $type => $recipe) {
+            $configuration[$type] = [
+                'energy_per_level' => $recipe['energy'],
+                'inputs' => $recipe['inputs'],
+                'outputs' => $recipe['outputs'],
+                'battery_transfer_per_level' => $recipe['battery'],
+            ];
+        }
+
+        return $configuration;
+    }
 }
