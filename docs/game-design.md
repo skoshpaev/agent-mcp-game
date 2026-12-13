@@ -141,6 +141,19 @@ Construction requires refined metal from the colony's resource stock. The intege
 
 The required refined metal is removed from stock when a building is created. Operating rates are per building level per fictional hour and use integer units. Building condition scales production using the simulator's existing integer rule. These recipes are the baseline for a new mission; an operator may override energy use, recipe inputs and outputs, battery transfer, and condition loss before starting it. Powered buildings lose the configured number of condition points per operating hour (default 1); disabled or unpowered buildings do not wear, and repairs skip wear for that turn. Condition loss is an integer from 0 to 100. Construction costs and colonist profiles are not operator-editable.
 
+### Mission presets
+
+The new-mission panel offers four starting profiles. Each profile copies the current baseline settings into the editable mission form; subsequent edits are saved with the new world. Presets do not alter colonist profiles, the starting population, or construction costs.
+
+| Preset | Production | Storms | Meteorites | Building condition loss per operating hour |
+| --- | --- | --- | --- | ---: |
+| Standard | Baseline recipes | Baseline schedule | Baseline schedule | 1 |
+| Easy Start | 150% of each recipe output | Disabled | Disabled | 0 |
+| Storm World | Baseline recipes | Every 48 hours, 24 hours long; Wind Turbine output is multiplied by 5 | Every 96 hours, beginning at hour 96 | 2 |
+| Harsh Frontier | 50% of each recipe output | Every 72 hours, 18 hours long | Every 72 hours, beginning at hour 72 | 8 |
+
+The storm and meteorite chances in the two hazard presets are 100% per configured period. Weather remains deterministic for each world's seed and settings.
+
 | Building | Metal required per level | Operating rate per level |
 | --- | ---: | --- |
 | Oxygen Generator | 100 kg metal | Consumes 15 energy and 10 deciliters of water; produces 20 oxygen per hour. |
