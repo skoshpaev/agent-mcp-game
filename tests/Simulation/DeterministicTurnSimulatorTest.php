@@ -661,7 +661,6 @@ final class DeterministicTurnSimulatorTest extends TestCase
             [ResourceType::IRON_ORE, 0, 5000],
             [ResourceType::BIOPLASTIC, 0, 5000],
             [ResourceType::SPARE_PARTS, 0, 5000],
-            [ResourceType::SEMICONDUCTORS, 0, 5000],
             [ResourceType::MEDICINAL_PLANTS, 0, 5000000],
             [ResourceType::MEDICAL_KITS, 0, 5000],
         ];

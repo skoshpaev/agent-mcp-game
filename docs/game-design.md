@@ -58,7 +58,7 @@ The catalogue has two groups. Building names below are stable API concepts; snak
 | Sick Bay | Medics treat injury, radiation exposure, and illness using medical kits. |
 | Storage | Protects stored materials from outdoor spoilage and increases resource capacity. |
 | Processing Plant | Workers refine iron ore into metal and starch into bioplastic. |
-| Factory | Engineers produce spare parts and semiconductors. |
+| Factory | Engineers produce spare parts. |
 | Lab | Biologists synthesize meat and make medical kits from medicinal plants. |
 | Control Center | Operates the power grid and enables colony-wide anti-meteor defense. |
 | Bar | Drinks and arcade machines restore psychological well-being. |
@@ -113,7 +113,6 @@ All authoritative quantities are non-negative integers with explicit storage cap
 | `iron_ore` | Kilogram |
 | `bioplastic` | Kilogram |
 | `spare_parts` | Item |
-| `semiconductors` | Item |
 | `medicinal_plants` | Gram (1 kg = 1,000 units) |
 | `medical_kits` | Item |
 
@@ -185,7 +184,7 @@ The storm and meteorite chances in the two hazard presets are 100% per configure
 | Cabin | 100 kg metal | Consumes 5 energy per hour; restores 2 psychological-condition points per level. |
 | Sick Bay | 150 kg metal | Consumes 15 energy per hour; treats one living colonist per level with a medical kit, restoring 10 health. |
 | Processing Plant | 250 kg metal | Consumes 20 energy, 4 kg iron ore, and 3 kg starch; produces 4 kg refined metal and 3 kg bioplastic per hour. |
-| Factory | 300 kg metal | Consumes 30 energy, 4 kg refined metal, and 2 kg bioplastic; produces 2 spare parts and 2 semiconductors per hour. |
+| Factory | 300 kg metal | Consumes 30 energy, 4 kg refined metal, and 2 kg bioplastic; produces 2 spare parts per hour. |
 | Lab | 150 kg metal | Consumes 15 energy and 2 kg medicinal plants; produces 4,000 g artificial meat and 1 medical kit per hour. |
 | Control Center | 300 kg metal | Consumes 20 energy per hour and enables the colony-wide Anti-Meteor Laser defense. |
 | Bar | 150 kg metal | Consumes 10 energy per hour; restores 3 psychological-condition points per level. |
@@ -226,7 +225,7 @@ Each stock retains its scenario-defined base capacity. Storage buildings add a d
 | --- | --- | ---: |
 | Power Collector | `energy` | 1,000 energy units |
 | Water Tank | `water` | 2,500 deciliters |
-| Storage | `food`, `metals`, `starch`, `iron_ore`, `bioplastic`, `spare_parts`, `semiconductors`, `medical_kits` | 1,000 units for each stock |
+| Storage | `food`, `metals`, `starch`, `iron_ore`, `bioplastic`, `spare_parts`, `medical_kits` | 1,000 units for each stock |
 | Storage | `vegetables`, `grain`, `artificial_meat`, `medicinal_plants` | 1,000 kg (1,000,000 g) per level |
 
 Solar output is zero from 18:00 through 05:59. Each world stores its star distance in milli-AU (1,000 milli-AU = 1 AU); output is calculated with integer inverse-square scaling and truncated down. Every 24 turns, unprotected food, vegetables, grain, artificial meat, and medicinal plants lose 1%, rounded up to at least one unit when stock remains. A Storage building prevents spoilage for all stocks even while disabled or damaged. There is no currency, market, exchange, trade, trader, or cargo-loading system.
@@ -238,7 +237,7 @@ Production chains are server-owned. In particular:
 - Bio-Domes consume water and staffed growing time to produce vegetables, grain, and starch.
 - Canteens turn available vegetables, grain, and artificial meat into fresh rations; stored food points cover any remaining allocation.
 - Processing Plants convert iron ore to metal and starch to bioplastic.
-- Factories produce spare parts and semiconductors from documented inputs.
+- Factories produce spare parts from documented inputs.
 - Labs produce artificial meat and medical kits from documented inputs.
 - Mines require a rocky deposit and Workers.
 - Power Collectors and Water Tanks buffer energy and water without creating either resource.

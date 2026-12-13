@@ -28,7 +28,7 @@ final class BuildingRecipeBook
         'sick_bay' => ['energy' => 15, 'inputs' => [], 'outputs' => [], 'battery' => 0],
         'storage' => ['energy' => 0, 'inputs' => [], 'outputs' => [], 'battery' => 0],
         'processing_plant' => ['energy' => 20, 'inputs' => ['iron_ore' => 4, 'starch' => 3], 'outputs' => ['metals' => 4, 'bioplastic' => 3], 'battery' => 0],
-        'factory' => ['energy' => 30, 'inputs' => ['metals' => 4, 'bioplastic' => 2], 'outputs' => ['spare_parts' => 2, 'semiconductors' => 2], 'battery' => 0],
+        'factory' => ['energy' => 30, 'inputs' => ['metals' => 4, 'bioplastic' => 2], 'outputs' => ['spare_parts' => 2], 'battery' => 0],
         'lab' => ['energy' => 15, 'inputs' => ['medicinal_plants' => 2000], 'outputs' => ['artificial_meat' => 4000, 'medical_kits' => 1], 'battery' => 0],
         'control_center' => ['energy' => 20, 'inputs' => [], 'outputs' => [], 'battery' => 0],
         'bar' => ['energy' => 10, 'inputs' => [], 'outputs' => [], 'battery' => 0],

@@ -43,6 +43,12 @@ The owner replaced the original eight-building, aggregate-population prototype r
 - Verification: the copied JSON parsed successfully and its SHA-256 matched the supplied export; `git diff --check` passed.
 - Flow review notes: the system prompt does not mention the new-mission rule that no building can be used until at least one structure has been constructed. The outer 60-second loop can run up to 52 iterations, and its loop condition only checks the run index; consider adding stop conditions for terminal state, blocked/rejected turns, and desired run length. The AI Agent's internal iteration limit is 20, which could also be reduced to limit extra tool calls while retaining the one-advance rule. No workflow logic was changed.
 
+## Retire semiconductors — 2026-12-13
+
+- Removed semiconductors from the active resource enum, factory production, starting stocks, storage capacity, tests, and game rules. The Factory now produces spare parts only.
+- Added a forward migration to delete stored stock and related simulation events, remove the resource from saved snapshots and idempotent turn results, strip it from saved mission recipe settings, and tighten resource constraints. Historical migrations remain unchanged so existing migration checksums stay valid.
+- Verification: `git diff --check` and `php -l` passed for all changed PHP files. `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction` applied the migration to the local `colony_zero` database. A post-migration query returned zero semiconductor stocks, events, snapshot entries, saved turn-result entries, and saved recipe outputs; the live colony status response also omitted the resource and showed the Factory outputting spare parts only. Automated tests were not run.
+
 ## Phase 24 — Agent action audit log — 2026-12-12
 
 - Status: complete.
@@ -80,7 +86,7 @@ The owner replaced the original eight-building, aggregate-population prototype r
 ## Retired production branch — 2026-12-12
 
 - Removed the unsupported combat and autonomous-machine resource stocks, factory output, construction module, and specialist job from active game rules, simulation recipes, staffing, MCP schemas, scenario data, and the command-center building catalogue.
-- The active Planetbase catalogue now has 26 structures. Mines require Workers, and the Factory produces only spare parts and semiconductors.
+- The active Planetbase catalogue now has 26 structures. Mines require Workers, and the Factory produces spare parts.
 - Added a forward migration that deletes the two unused inventory stocks and any retired facility records, remaps affected specialists to Engineers, updates matching seeded profiles, and tightens PostgreSQL checks. The migration is intentionally irreversible because removed balances and building records cannot be reconstructed.
 - Applied the migration to both the isolated test database and local development database. Before the local migration, the removed stocks contained 0 units and no affected building records existed; two specialists were remapped. Afterward, queries confirmed zero removed stocks, zero removed building records, and zero obsolete professions.
 - `docker compose exec -T php php -l migrations/Version20261212221300.php`: passed; no syntax errors.

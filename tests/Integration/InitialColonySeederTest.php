@@ -77,7 +77,6 @@ final class InitialColonySeederTest extends KernelTestCase
             ['type' => 'medicinal_plants', 'quantity' => 0, 'capacity' => 5000000],
             ['type' => 'metals', 'quantity' => 600, 'capacity' => 5000],
             ['type' => 'oxygen', 'quantity' => 1800, 'capacity' => 5000],
-            ['type' => 'semiconductors', 'quantity' => 0, 'capacity' => 5000],
             ['type' => 'spare_parts', 'quantity' => 0, 'capacity' => 5000],
             ['type' => 'starch', 'quantity' => 0, 'capacity' => 5000],
             ['type' => 'vegetables', 'quantity' => 0, 'capacity' => 5000000],

@@ -20,7 +20,6 @@ final class BuildingCapacityBook
         ResourceType::IRON_ORE,
         ResourceType::BIOPLASTIC,
         ResourceType::SPARE_PARTS,
-        ResourceType::SEMICONDUCTORS,
         ResourceType::MEDICINAL_PLANTS,
         ResourceType::MEDICAL_KITS,
     ];

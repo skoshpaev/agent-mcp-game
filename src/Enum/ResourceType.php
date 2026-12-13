@@ -18,7 +18,6 @@ enum ResourceType: string
     case IRON_ORE = 'iron_ore';
     case BIOPLASTIC = 'bioplastic';
     case SPARE_PARTS = 'spare_parts';
-    case SEMICONDUCTORS = 'semiconductors';
     case MEDICINAL_PLANTS = 'medicinal_plants';
     case MEDICAL_KITS = 'medical_kits';
 }
