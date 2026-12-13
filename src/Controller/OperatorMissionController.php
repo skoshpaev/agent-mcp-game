@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Application\Scenario\ScenarioCatalog;
 use App\Application\Scenario\ScenarioSeeder;
 use App\Security\OperatorTokenVerifier;
+use App\Simulation\MissionSettings;
 use InvalidArgumentException;
 use JsonException;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -22,14 +23,21 @@ final class OperatorMissionController
     ) {
     }
 
+    #[Route('/api/v1/operator/settings', name: 'api_operator_mission_settings', methods: ['GET'])]
+    public function settings(Request $request): JsonResponse
+    {
+        if (!$this->operatorTokens->isAuthorized($request->headers->get('Authorization'))) {
+            return $this->unauthorized();
+        }
+
+        return new JsonResponse(['settings' => MissionSettings::defaults()->toArray()]);
+    }
+
     #[Route('/api/v1/operator/missions', name: 'api_operator_mission_start', methods: ['POST'])]
     public function start(Request $request): JsonResponse
     {
         if (!$this->operatorTokens->isAuthorized($request->headers->get('Authorization'))) {
-            $response = ApiErrorResponse::create('unauthorized', 'A valid operator bearer token is required.', 401);
-            $response->headers->set('WWW-Authenticate', 'Bearer');
-
-            return $response;
+            return $this->unauthorized();
         }
 
         $contentType = strtolower(trim(explode(';', $request->headers->get('Content-Type', ''), 2)[0]));
@@ -55,7 +63,7 @@ final class OperatorMissionController
         }
 
         try {
-            $unknownFields = array_diff(array_keys($data), ['scenario', 'run_key']);
+            $unknownFields = array_diff(array_keys($data), ['scenario', 'run_key', 'settings']);
 
             if ($unknownFields !== []) {
                 throw new InvalidArgumentException(sprintf('Mission request contains unsupported fields: %s.', implode(', ', $unknownFields)));
@@ -63,13 +71,14 @@ final class OperatorMissionController
 
             $scenarioKey = $data['scenario'] ?? 'peaceful-start';
             $runKey = $data['run_key'] ?? null;
+            $settings = $data['settings'] ?? [];
 
-            if (!is_string($scenarioKey) || !is_string($runKey)) {
-                throw new InvalidArgumentException('scenario and run_key must be strings.');
+            if (!is_string($scenarioKey) || !is_string($runKey) || !is_array($settings) || array_is_list($settings) && $settings !== []) {
+                throw new InvalidArgumentException('scenario and run_key must be strings, and settings must be an object.');
             }
 
             $scenario = $this->scenarios->get($scenarioKey);
-            $seed = $this->seeder->seed($scenario->key, $runKey);
+            $seed = $this->seeder->seed($scenario->key, $runKey, $settings);
 
             return new JsonResponse([
                 'created' => $seed->created,
@@ -80,5 +89,13 @@ final class OperatorMissionController
         } catch (InvalidArgumentException $exception) {
             return ApiErrorResponse::create('invalid_mission_request', $exception->getMessage(), 422);
         }
+    }
+
+    private function unauthorized(): JsonResponse
+    {
+        $response = ApiErrorResponse::create('unauthorized', 'A valid operator bearer token is required.', 401);
+        $response->headers->set('WWW-Authenticate', 'Bearer');
+
+        return $response;
     }
 }

@@ -247,11 +247,31 @@ final class ColonyApiTest extends WebTestCase
         self::assertSame(0, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM worlds WHERE world_key = 'peaceful-start-agent-forbidden'"));
     }
 
+    public function testOperatorSettingsRequireOperatorBearerToken(): void
+    {
+        $this->client->request('GET', '/api/v1/operator/settings');
+
+        self::assertResponseStatusCodeSame(401);
+        self::assertSame('unauthorized', $this->responseData()['error']['code']);
+
+        $this->client->request('GET', '/api/v1/operator/settings', [], [], [
+            'HTTP_AUTHORIZATION' => 'Bearer '.(getenv('COLONY_OPERATOR_TOKEN') ?: 'test-operator-token'),
+        ]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(150, $this->responseData()['settings']['recipes']['greenhouse']['outputs']['food']);
+        self::assertSame(100, $this->responseData()['settings']['weather']['storm_probability_percent']);
+    }
+
     public function testOperatorCanStartAnIsolatedFreshMissionIdempotently(): void
     {
         $request = json_encode([
             'scenario' => 'peaceful-start',
             'run_key' => 'operator-restart-1',
+            'settings' => [
+                'recipes' => ['greenhouse' => ['outputs' => ['food' => 123, 'medicinal_plants' => 1]]],
+                'weather' => ['storm_probability_percent' => 25],
+            ],
         ], JSON_THROW_ON_ERROR);
         $headers = [
             'CONTENT_TYPE' => 'application/json',
@@ -270,6 +290,9 @@ final class ColonyApiTest extends WebTestCase
         self::assertSame('running', $this->connection->fetchOne("SELECT status FROM worlds WHERE world_key = 'peaceful-start-operator-restart-1'"));
         self::assertSame(0, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM buildings b INNER JOIN colonies c ON c.id = b.colony_id INNER JOIN worlds w ON w.id = c.world_id WHERE w.world_key = 'peaceful-start-operator-restart-1'"));
         self::assertSame(8640, (int) $this->connection->fetchOne("SELECT stock.quantity FROM resource_stocks stock INNER JOIN colonies c ON c.id = stock.colony_id INNER JOIN worlds w ON w.id = c.world_id WHERE w.world_key = 'peaceful-start-operator-restart-1' AND stock.resource_type = 'food'"));
+        $storedSettings = json_decode((string) $this->connection->fetchOne("SELECT game_settings::text FROM worlds WHERE world_key = 'peaceful-start-operator-restart-1'"), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(123, $storedSettings['recipes']['greenhouse']['outputs']['food']);
+        self::assertSame(25, $storedSettings['weather']['storm_probability_percent']);
 
         $this->client->request('POST', '/api/v1/operator/missions', [], [], $headers, $request);
 
