@@ -235,31 +235,24 @@ final class ColonyApiTest extends WebTestCase
         self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
     }
 
-    public function testOperatorMissionStartDoesNotAcceptTheAgentCommandToken(): void
+    public function testMissionStartRequiresExplicitAgentSessionClearConfirmation(): void
     {
         $this->client->request('POST', '/api/v1/operator/missions', [], [], [
             'CONTENT_TYPE' => 'application/json',
-            'HTTP_AUTHORIZATION' => 'Bearer '.(getenv('COLONY_COMMAND_TOKEN') ?: 'test-agent-token'),
         ], json_encode([
             'scenario' => 'peaceful-start',
             'run_key' => 'agent-forbidden',
         ], JSON_THROW_ON_ERROR));
 
-        self::assertResponseStatusCodeSame(401);
-        self::assertSame('unauthorized', $this->responseData()['error']['code']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('invalid_mission_request', $this->responseData()['error']['code']);
+        self::assertStringContainsString('clear their previous sessions', $this->responseData()['error']['message']);
         self::assertSame(0, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM worlds WHERE world_key = 'peaceful-start-agent-forbidden'"));
     }
 
-    public function testOperatorSettingsRequireOperatorBearerToken(): void
+    public function testMissionSettingsAreAvailableWithoutASecretToken(): void
     {
         $this->client->request('GET', '/api/v1/operator/settings');
-
-        self::assertResponseStatusCodeSame(401);
-        self::assertSame('unauthorized', $this->responseData()['error']['code']);
-
-        $this->client->request('GET', '/api/v1/operator/settings', [], [], [
-            'HTTP_AUTHORIZATION' => 'Bearer '.(getenv('COLONY_OPERATOR_TOKEN') ?: 'test-operator-token'),
-        ]);
 
         self::assertResponseIsSuccessful();
         self::assertSame(150, $this->responseData()['settings']['recipes']['greenhouse']['outputs']['food']);
@@ -270,7 +263,6 @@ final class ColonyApiTest extends WebTestCase
     {
         $this->client->request('POST', '/api/v1/operator/missions', [], [], [
             'CONTENT_TYPE' => 'application/json',
-            'HTTP_AUTHORIZATION' => 'Bearer '.(getenv('COLONY_OPERATOR_TOKEN') ?: 'test-operator-token'),
         ], str_repeat(' ', 16385));
 
         self::assertResponseStatusCodeSame(413);
@@ -282,15 +274,13 @@ final class ColonyApiTest extends WebTestCase
         $request = json_encode([
             'scenario' => 'peaceful-start',
             'run_key' => 'operator-restart-1',
+            'agent_sessions_cleared' => true,
             'settings' => [
                 'recipes' => ['greenhouse' => ['outputs' => ['food' => 123, 'medicinal_plants' => 1]]],
                 'weather' => ['storm_probability_percent' => 25],
             ],
         ], JSON_THROW_ON_ERROR);
-        $headers = [
-            'CONTENT_TYPE' => 'application/json',
-            'HTTP_AUTHORIZATION' => 'Bearer '.(getenv('COLONY_OPERATOR_TOKEN') ?: 'test-operator-token'),
-        ];
+        $headers = ['CONTENT_TYPE' => 'application/json'];
 
         $this->client->request('POST', '/api/v1/operator/missions', [], [], $headers, $request);
 

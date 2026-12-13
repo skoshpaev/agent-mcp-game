@@ -6,7 +6,6 @@ namespace App\Controller;
 
 use App\Application\Scenario\ScenarioCatalog;
 use App\Application\Scenario\ScenarioSeeder;
-use App\Security\OperatorTokenVerifier;
 use App\Simulation\MissionSettings;
 use InvalidArgumentException;
 use JsonException;
@@ -19,27 +18,18 @@ final class OperatorMissionController
     public function __construct(
         private readonly ScenarioCatalog $scenarios,
         private readonly ScenarioSeeder $seeder,
-        private readonly OperatorTokenVerifier $operatorTokens,
     ) {
     }
 
     #[Route('/api/v1/operator/settings', name: 'api_operator_mission_settings', methods: ['GET'])]
-    public function settings(Request $request): JsonResponse
+    public function settings(): JsonResponse
     {
-        if (!$this->operatorTokens->isAuthorized($request->headers->get('Authorization'))) {
-            return $this->unauthorized();
-        }
-
         return new JsonResponse(['settings' => MissionSettings::defaults()->toArray()]);
     }
 
     #[Route('/api/v1/operator/missions', name: 'api_operator_mission_start', methods: ['POST'])]
     public function start(Request $request): JsonResponse
     {
-        if (!$this->operatorTokens->isAuthorized($request->headers->get('Authorization'))) {
-            return $this->unauthorized();
-        }
-
         $contentType = strtolower(trim(explode(';', $request->headers->get('Content-Type', ''), 2)[0]));
 
         if ($contentType !== 'application/json') {
@@ -63,7 +53,7 @@ final class OperatorMissionController
         }
 
         try {
-            $unknownFields = array_diff(array_keys($data), ['scenario', 'run_key', 'settings']);
+            $unknownFields = array_diff(array_keys($data), ['scenario', 'run_key', 'settings', 'agent_sessions_cleared']);
 
             if ($unknownFields !== []) {
                 throw new InvalidArgumentException(sprintf('Mission request contains unsupported fields: %s.', implode(', ', $unknownFields)));
@@ -72,6 +62,10 @@ final class OperatorMissionController
             $scenarioKey = $data['scenario'] ?? 'peaceful-start';
             $runKey = $data['run_key'] ?? null;
             $settings = $data['settings'] ?? [];
+
+            if (($data['agent_sessions_cleared'] ?? false) !== true) {
+                throw new InvalidArgumentException('Stop running agents and clear their previous sessions before starting a new mission.');
+            }
 
             if (!is_string($scenarioKey) || !is_string($runKey) || !is_array($settings) || array_is_list($settings) && $settings !== []) {
                 throw new InvalidArgumentException('scenario and run_key must be strings, and settings must be an object.');
@@ -91,11 +85,4 @@ final class OperatorMissionController
         }
     }
 
-    private function unauthorized(): JsonResponse
-    {
-        $response = ApiErrorResponse::create('unauthorized', 'A valid operator bearer token is required.', 401);
-        $response->headers->set('WWW-Authenticate', 'Bearer');
-
-        return $response;
-    }
 }
