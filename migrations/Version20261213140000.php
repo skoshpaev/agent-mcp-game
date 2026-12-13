@@ -16,7 +16,7 @@ final class Version20261213140000 extends AbstractMigration
 
     public function up(Schema $schema): void
     {
-        $this->addSql("ALTER TABLE worlds ADD game_settings JSONB NOT NULL DEFAULT '{}'::jsonb");
+        $this->addSql("ALTER TABLE worlds ADD game_settings JSON NOT NULL DEFAULT '{}'::json");
     }
 
     public function down(Schema $schema): void
