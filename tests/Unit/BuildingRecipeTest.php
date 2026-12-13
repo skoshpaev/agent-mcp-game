@@ -83,23 +83,23 @@ final class BuildingRecipeTest extends TestCase
     public function testMissionRecipeOverridesReplaceRateAndResourceFlows(): void
     {
         $settings = MissionSettings::fromArray([
-            'recipes' => ['greenhouse' => ['energy_per_level' => 7, 'outputs' => ['food' => 12, 'medicinal_plants' => 1]]],
+            'recipes' => ['greenhouse' => ['energy_per_level' => 7, 'outputs' => ['medicinal_plants' => 1]]],
         ]);
         $recipe = (new BuildingRecipeBook())->for(BuildingType::GREENHOUSE, $settings);
 
         self::assertSame(7, $recipe->energyPerLevel);
         self::assertSame(['water' => 20], $recipe->inputs);
-        self::assertSame(['food' => 12, 'medicinal_plants' => 1], $recipe->outputs);
+        self::assertSame(['medicinal_plants' => 1], $recipe->outputs);
     }
 
     public function testMissionSettingsCanSetProductionAndConsumptionToZero(): void
     {
         $settings = MissionSettings::fromArray([
-            'recipes' => ['greenhouse' => ['inputs' => ['water' => 0], 'outputs' => ['food' => 0, 'medicinal_plants' => 0]]],
+            'recipes' => ['greenhouse' => ['inputs' => ['water' => 0], 'outputs' => ['medicinal_plants' => 0]]],
         ]);
         $recipe = (new BuildingRecipeBook())->for(BuildingType::GREENHOUSE, $settings);
 
         self::assertSame(['water' => 0], $recipe->inputs);
-        self::assertSame(['food' => 0, 'medicinal_plants' => 0], $recipe->outputs);
+        self::assertSame(['medicinal_plants' => 0], $recipe->outputs);
     }
 }

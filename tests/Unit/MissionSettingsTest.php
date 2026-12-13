@@ -14,8 +14,11 @@ final class MissionSettingsTest extends TestCase
     {
         $settings = MissionSettings::defaults()->toArray();
 
-        self::assertSame(150, $settings['recipes']['greenhouse']['outputs']['food']);
+        self::assertArrayNotHasKey('food', $settings['recipes']['greenhouse']['outputs']);
         self::assertSame(100, $settings['recipes']['greenhouse']['outputs']['medicinal_plants']);
+        self::assertSame(20_000, $settings['recipes']['bio_dome']['outputs']['vegetables']);
+        self::assertSame(20_000, $settings['recipes']['bio_dome']['outputs']['grain']);
+        self::assertSame(4000, $settings['recipes']['lab']['outputs']['artificial_meat']);
         self::assertSame(100, $settings['weather']['storm_probability_percent']);
         self::assertSame(100, $settings['weather']['meteorite_probability_percent']);
         self::assertSame(1, $settings['building_condition_loss_per_turn']);
@@ -40,7 +43,7 @@ final class MissionSettingsTest extends TestCase
         $settings = MissionSettings::fromArray([
             'recipes' => [
                 'greenhouse' => [
-                    'outputs' => ['food' => 225, 'medicinal_plants' => 50],
+                    'outputs' => ['medicinal_plants' => 50],
                 ],
             ],
             'weather' => [
@@ -49,7 +52,6 @@ final class MissionSettingsTest extends TestCase
             ],
         ])->toArray();
 
-        self::assertSame(225, $settings['recipes']['greenhouse']['outputs']['food']);
         self::assertSame(50, $settings['recipes']['greenhouse']['outputs']['medicinal_plants']);
         self::assertSame(20, $settings['weather']['storm_probability_percent']);
         self::assertSame(5, $settings['weather']['meteorite_probability_percent']);

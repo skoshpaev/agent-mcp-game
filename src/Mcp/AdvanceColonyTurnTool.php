@@ -51,7 +51,7 @@ final class AdvanceColonyTurnTool
         int $expected_version,
         #[Schema(description: 'Unique safe ASCII key for this intended action; reuse it only to retry the exact same plan.', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9._:-]{1,64}$')]
         string $idempotency_key,
-        #[Schema(description: 'Integer food points allocated to the canteen for this turn.', minimum: 0)]
+        #[Schema(description: 'Food-point serving target for the canteen. The server automatically composes fresh meals from available vegetables, grain, and artificial meat, then uses stored food points for any remaining allocation.', minimum: 0)]
         int $food_to_canteen,
         #[Schema(definition: [
             'type' => 'array',

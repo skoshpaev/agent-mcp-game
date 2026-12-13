@@ -67,11 +67,11 @@ final class InitialColonySeederTest extends KernelTestCase
         usort($stockState, static fn (array $left, array $right): int => $left['type'] <=> $right['type']);
 
         self::assertSame([
-            ['type' => 'artificial_meat', 'quantity' => 0, 'capacity' => 5000],
+            ['type' => 'artificial_meat', 'quantity' => 0, 'capacity' => 5000000],
             ['type' => 'bioplastic', 'quantity' => 0, 'capacity' => 5000],
             ['type' => 'energy', 'quantity' => 1000, 'capacity' => 3000],
             ['type' => 'food', 'quantity' => 8640, 'capacity' => 15000],
-            ['type' => 'grain', 'quantity' => 0, 'capacity' => 5000],
+            ['type' => 'grain', 'quantity' => 0, 'capacity' => 5000000],
             ['type' => 'iron_ore', 'quantity' => 0, 'capacity' => 5000],
             ['type' => 'medical_kits', 'quantity' => 0, 'capacity' => 5000],
             ['type' => 'medicinal_plants', 'quantity' => 0, 'capacity' => 5000000],
@@ -80,7 +80,7 @@ final class InitialColonySeederTest extends KernelTestCase
             ['type' => 'semiconductors', 'quantity' => 0, 'capacity' => 5000],
             ['type' => 'spare_parts', 'quantity' => 0, 'capacity' => 5000],
             ['type' => 'starch', 'quantity' => 0, 'capacity' => 5000],
-            ['type' => 'vegetables', 'quantity' => 0, 'capacity' => 5000],
+            ['type' => 'vegetables', 'quantity' => 0, 'capacity' => 5000000],
             ['type' => 'water', 'quantity' => 3000, 'capacity' => 10000],
         ], $stockState);
 

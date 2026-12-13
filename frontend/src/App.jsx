@@ -4,6 +4,7 @@ import colonistAtlas from "./assets/colonist-portraits.webp";
 const API = "/api/v1";
 const REFRESH_INTERVAL = 10000;
 const PAGE_SIZE = 25;
+const GRAM_RESOURCES = new Set(["vegetables", "grain", "artificial_meat", "medicinal_plants"]);
 const MISSION_PRESETS = [
   { key: "easy", title: "Easy Start", description: "More production, no storms or meteorites, and no routine wear." },
   { key: "harsh", title: "Harsh Frontier", description: "Low production, severe wear, frequent storms, and meteorites." },
@@ -3510,13 +3511,13 @@ export default function App() {
                           </div>
                           {Object.entries(recipe.inputs).map(([resource, amount]) => (
                             <div className="field" key={`input-${resource}`}>
-                              <label htmlFor={`${building}-input-${resource}`}>Input: {humanize(resource)}</label>
+                              <label htmlFor={`${building}-input-${resource}`}>Input: {humanize(resource)}{GRAM_RESOURCES.has(resource) ? " (g)" : ""}</label>
                               <input id={`${building}-input-${resource}`} type="number" min="0" max="1000000" step="1" value={amount} onChange={(event) => updateMissionRecipe(building, "inputs", resource, event.target.value)} />
                             </div>
                           ))}
                           {Object.entries(recipe.outputs).map(([resource, amount]) => (
                             <div className="field" key={`output-${resource}`}>
-                              <label htmlFor={`${building}-output-${resource}`}>Output: {humanize(resource)}</label>
+                              <label htmlFor={`${building}-output-${resource}`}>Output: {humanize(resource)}{GRAM_RESOURCES.has(resource) ? " (g)" : ""}</label>
                               <input id={`${building}-output-${resource}`} type="number" min="0" max="1000000" step="1" value={amount} onChange={(event) => updateMissionRecipe(building, "outputs", resource, event.target.value)} />
                             </div>
                           ))}

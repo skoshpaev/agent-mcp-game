@@ -166,6 +166,9 @@ final class ColonyReadService
         foreach (ResourceType::cases() as $resourceType) {
             if (isset($resourceData[$resourceType->value])) {
                 $resources[$resourceType->value] = $resourceData[$resourceType->value];
+                if (in_array($resourceType, [ResourceType::VEGETABLES, ResourceType::GRAIN, ResourceType::ARTIFICIAL_MEAT], true)) {
+                    $resources[$resourceType->value]['unit'] = 'grams';
+                }
             }
         }
 

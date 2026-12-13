@@ -33,7 +33,7 @@ final class ColonyForecastTool
         string $world_key,
         #[Schema(description: 'Stable colony key, for example outpost-7.', minLength: 1, maxLength: 64)]
         string $colony_key,
-        #[Schema(description: 'Integer food points proposed for the canteen.', minimum: 0)]
+        #[Schema(description: 'Food-point serving target for the canteen. The server automatically composes fresh meals from available vegetables, grain, and artificial meat, then uses stored food points for any remaining allocation.', minimum: 0)]
         int $food_to_canteen,
     ): array {
         return $this->actions->record('forecast_colony_turn', ['world_key' => $world_key, 'colony_key' => $colony_key, 'food_to_canteen' => $food_to_canteen], function () use ($world_key, $colony_key, $food_to_canteen): array {
