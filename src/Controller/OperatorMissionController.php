@@ -48,8 +48,8 @@ final class OperatorMissionController
 
         $body = $request->getContent();
 
-        if (strlen($body) > 4096) {
-            return ApiErrorResponse::create('request_too_large', 'Mission requests cannot exceed 4096 bytes.', 413);
+        if (strlen($body) > 16384) {
+            return ApiErrorResponse::create('request_too_large', 'Mission requests cannot exceed 16384 bytes.', 413);
         }
 
         try {

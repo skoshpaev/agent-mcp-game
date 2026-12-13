@@ -266,6 +266,17 @@ final class ColonyApiTest extends WebTestCase
         self::assertSame(100, $this->responseData()['settings']['weather']['storm_probability_percent']);
     }
 
+    public function testOperatorMissionSettingsHaveABoundedButSufficientRequestLimit(): void
+    {
+        $this->client->request('POST', '/api/v1/operator/missions', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_AUTHORIZATION' => 'Bearer '.(getenv('COLONY_OPERATOR_TOKEN') ?: 'test-operator-token'),
+        ], str_repeat(' ', 16385));
+
+        self::assertResponseStatusCodeSame(413);
+        self::assertSame('request_too_large', $this->responseData()['error']['code']);
+    }
+
     public function testOperatorCanStartAnIsolatedFreshMissionIdempotently(): void
     {
         $request = json_encode([
