@@ -11,6 +11,7 @@ use App\Entity\World;
 use App\Enum\BuildingType;
 use App\Enum\ResourceType;
 use App\Repository\WorldRepository;
+use App\Simulation\MissionSettings;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 
@@ -53,18 +54,20 @@ final class ScenarioSeeder
     ) {
     }
 
-    public function seed(string $scenarioKey, ?string $runKey = null): ScenarioSeedResult
+    /** @param array<string, mixed> $gameSettings */
+    public function seed(string $scenarioKey, ?string $runKey = null, array $gameSettings = []): ScenarioSeedResult
     {
         $scenario = $this->catalog->get($scenarioKey);
+        $settings = MissionSettings::fromArray($gameSettings)->toArray();
         $worldKey = $this->worldKey($scenarioKey, $runKey);
         $colonyKey = 'outpost-7';
 
-        $created = $this->entityManager->wrapInTransaction(function (EntityManagerInterface $entityManager) use ($scenario, $worldKey, $colonyKey): bool {
+        $created = $this->entityManager->wrapInTransaction(function (EntityManagerInterface $entityManager) use ($scenario, $worldKey, $colonyKey, $settings): bool {
             if ($this->worlds->findOneByKey($worldKey) !== null) {
                 return false;
             }
 
-            $world = new World($worldKey, $scenario->name, starDistanceMilliAu: $scenario->starDistanceMilliAu);
+            $world = new World($worldKey, $scenario->name, starDistanceMilliAu: $scenario->starDistanceMilliAu, gameSettings: $settings);
             $colony = new Colony($world, $colonyKey, 'Outpost 7', $scenario->population, $scenario->morale);
             $entityManager->persist($world);
             $entityManager->persist($colony);

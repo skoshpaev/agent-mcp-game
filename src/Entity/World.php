@@ -6,6 +6,7 @@ namespace App\Entity;
 
 use App\Enum\WorldStatus;
 use App\Repository\WorldRepository;
+use App\Simulation\MissionSettings;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\Mapping as ORM;
@@ -39,6 +40,10 @@ class World
     #[ORM\Column(name: 'star_distance_milli_au', options: ['default' => 1000])]
     private int $starDistanceMilliAu;
 
+    /** @var array<string, mixed> */
+    #[ORM\Column(name: 'game_settings', type: 'json', options: ['default' => '{}'])]
+    private array $gameSettings;
+
     #[ORM\Column(name: 'created_at', type: 'datetimetz_immutable')]
     private DateTimeImmutable $createdAt;
 
@@ -47,11 +52,13 @@ class World
         string $name,
         WorldStatus $status = WorldStatus::RUNNING,
         int $starDistanceMilliAu = 1000,
+        array $gameSettings = [],
     ) {
         $this->key = self::requireText($key, 64, 'World key');
         $this->name = self::requireText($name, 120, 'World name');
         $this->status = $status;
         $this->setStarDistanceMilliAu($starDistanceMilliAu);
+        $this->gameSettings = MissionSettings::fromArray($gameSettings)->toArray();
         $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
 
@@ -88,6 +95,12 @@ class World
     public function getStarDistanceMilliAu(): int
     {
         return $this->starDistanceMilliAu;
+    }
+
+    /** @return array<string, mixed> */
+    public function getGameSettings(): array
+    {
+        return $this->gameSettings;
     }
 
     public function setStarDistanceMilliAu(int $distance): void

@@ -130,6 +130,23 @@ final class ScenarioSeederTest extends KernelTestCase
         self::assertSame(44, $colonist->getPsychologicalCondition());
     }
 
+    public function testCustomMissionSettingsArePersistedWithTheWorld(): void
+    {
+        $settings = [
+            'recipes' => ['greenhouse' => ['outputs' => ['food' => 123, 'medicinal_plants' => 1]]],
+            'weather' => ['storm_probability_percent' => 25, 'meteorite_probability_percent' => 10],
+        ];
+
+        $seed = self::getContainer()->get(ScenarioSeeder::class)->seed('peaceful-start', 'custom-settings', $settings);
+        $world = self::getContainer()->get(WorldRepository::class)->findOneByKey($seed->worldKey);
+
+        self::assertNotNull($world);
+        self::assertSame(123, $world->getGameSettings()['recipes']['greenhouse']['outputs']['food']);
+        self::assertSame(1, $world->getGameSettings()['recipes']['greenhouse']['outputs']['medicinal_plants']);
+        self::assertSame(25, $world->getGameSettings()['weather']['storm_probability_percent']);
+        self::assertSame(10, $world->getGameSettings()['weather']['meteorite_probability_percent']);
+    }
+
     public function testScenarioRunKeysAreValidatedBeforeWorldCreation(): void
     {
         $seeder = self::getContainer()->get(ScenarioSeeder::class);
