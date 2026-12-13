@@ -25,8 +25,8 @@ final readonly class BuildingRecipe
 
         foreach ([$inputs, $outputs] as $flows) {
             foreach ($flows as $resource => $amount) {
-                if (ResourceType::tryFrom($resource) === null || $amount <= 0) {
-                    throw new InvalidArgumentException('Building recipe flows require a supported resource and positive integer amount.');
+                if (ResourceType::tryFrom($resource) === null || $amount < 0) {
+                    throw new InvalidArgumentException('Building recipe flows require a supported resource and non-negative integer amount.');
                 }
             }
         }

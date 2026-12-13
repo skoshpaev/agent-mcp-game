@@ -91,4 +91,15 @@ final class BuildingRecipeTest extends TestCase
         self::assertSame(['water' => 20], $recipe->inputs);
         self::assertSame(['food' => 12, 'medicinal_plants' => 1], $recipe->outputs);
     }
+
+    public function testMissionSettingsCanSetProductionAndConsumptionToZero(): void
+    {
+        $settings = MissionSettings::fromArray([
+            'recipes' => ['greenhouse' => ['inputs' => ['water' => 0], 'outputs' => ['food' => 0, 'medicinal_plants' => 0]]],
+        ]);
+        $recipe = (new BuildingRecipeBook())->for(BuildingType::GREENHOUSE, $settings);
+
+        self::assertSame(['water' => 0], $recipe->inputs);
+        self::assertSame(['food' => 0, 'medicinal_plants' => 0], $recipe->outputs);
+    }
 }
