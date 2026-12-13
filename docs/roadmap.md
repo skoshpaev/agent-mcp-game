@@ -49,6 +49,13 @@ The owner replaced the original eight-building, aggregate-population prototype r
 - Added a forward migration to delete stored stock and related simulation events, remove the resource from saved snapshots and idempotent turn results, strip it from saved mission recipe settings, and tighten resource constraints. Historical migrations remain unchanged so existing migration checksums stay valid.
 - Verification: `git diff --check` and `php -l` passed for all changed PHP files. `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction` applied the migration to the local `colony_zero` database. A post-migration query returned zero semiconductor stocks, events, snapshot entries, saved turn-result entries, and saved recipe outputs; the live colony status response also omitted the resource and showed the Factory outputting spare parts only. Automated tests were not run.
 
+## Health-based production efficiency — 2026-12-13
+
+- Kept the existing minimum health threshold of 40. For eligible staffed work, each worker's resource production contribution is health / 100; recipe inputs scale proportionally and round up, while operating energy demand and service effects are unchanged.
+- Health productivity combines with building condition using integer arithmetic. Renewable power generation and buildings without staffing requirements are not affected.
+- Psychological condition remains an eligibility threshold at 30; it does not currently scale productivity continuously.
+- Verification: `git diff --check` and `php -l` passed for all changed PHP files. Automated tests were not run.
+
 ## Phase 24 — Agent action audit log — 2026-12-12
 
 - Status: complete.

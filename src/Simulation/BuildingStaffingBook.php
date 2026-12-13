@@ -45,17 +45,19 @@ final class BuildingStaffingBook
                 continue;
             }
 
-            $availableColonists[$colonist->key] = $colonist->profession;
+            $availableColonists[$colonist->key] = $colonist;
         }
 
         $staffedLevels = [];
         $assignments = [];
+        $productivityPoints = [];
         $unstaffedBuildingKeys = [];
 
         foreach ($buildings as $building) {
             if (!$building->enabled || $building->condition === 0) {
                 $staffedLevels[$building->key] = 0;
                 $assignments[$building->key] = [];
+                $productivityPoints[$building->key] = 0;
 
                 continue;
             }
@@ -63,13 +65,14 @@ final class BuildingStaffingBook
             $requirements = self::REQUIREMENTS[$building->type->value] ?? [];
             $assigned = [];
             $staffedLevel = $requirements === [] ? $building->level : 0;
+            $buildingProductivityPoints = $requirements === [] ? $building->level * 100 : 0;
 
             for ($level = 0; $level < $building->level && $requirements !== []; ++$level) {
                 $eligibleProfessions = $requirements[$level % count($requirements)];
                 $colonistKey = null;
 
-                foreach ($availableColonists as $candidateKey => $profession) {
-                    if (in_array($profession, $eligibleProfessions, true)) {
+                foreach ($availableColonists as $candidateKey => $candidate) {
+                    if (in_array($candidate->profession, $eligibleProfessions, true)) {
                         $colonistKey = $candidateKey;
                         break;
                     }
@@ -80,12 +83,14 @@ final class BuildingStaffingBook
                 }
 
                 $assigned[] = $colonistKey;
+                $buildingProductivityPoints += $availableColonists[$colonistKey]->health;
                 unset($availableColonists[$colonistKey]);
                 ++$staffedLevel;
             }
 
             $staffedLevels[$building->key] = $staffedLevel;
             $assignments[$building->key] = $assigned;
+            $productivityPoints[$building->key] = $buildingProductivityPoints;
 
             if ($staffedLevel < $building->level) {
                 $unstaffedBuildingKeys[] = $building->key;
@@ -94,8 +99,9 @@ final class BuildingStaffingBook
 
         ksort($staffedLevels, SORT_STRING);
         ksort($assignments, SORT_STRING);
+        ksort($productivityPoints, SORT_STRING);
         sort($unstaffedBuildingKeys, SORT_STRING);
 
-        return new BuildingStaffingOutcome($staffedLevels, $assignments, $unstaffedBuildingKeys);
+        return new BuildingStaffingOutcome($staffedLevels, $assignments, $productivityPoints, $unstaffedBuildingKeys);
     }
 }

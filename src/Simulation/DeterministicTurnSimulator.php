@@ -310,7 +310,7 @@ final class DeterministicTurnSimulator
             $hasInputShortage = false;
 
             foreach ($recipe->inputs as $inputKey => $inputPerLevel) {
-                $inputRequired = $inputPerLevel * $building->level;
+                $inputRequired = $this->healthAdjustedInput($inputPerLevel, $staffing->productivityPoints[$building->key]);
                 $inputAvailable = $resources[$inputKey]->quantity - $recipeConsumption[$inputKey];
 
                 if ($inputAvailable < $inputRequired) {
@@ -331,7 +331,7 @@ final class DeterministicTurnSimulator
             }
 
             foreach ($recipe->inputs as $inputKey => $inputPerLevel) {
-                $inputRequired = $inputPerLevel * $building->level;
+                $inputRequired = $this->healthAdjustedInput($inputPerLevel, $staffing->productivityPoints[$building->key]);
                 $recipeConsumption[$inputKey] += $inputRequired;
                 $consumption[$inputKey] += $inputRequired;
             }
@@ -341,7 +341,11 @@ final class DeterministicTurnSimulator
                     continue;
                 }
 
-                $generatedByBuildings[$outputKey] += $this->conditionAdjusted($outputPerLevel, $building);
+                $generatedByBuildings[$outputKey] += $this->healthAndConditionAdjusted(
+                    $outputPerLevel,
+                    $building,
+                    $staffing->productivityPoints[$building->key],
+                );
             }
         }
 
@@ -586,5 +590,15 @@ final class DeterministicTurnSimulator
     private function conditionAdjusted(int $baseOutput, BuildingState $building): int
     {
         return intdiv($baseOutput * $building->level * $building->condition, 100);
+    }
+
+    private function healthAdjustedInput(int $inputPerLevel, int $productivityPoints): int
+    {
+        return intdiv($inputPerLevel * $productivityPoints + 99, 100);
+    }
+
+    private function healthAndConditionAdjusted(int $outputPerLevel, BuildingState $building, int $productivityPoints): int
+    {
+        return intdiv($outputPerLevel * $productivityPoints * $building->condition, 10_000);
     }
 }
