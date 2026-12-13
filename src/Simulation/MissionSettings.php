@@ -123,7 +123,10 @@ final readonly class MissionSettings
         return $value;
     }
 
-    /** @param array<mixed> $values @param list<string> $allowed */
+    /**
+     * @param array<array-key, mixed> $values
+     * @param list<string> $allowed
+     */
     private static function assertKeys(array $values, array $allowed, string $field): void
     {
         $unknown = array_diff(array_keys($values), $allowed);

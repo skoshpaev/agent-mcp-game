@@ -32,6 +32,8 @@ final readonly class ColonySimulationState
         public int $tick = 0,
         public int $starDistanceMilliAu = 1000,
         ?array $colonists = null,
+        public ?MissionSettings $missionSettings = null,
+        public string $worldKey = 'simulation',
     ) {
         if ($population < 0) {
             throw new InvalidArgumentException('Population cannot be negative.');

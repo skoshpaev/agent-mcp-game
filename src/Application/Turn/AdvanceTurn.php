@@ -28,6 +28,7 @@ use App\Simulation\BuildingState;
 use App\Simulation\ColonistState;
 use App\Simulation\ColonySimulationState;
 use App\Simulation\DeterministicTurnSimulator;
+use App\Simulation\MissionSettings;
 use App\Simulation\ResourceState;
 use App\Simulation\SimulationEvent;
 use App\Simulation\TurnPlan;
@@ -134,6 +135,8 @@ final class AdvanceTurn
                         $world->getCurrentTick(),
                         $world->getStarDistanceMilliAu(),
                         $colonistStates,
+                        MissionSettings::fromArray($world->getGameSettings()),
+                        $world->getKey(),
                     ),
                     $plan,
                 );

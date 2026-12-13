@@ -19,6 +19,7 @@ use App\Repository\TurnSnapshotRepository;
 use App\Repository\WorldRepository;
 use App\Enum\WorldStatus;
 use App\Simulation\WeatherSchedule;
+use App\Simulation\MissionSettings;
 use Doctrine\ORM\EntityManagerInterface;
 
 final class ColonyReadService
@@ -114,6 +115,7 @@ final class ColonyReadService
                 world.current_tick AS tick,
                 world.version,
                 world.star_distance_milli_au,
+                world.game_settings::text AS game_settings,
                 colony.colony_key,
                 colony.name AS colony_name,
                 colony.morale,
@@ -158,6 +160,7 @@ final class ColonyReadService
         $livingPopulation = count(array_filter($colonists, static fn (Colonist $colonist): bool => $colonist->isAlive()));
 
         $resourceData = json_decode($row['resources'], true, 512, JSON_THROW_ON_ERROR);
+        $settings = MissionSettings::fromArray(json_decode($row['game_settings'], true, 512, JSON_THROW_ON_ERROR));
         $resources = [];
 
         foreach (ResourceType::cases() as $resourceType) {
@@ -174,8 +177,9 @@ final class ColonyReadService
                 'tick' => (int) $row['tick'],
                 'version' => (int) $row['version'],
                 'star_distance_milli_au' => (int) $row['star_distance_milli_au'],
+                'game_settings' => $settings->toArray(),
                 'environment' => [
-                    'storm_active' => $this->weatherSchedule->isStorm((int) $row['tick']),
+                    'storm_active' => $this->weatherSchedule->isStorm((int) $row['tick'], $settings, $row['world_key']),
                 ],
             ],
             'colony' => [

@@ -8,6 +8,7 @@ use App\Simulation\BuildingRecipe;
 use App\Enum\BuildingType;
 use App\Enum\ResourceType;
 use App\Simulation\BuildingRecipeBook;
+use App\Simulation\MissionSettings;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -77,5 +78,17 @@ final class BuildingRecipeTest extends TestCase
         foreach (BuildingType::cases() as $type) {
             self::assertInstanceOf(BuildingRecipe::class, $recipes->for($type), $type->value);
         }
+    }
+
+    public function testMissionRecipeOverridesReplaceRateAndResourceFlows(): void
+    {
+        $settings = MissionSettings::fromArray([
+            'recipes' => ['greenhouse' => ['energy_per_level' => 7, 'outputs' => ['food' => 12, 'medicinal_plants' => 1]]],
+        ]);
+        $recipe = (new BuildingRecipeBook())->for(BuildingType::GREENHOUSE, $settings);
+
+        self::assertSame(7, $recipe->energyPerLevel);
+        self::assertSame(['water' => 20], $recipe->inputs);
+        self::assertSame(['food' => 12, 'medicinal_plants' => 1], $recipe->outputs);
     }
 }

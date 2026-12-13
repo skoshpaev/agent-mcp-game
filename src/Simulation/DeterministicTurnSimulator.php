@@ -26,7 +26,8 @@ final class DeterministicTurnSimulator
     public function resolve(ColonySimulationState $state, TurnPlan $plan): SimulationOutcome
     {
         $nextTick = $state->tick + 1;
-        $storm = $this->weatherSchedule->isStorm($nextTick);
+        $settings = $state->missionSettings ?? MissionSettings::defaults();
+        $storm = $this->weatherSchedule->isStorm($nextTick, $settings, $state->worldKey);
         $resources = $state->resources();
         $capacityAdditions = $this->capacities->additionalCapacity($state->buildings());
 
@@ -137,14 +138,14 @@ final class DeterministicTurnSimulator
                 continue;
             }
 
-            $recipe = $this->recipes->for($building->type);
+            $recipe = $this->recipes->for($building->type, $settings);
 
             $generatedPower = $building->type === BuildingType::SOLAR_PANEL
-                ? $this->solarPanelOutput->perLevel($state->tick, $state->starDistanceMilliAu)
+                ? $this->solarPanelOutput->perLevel($state->tick, $state->starDistanceMilliAu, $recipe->outputs[ResourceType::ENERGY->value] ?? 0)
                 : ($recipe->outputs[ResourceType::ENERGY->value] ?? 0);
 
             if ($storm && $building->type === BuildingType::WIND_TURBINE) {
-                $generatedPower *= GameBalance::STORM_WIND_TURBINE_MULTIPLIER;
+                $generatedPower *= $settings->weather['storm_wind_multiplier'];
             }
 
             if ($generatedPower > 0) {
@@ -180,7 +181,7 @@ final class DeterministicTurnSimulator
                 continue;
             }
 
-            $recipe = $this->recipes->for($building->type);
+            $recipe = $this->recipes->for($building->type, $settings);
 
             if (($recipe->outputs[ResourceType::ENERGY->value] ?? 0) > 0 || $recipe->batteryTransferPerLevel > 0) {
                 $poweredBuildingKeys[] = $building->key;
@@ -235,7 +236,7 @@ final class DeterministicTurnSimulator
             $energyStock->capacity - $energyAfterDischarge,
         );
         $generationBatteryCharge = $batteryCharged;
-        $hazards = $this->hazardResolver->resolve($nextTick, array_values($buildingMap), $poweredBuildingKeys);
+        $hazards = $this->hazardResolver->resolve($nextTick, array_values($buildingMap), $poweredBuildingKeys, $settings, $state->worldKey);
         $lightningEnergy = min(
             $hazards->lightningEnergy,
             max(0, $batteryChargeLimit - $batteryCharged),
@@ -253,7 +254,7 @@ final class DeterministicTurnSimulator
                 continue;
             }
 
-            $recipe = $this->recipes->for($building->type);
+            $recipe = $this->recipes->for($building->type, $settings);
 
             if ($recipe->inputs === [] && $recipe->outputs === []) {
                 continue;

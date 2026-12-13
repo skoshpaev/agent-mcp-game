@@ -47,6 +47,7 @@ class World
     #[ORM\Column(name: 'created_at', type: 'datetimetz_immutable')]
     private DateTimeImmutable $createdAt;
 
+    /** @param array<string, mixed> $gameSettings */
     public function __construct(
         string $key,
         string $name,

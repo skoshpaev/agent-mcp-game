@@ -20,6 +20,7 @@ use App\Simulation\BuildingState;
 use App\Simulation\ColonistState;
 use App\Simulation\ColonySimulationState;
 use App\Simulation\DeterministicTurnSimulator;
+use App\Simulation\MissionSettings;
 use App\Simulation\ResourceState;
 use App\Simulation\SimulationOutcome;
 use App\Simulation\TurnPlan;
@@ -87,6 +88,8 @@ final class ColonyForecastService
                 $world->getCurrentTick(),
                 $world->getStarDistanceMilliAu(),
                 $colonistStates,
+                MissionSettings::fromArray($world->getGameSettings()),
+                $world->getKey(),
             ),
             new TurnPlan($foodToCanteen),
         );
@@ -97,6 +100,7 @@ final class ColonyForecastService
                 'tick' => $world->getCurrentTick(),
                 'version' => $world->getVersion(),
                 'star_distance_milli_au' => $world->getStarDistanceMilliAu(),
+                'game_settings' => $world->getGameSettings(),
             ],
             'colony' => [
                 'key' => $colony->getKey(),

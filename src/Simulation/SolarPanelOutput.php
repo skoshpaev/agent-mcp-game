@@ -9,7 +9,7 @@ final class SolarPanelOutput
     private const int BASE_OUTPUT_PER_LEVEL = 120;
     private const int REFERENCE_DISTANCE_MILLI_AU = 1000;
 
-    public function perLevel(int $tick, int $starDistanceMilliAu): int
+    public function perLevel(int $tick, int $starDistanceMilliAu, int $baseOutputPerLevel = self::BASE_OUTPUT_PER_LEVEL): int
     {
         $hour = $tick % 24;
 
@@ -18,7 +18,7 @@ final class SolarPanelOutput
         }
 
         return intdiv(
-            self::BASE_OUTPUT_PER_LEVEL * self::REFERENCE_DISTANCE_MILLI_AU ** 2,
+            $baseOutputPerLevel * self::REFERENCE_DISTANCE_MILLI_AU ** 2,
             $starDistanceMilliAu ** 2,
         );
     }

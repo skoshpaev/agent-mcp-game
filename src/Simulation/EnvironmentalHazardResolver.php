@@ -19,21 +19,26 @@ final class EnvironmentalHazardResolver
      * @param list<BuildingState> $buildings
      * @param list<string> $poweredBuildingKeys
      */
-    public function resolve(int $tick, array $buildings, array $poweredBuildingKeys): EnvironmentalHazardOutcome
-    {
+    public function resolve(
+        int $tick,
+        array $buildings,
+        array $poweredBuildingKeys,
+        ?MissionSettings $settings = null,
+        string $worldKey = 'simulation',
+    ): EnvironmentalHazardOutcome {
         $powered = array_fill_keys($poweredBuildingKeys, true);
         $events = [];
         $disabledBuildingKeys = [];
 
-        if ($this->schedule->startsStorm($tick)) {
+        if ($this->schedule->startsStorm($tick, $settings, $worldKey)) {
             $events[] = new SimulationEvent(SimulationEventType::STORM_STARTED, SimulationSeverity::WARNING, 0);
-        } elseif ($this->schedule->endsStorm($tick)) {
+        } elseif ($this->schedule->endsStorm($tick, $settings, $worldKey)) {
             $events[] = new SimulationEvent(SimulationEventType::STORM_ENDED, SimulationSeverity::INFO, 0);
         }
 
         $lightningEnergy = 0;
 
-        if ($this->schedule->hasLightningStrike($tick)) {
+        if ($this->schedule->hasLightningStrike($tick, $settings, $worldKey)) {
             $rodLevels = 0;
             $collectorTransferLimit = 0;
 
@@ -74,7 +79,7 @@ final class EnvironmentalHazardResolver
             }
         }
 
-        if ($this->schedule->hasMeteoriteStrike($tick)) {
+        if ($this->schedule->hasMeteoriteStrike($tick, $settings, $worldKey)) {
             $hasPoweredControlCenter = false;
             $hasPoweredLaser = false;
 

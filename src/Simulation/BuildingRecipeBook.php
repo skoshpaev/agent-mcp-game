@@ -45,15 +45,16 @@ final class BuildingRecipeBook
         'lightning_rod' => ['energy' => 0, 'inputs' => [], 'outputs' => [], 'battery' => 0],
     ];
 
-    public function for(BuildingType $type): BuildingRecipe
+    public function for(BuildingType $type, ?MissionSettings $settings = null): BuildingRecipe
     {
         $recipe = self::RECIPES[$type->value];
+        $override = $settings?->recipes[$type->value] ?? null;
 
         return new BuildingRecipe(
-            energyPerLevel: $recipe['energy'],
-            inputs: $recipe['inputs'],
-            outputs: $recipe['outputs'],
-            batteryTransferPerLevel: $recipe['battery'],
+            energyPerLevel: $override['energy_per_level'] ?? $recipe['energy'],
+            inputs: $override['inputs'] ?? $recipe['inputs'],
+            outputs: $override['outputs'] ?? $recipe['outputs'],
+            batteryTransferPerLevel: $override['battery_transfer_per_level'] ?? $recipe['battery'],
         );
     }
 
