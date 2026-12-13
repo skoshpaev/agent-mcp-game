@@ -213,6 +213,54 @@ const CSS = `
     color: #dce7f3;
     border-radius: 6px;
   }
+  input[type="number"] {
+    width: 100%;
+    min-height: 38px;
+    padding: 7px 10px;
+    background: #0a121c;
+    border: 1px solid #2a4056;
+    color: #dce7f3;
+    border-radius: 6px;
+    font-size: 16px;
+  }
+  .mission-settings {
+    display: grid;
+    gap: 16px;
+  }
+  .settings-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  .settings-card {
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #0c1622;
+  }
+  .settings-card h3 {
+    margin: 0 0 12px;
+    font-size: 17px;
+  }
+  .settings-card details {
+    margin-top: 10px;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+  .settings-card summary {
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .settings-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .settings-fields .field label {
+    font-size: 12px;
+    letter-spacing: .5px;
+  }
   select {
     min-width: 180px;
   }
@@ -2205,6 +2253,8 @@ export default function App() {
   const [details, setDetails] = useState(null);
   const [startDialogOpen, setStartDialogOpen] = useState(false);
   const [operatorToken, setOperatorToken] = useState("");
+  const [missionSettings, setMissionSettings] = useState(null);
+  const [missionSettingsLoading, setMissionSettingsLoading] = useState(false);
   const [startPending, setStartPending] = useState(false);
   const [startError, setStartError] = useState("");
   const [loadedStatePath, setLoadedStatePath] = useState("");
@@ -2654,6 +2704,50 @@ export default function App() {
   const terminalStatus = ["completed", "defeated"].includes(world.status)
     ? world.status
     : null;
+  async function loadMissionSettings(event) {
+    event.preventDefault();
+    setMissionSettingsLoading(true);
+    setStartError("");
+    setMissionSettings(null);
+    try {
+      const response = await fetch(`${API}/operator/settings`, {
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${operatorToken}`,
+        },
+      });
+      const text = await response.text();
+      const data = text ? JSON.parse(text) : null;
+      if (!response.ok) {
+        throw new Error(data?.error?.message ?? `HTTP ${response.status}`);
+      }
+      setMissionSettings(data.settings);
+    } catch (error) {
+      setStartError(errorMessage(error));
+    } finally {
+      setMissionSettingsLoading(false);
+    }
+  }
+  function updateMissionRecipe(building, section, field, value) {
+    setMissionSettings((current) => ({
+      ...current,
+      recipes: {
+        ...current.recipes,
+        [building]: {
+          ...current.recipes[building],
+          [section]: section === "inputs" || section === "outputs"
+            ? { ...current.recipes[building][section], [field]: Number(value) }
+            : Number(value),
+        },
+      },
+    }));
+  }
+  function updateMissionWeather(field, value) {
+    setMissionSettings((current) => ({
+      ...current,
+      weather: { ...current.weather, [field]: Number(value) },
+    }));
+  }
   async function startNewMission(event) {
     event.preventDefault();
     setStartPending(true);
@@ -2671,6 +2765,7 @@ export default function App() {
         body: JSON.stringify({
           scenario: "peaceful-start",
           run_key: `web-${suffix.slice(0, 24)}`,
+          settings: missionSettings,
         }),
       });
       const text = await response.text();
@@ -2680,6 +2775,7 @@ export default function App() {
       }
       setStartDialogOpen(false);
       setOperatorToken("");
+      setMissionSettings(null);
       setWorldKey(data.world_key);
       setColonyKey("");
       setActiveTab("overview");
@@ -3148,22 +3244,23 @@ export default function App() {
             aria-labelledby="start-mission-title"
           >
             <div className="modal-header">
-              <h2 id="start-mission-title">Start a new mission?</h2>
+              <h2 id="start-mission-title">{missionSettings ? "Mission start settings" : "Start a new mission?"}</h2>
               <button
                 className="button small"
                 type="button"
                 onClick={() => {
                   setStartDialogOpen(false);
                   setOperatorToken("");
+                  setMissionSettings(null);
                   setStartError("");
                 }}
               >
                 Cancel
               </button>
             </div>
-            <form className="modal-body" onSubmit={startNewMission}>
+            <form className="modal-body" onSubmit={missionSettings ? startNewMission : loadMissionSettings}>
               <p>This creates a fresh Peaceful Start campaign and keeps every existing save intact.</p>
-              <p>Enter the operator token. The agent command token does not authorize this action.</p>
+              <p>Enter the operator token. The agent command token does not authorize this action. Character profiles and starting population are unchanged.</p>
               <div className="field">
                 <label htmlFor="operator-token">Operator token</label>
                 <input
@@ -3172,13 +3269,79 @@ export default function App() {
                   autoComplete="current-password"
                   required
                   value={operatorToken}
-                  onChange={(event) => setOperatorToken(event.target.value)}
+                  onChange={(event) => {
+                    setOperatorToken(event.target.value);
+                    setMissionSettings(null);
+                    setStartError("");
+                  }}
                 />
               </div>
+              {missionSettings && (
+                <div className="mission-settings" style={{ marginTop: 18 }}>
+                  <section className="settings-card">
+                    <h3>Weather and hazards</h3>
+                    <div className="settings-group">
+                      {[
+                        ["storm_probability_percent", "Storm chance per period (%)"],
+                        ["storm_period_hours", "Storm period (hours)"],
+                        ["storm_start_hour", "Storm begins (hour in period)"],
+                        ["storm_duration_hours", "Storm duration (hours)"],
+                        ["storm_wind_multiplier", "Wind output multiplier"],
+                        ["meteorite_probability_percent", "Meteorite chance per period (%)"],
+                        ["meteorite_period_hours", "Meteorite period (hours)"],
+                        ["first_meteorite_hour", "First meteorite (mission hour)"],
+                      ].map(([field, label]) => (
+                        <div className="field" key={field}>
+                          <label htmlFor={`weather-${field}`}>{label}</label>
+                          <input
+                            id={`weather-${field}`}
+                            type="number"
+                            min={field.endsWith("probability_percent") ? 0 : field === "storm_start_hour" || field === "first_meteorite_hour" ? 0 : 1}
+                            max={field.endsWith("probability_percent") ? 100 : 1000000}
+                            step="1"
+                            value={missionSettings.weather[field]}
+                            onChange={(event) => updateMissionWeather(field, event.target.value)}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                  <section className="settings-card">
+                    <h3>Building recipes</h3>
+                    {Object.entries(missionSettings.recipes).map(([building, recipe]) => (
+                      <details key={building}>
+                        <summary>{humanize(building)}</summary>
+                        <div className="settings-fields">
+                          <div className="field">
+                            <label htmlFor={`${building}-energy`}>Energy use per level</label>
+                            <input id={`${building}-energy`} type="number" min="0" step="1" value={recipe.energy_per_level} onChange={(event) => updateMissionRecipe(building, "energy_per_level", null, event.target.value)} />
+                          </div>
+                          <div className="field">
+                            <label htmlFor={`${building}-battery`}>Battery transfer per level</label>
+                            <input id={`${building}-battery`} type="number" min="0" step="1" value={recipe.battery_transfer_per_level} onChange={(event) => updateMissionRecipe(building, "battery_transfer_per_level", null, event.target.value)} />
+                          </div>
+                          {Object.entries(recipe.inputs).map(([resource, amount]) => (
+                            <div className="field" key={`input-${resource}`}>
+                              <label htmlFor={`${building}-input-${resource}`}>Input: {humanize(resource)}</label>
+                              <input id={`${building}-input-${resource}`} type="number" min="0" step="1" value={amount} onChange={(event) => updateMissionRecipe(building, "inputs", resource, event.target.value)} />
+                            </div>
+                          ))}
+                          {Object.entries(recipe.outputs).map(([resource, amount]) => (
+                            <div className="field" key={`output-${resource}`}>
+                              <label htmlFor={`${building}-output-${resource}`}>Output: {humanize(resource)}</label>
+                              <input id={`${building}-output-${resource}`} type="number" min="0" step="1" value={amount} onChange={(event) => updateMissionRecipe(building, "outputs", resource, event.target.value)} />
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    ))}
+                  </section>
+                </div>
+              )}
               {startError && <div className="error" role="alert">{startError}</div>}
               <div className="section-count" style={{ marginTop: 20 }}>
-                <button className="button primary" type="submit" disabled={startPending || !operatorToken}>
-                  {startPending ? "Starting mission…" : "Start fresh mission"}
+                <button className="button primary" type="submit" disabled={startPending || missionSettingsLoading || !operatorToken}>
+                  {missionSettingsLoading ? "Loading settings…" : startPending ? "Starting mission…" : missionSettings ? "Start fresh mission" : "Continue to mission settings"}
                 </button>
               </div>
             </form>
