@@ -29,7 +29,7 @@ The mission endpoint creates a new scenario run and never overwrites or deletes 
 ```sh
 curl --fail --silent --show-error \
   -H 'Content-Type: application/json' \
-  --data '{"scenario":"peaceful-start","run_key":"player-run-20261212-1","agent_sessions_cleared":true,"settings":{"recipes":{"greenhouse":{"outputs":{"food":123,"medicinal_plants":1}}},"weather":{"storm_probability_percent":25}}}' \
+  --data '{"scenario":"peaceful-start","run_key":"player-run-20261212-1","agent_sessions_cleared":true,"settings":{"recipes":{"greenhouse":{"outputs":{"medicinal_plants":1}}},"weather":{"storm_probability_percent":25}}}' \
   http://127.0.0.1:8080/api/v1/operator/missions
 ```
 
@@ -82,6 +82,8 @@ curl --fail --silent --show-error \
 ```
 
 `expected_version` is a non-negative integer. `idempotency_key` is 1–64 safe ASCII characters. `food_to_canteen` is required and is measured in food points. `buildings` is optional and accepts at most 16 unique building commands. For an existing building, set `enabled`, `priority` (1–100, lower numbers receive power first), or both. Set `repair` to `true` to restore that building to full condition. Repair requires `(100 - condition) × level` spare parts, charged before production; a repaired building does not accrue wear during that turn. Repairing a building already at full condition is rejected. For construction, provide a new `key`, supported `type`, and optional `level` (1–5). Construction requires the refined-metal amount listed for that building type in `docs/game-design.md`, multiplied by level. At most one building may be constructed per turn, and a colony may contain at most 32 buildings. New buildings can operate during the turn in which they are built. Construction-metal and repair-spare-parts requirements are checked independently; insufficient stock in either resource rejects and rolls back the entire turn.
+
+`food_to_canteen` is a serving target measured in food points. The server composes fresh meals from available vegetables, grain, and artificial meat in maximum-diversity order, then uses stored food points for any remaining target; an ingredient shortage serves a partial amount and is recorded as a food shortage. One food point consumes 1 g of every ingredient in that portion.
 
 The whole plan is validated and resolved in one PostgreSQL transaction. An accepted action stores its resulting state, event list, building-inclusive snapshot, and response, including a `buildings.condition` map of resulting condition by building key. Repeating the same payload with the same world-scoped key returns the saved response without another turn. Reusing that key for another payload is rejected.
 

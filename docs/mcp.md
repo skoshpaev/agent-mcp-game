@@ -12,11 +12,11 @@ To connect a compatible MCP client, choose Streamable HTTP and use `http://127.0
 
 `get_colony_events(world_key, colony_key, limit, before_id)` reads recent simulation events. `get_colony_history(world_key, colony_key, limit, before_tick)` reads saved turn snapshots.
 
-`forecast_colony_turn(world_key, colony_key, food_to_canteen)` is a read-only forecast for the prototype action schema. It simulates the next hour using current buildings and the proposed food allocation. It returns estimated stock changes, power allocation, resulting building condition, food served, morale, and events without saving anything or advancing the clock.
+`forecast_colony_turn(world_key, colony_key, food_to_canteen)` is a read-only next-hour forecast. It returns estimated stock changes, power allocation, resulting building condition, food served and diversity bonus, morale, and events without saving anything or advancing the clock. Food is composed by the server from available vegetables, grain, and artificial meat, then topped up from stored food points.
 
-`advance_colony_turn(world_key, colony_key, expected_version, idempotency_key, food_to_canteen, buildings)` is the current prototype action and advances exactly one hour. Its canteen allocation and eight-building catalogue are being replaced in Phase 20; do not treat them as the final Planetbase-inspired rules. The tool schema limits current inputs, and the shared game service performs final validation and resolution.
+`advance_colony_turn(world_key, colony_key, expected_version, idempotency_key, food_to_canteen, buildings)` advances exactly one hour. `food_to_canteen` is a target for the number of food points to serve; the server composes the meal using the colony's pantry and applies the diversity bonus to psychological recovery. The tool schema limits inputs, and the shared game service performs final validation and resolution.
 
-The read-only rulebook and colony status describe the target rules and current colonists. The forecast and turn-action schema still use prototype fields until Phase 20; role prompts direct agents to use only currently advertised actions and building types.
+The read-only rulebook and colony status describe the current rules and colonists. Agents should use live tool schemas and the server's reported inventory rather than guessing recipe output or meal composition.
 
 The first client invocation discovers the tool through the MCP protocol, then calls it:
 

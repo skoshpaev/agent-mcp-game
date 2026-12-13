@@ -81,7 +81,7 @@ Finally, restore greenhouse and mining production after the power reserve is sta
 }
 ```
 
-Read the final state and confirm that enabled buildings are powered, food production is restored, and no shortage events remain. Check the next-turn forecast against all five objectives. A new MCP action requires the newly observed world version and a fresh idempotency key.
+Read the final state and confirm that enabled buildings are powered, fresh-ingredient production is restored, and no shortage events remain. The canteen composes meals from available vegetables, grain, and artificial meat automatically. Check the next-turn forecast against all five objectives. A new MCP action requires the newly observed world version and a fresh idempotency key.
 
 ## Authorization and reproducibility
 

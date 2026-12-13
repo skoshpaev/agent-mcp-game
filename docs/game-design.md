@@ -20,7 +20,7 @@ The simulation is deterministic. PostgreSQL stores the authoritative world, colo
 
 A new `Peaceful Start` save begins with 12 colonists and no buildings. The colony has 1,800 oxygen units, 3,000 deciliters of water, 8,640 food points, 1,000 energy units, and 600 kilograms of refined metal. Other resource stocks start empty.
 
-At 10 points per colonist per turn, 8,640 food points cover 72 turns for 12 colonists if the full demand is allocated. A turn is one fictional hour. Existing seeded saves are preserved; the empty state applies to newly created worlds.
+At 10 points per colonist per turn, 8,640 stored food points cover 72 turns for 12 colonists if the full demand is allocated. Stored food is an emergency supply of standard rations. A turn is one fictional hour. Existing seeded saves are preserved; the empty state applies to newly created worlds.
 
 ## Colonists
 
@@ -30,7 +30,9 @@ Professions determine which production and service jobs a colonist can staff. Th
 
 ### Individual survival
 
-Each living colonist needs 1 oxygen unit, 1 deciliter of water, and 10 food points per turn. The agent's `food_to_canteen` allocation caps food served for that turn. Available oxygen, water, and allocated food are shared evenly; any remainder rotates by tick and colonist key so a fixed individual is not always shorted first.
+Each living colonist needs 1 oxygen unit, 1 deciliter of water, and 10 food points per turn. One full fresh ration is 100 g each of vegetables, grain, and artificial meat (100 food points). The canteen automatically composes as many requested food points as possible from available ingredients, prioritizing three-ingredient meals, then two-ingredient meals, then single-ingredient meals. Each food point uses 1 g of every ingredient in that meal. Stored food points are served as standard rations after fresh ingredients and do not add a diversity bonus. The agent's `food_to_canteen` allocation caps food served for that turn; any unfilled demand becomes a shortage. Available oxygen, water, and served food are shared evenly; any remainder rotates by tick and colonist key so a fixed individual is not always shorted first.
+
+When oxygen, water, and the full food demand are met, colonists recover the usual psychological-condition points plus a diet-diversity bonus: meals using one ingredient add 0, two ingredients add 1, and all three add 2 points for that turn. The bonus is averaged across food served and truncated down, so mixed meals or stored rations can reduce it. The existing 100-point psychological-condition ceiling still applies.
 
 Missing oxygen costs 50 health and 20 psychological-condition points in that turn. Missing water costs 15 health and 5 psychological-condition points. Each missing food point costs 1 health for every 2 missing points, rounded up; any food deficit also costs 5 psychological-condition points. A colonist with all three needs met regains 1 psychological-condition point. Health and psychological condition never fall below zero. A colonist dies at zero health and remains in the colony record. Death events are recorded. Colony morale is the integer average psychological condition among living colonists, or zero when none remain.
 
@@ -50,7 +52,7 @@ The catalogue has two groups. Building names below are stable API concepts; snak
 | Connection | Sealed passage that joins base modules and carries oxygen, water, and power. |
 | Oxygen Generator | Produces breathable air; consumes power and water. |
 | Canteen | Provides drinking water, prepared meals, and television-based morale recovery. |
-| Bio-Dome | Lets biologists grow vegetables and grain; produces food and starch. |
+| Bio-Dome | Lets biologists grow vegetables and grain for fresh rations and produces starch. |
 | Dorm | Shared bunks provide high-capacity sleeping space. |
 | Cabin | Private one-person room; restores rest faster than a dorm bunk. |
 | Sick Bay | Medics treat injury, radiation exposure, and illness using medical kits. |
@@ -88,12 +90,12 @@ All authoritative quantities are non-negative integers with explicit storage cap
 | --- | --- |
 | `oxygen` | Oxygen unit |
 | `water` | Deciliter |
-| `food` | Food point (0.01 ration; retained from the prototype while the meal system is rebuilt) |
+| `food` | Stored standard-ration food point (0.01 ration) |
 | `energy` | Energy unit |
 | `metals` | Kilogram of refined metal |
-| `vegetables` | Kilogram |
-| `grain` | Kilogram |
-| `artificial_meat` | Kilogram |
+| `vegetables` | Gram |
+| `grain` | Gram |
+| `artificial_meat` | Gram |
 | `starch` | Kilogram |
 | `iron_ore` | Kilogram |
 | `bioplastic` | Kilogram |
@@ -164,14 +166,14 @@ The storm and meteorite chances in the two hazard presets are 100% per configure
 | Water Tank | 100 kg metal | Adds 2,500 deciliters of water capacity per level. |
 | Storage | 200 kg metal | Adds 1,000 capacity units per level to each listed resource stock. |
 | Canteen | 150 kg metal | Consumes 10 energy per hour; provides water and allocated food service while powered and staffed. |
-| Greenhouse | 100 kg metal | Consumes 30 energy and 20 deciliters of water; produces 150 food points and 100 g medicinal plants (0.1 kg) per hour. |
-| Bio-Dome | 150 kg metal | Consumes 30 energy and 20 deciliters of water; produces 150 food points, 20 kg vegetables, 20 kg grain, and 10 kg starch per hour. |
+| Greenhouse | 100 kg metal | Consumes 30 energy and 20 deciliters of water; produces 100 g medicinal plants (0.1 kg) per hour. |
+| Bio-Dome | 150 kg metal | Consumes 30 energy and 20 deciliters of water; produces 20,000 g vegetables, 20,000 g grain, and 10 kg starch per hour. |
 | Dorm | 150 kg metal | Consumes 5 energy per hour; restores 1 psychological-condition point per level. |
 | Cabin | 100 kg metal | Consumes 5 energy per hour; restores 2 psychological-condition points per level. |
 | Sick Bay | 150 kg metal | Consumes 15 energy per hour; treats one living colonist per level with a medical kit, restoring 10 health. |
 | Processing Plant | 250 kg metal | Consumes 20 energy, 4 kg iron ore, and 3 kg starch; produces 4 kg refined metal and 3 kg bioplastic per hour. |
 | Factory | 300 kg metal | Consumes 30 energy, 4 kg refined metal, and 2 kg bioplastic; produces 2 spare parts and 2 semiconductors per hour. |
-| Lab | 150 kg metal | Consumes 15 energy and 2 kg medicinal plants; produces 4 kg artificial meat and 1 medical kit per hour. |
+| Lab | 150 kg metal | Consumes 15 energy and 2 kg medicinal plants; produces 4,000 g artificial meat and 1 medical kit per hour. |
 | Control Center | 300 kg metal | Consumes 20 energy per hour. Hazard monitoring and control is Phase 22 behavior. |
 | Bar | 150 kg metal | Consumes 10 energy per hour; restores 3 psychological-condition points per level. |
 | Multi-Dome | 250 kg metal | Consumes 40 energy per hour; restores 4 psychological-condition and 1 health point per level. |
@@ -211,16 +213,17 @@ Each stock retains its scenario-defined base capacity. Storage buildings add a d
 | --- | --- | ---: |
 | Power Collector | `energy` | 1,000 energy units |
 | Water Tank | `water` | 2,500 deciliters |
-| Storage | `food`, `metals`, `vegetables`, `grain`, `artificial_meat`, `starch`, `iron_ore`, `bioplastic`, `spare_parts`, `semiconductors`, `medical_kits` | 1,000 units for each stock |
-| Storage | `medicinal_plants` | 1,000 kg (1,000,000 g) per level |
+| Storage | `food`, `metals`, `starch`, `iron_ore`, `bioplastic`, `spare_parts`, `semiconductors`, `medical_kits` | 1,000 units for each stock |
+| Storage | `vegetables`, `grain`, `artificial_meat`, `medicinal_plants` | 1,000 kg (1,000,000 g) per level |
 
 Solar output is zero from 18:00 through 05:59. Each world stores its star distance in milli-AU (1,000 milli-AU = 1 AU); output is calculated with integer inverse-square scaling and truncated down. Every 24 turns, unprotected food, vegetables, grain, artificial meat, and medicinal plants lose 1%, rounded up to at least one unit when stock remains. A Storage building prevents spoilage for all stocks even while disabled or damaged. There is no currency, market, exchange, trade, trader, or cargo-loading system.
 
 Production chains are server-owned. In particular:
 
 - Oxygen generators consume power and water to supply breathable air.
-- Greenhouses consume water and staffed growing time to produce food and medicinal plants.
+- Greenhouses consume water and staffed growing time to produce medicinal plants.
 - Bio-Domes consume water and staffed growing time to produce vegetables, grain, and starch.
+- Canteens turn available vegetables, grain, and artificial meat into fresh rations; stored food points cover any remaining allocation.
 - Processing Plants convert iron ore to metal and starch to bioplastic.
 - Factories produce spare parts and semiconductors from documented inputs.
 - Labs produce artificial meat and medical kits from documented inputs.
