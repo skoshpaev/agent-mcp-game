@@ -29,16 +29,7 @@ final class DeterministicTurnSimulator
         $settings = $state->missionSettings ?? MissionSettings::defaults();
         $storm = $this->weatherSchedule->isStorm($nextTick, $settings, $state->worldKey);
         $resources = $state->resources();
-        $capacityAdditions = $this->capacities->additionalCapacity($state->buildings());
-
-        foreach ($resources as $resourceKey => $resource) {
-            $resources[$resourceKey] = new ResourceState(
-                $resource->type,
-                $resource->quantity,
-                $resource->capacity + $capacityAdditions[$resourceKey],
-            );
-        }
-
+        $events = [];
         $buildingMap = [];
 
         foreach ($state->buildings() as $building) {
@@ -80,6 +71,43 @@ final class DeterministicTurnSimulator
         }
 
         $buildings = array_values($buildingMap);
+        $hasAirlock = array_any($buildings, static fn (BuildingState $building): bool => $building->type === BuildingType::AIRLOCK);
+        $capacityAdditions = $this->capacities->additionalCapacity($hasAirlock ? $buildings : []);
+
+        foreach ($resources as $resourceKey => $resource) {
+            $resources[$resourceKey] = new ResourceState(
+                $resource->type,
+                $resource->quantity,
+                $resource->capacity + $capacityAdditions[$resourceKey],
+            );
+        }
+
+        $blockedBuildingCount = 0;
+
+        if (!$hasAirlock) {
+            foreach ($buildings as $key => $building) {
+                if ($building->type === BuildingType::AIRLOCK) {
+                    continue;
+                }
+
+                ++$blockedBuildingCount;
+                $buildings[$key] = new BuildingState(
+                    $building->key,
+                    $building->type,
+                    false,
+                    $building->condition,
+                    $building->priority,
+                    $building->level,
+                );
+            }
+
+            $events[] = new SimulationEvent(
+                SimulationEventType::AIRLOCK_REQUIRED,
+                SimulationSeverity::WARNING,
+                $blockedBuildingCount,
+            );
+        }
+
         usort($buildings, static fn (BuildingState $left, BuildingState $right): int =>
             $left->priority <=> $right->priority ?: strcmp($left->key, $right->key));
         $staffing = $this->staffingBook->assign($buildings, $state->colonists());
@@ -112,7 +140,6 @@ final class DeterministicTurnSimulator
         $production = $this->emptyResourceMap();
         $consumption = $this->emptyResourceMap();
         $overflow = $this->emptyResourceMap();
-        $events = [];
         $powerGeneration = 0;
         $batteryDischargeLimit = 0;
         $batteryChargeLimit = 0;
@@ -448,7 +475,7 @@ final class DeterministicTurnSimulator
             $consumption[ResourceType::MEDICAL_KITS->value] += $services->medicalKitsConsumed;
         }
 
-        $spoilage = $this->resourceSpoilageResolver->resolve($resources, $state->buildings(), $state->tick);
+        $spoilage = $this->resourceSpoilageResolver->resolve($resources, $hasAirlock ? $buildings : [], $state->tick);
         $resources = $spoilage->resources;
         array_push($events, ...$spoilage->events);
 

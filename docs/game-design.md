@@ -38,6 +38,8 @@ The campaign is defeated when no colonists remain alive. Constructing a Starport
 
 ## Buildings
 
+At least one Airlock must be constructed before the colony can operate any building. Until then, buildings remain visible but do not receive staff, consume power or recipe inputs, produce resources, provide services or capacity, or prevent resource spoilage. The simulation records an `airlock_required` warning each turn until an Airlock exists; its amount is the number of other buildings currently blocked. Once an Airlock exists, building operation follows the normal enabled, condition, staffing, power, and input rules.
+
 The catalogue has two groups. Building names below are stable API concepts; snake-case identifiers are used in commands. The descriptions are the Colony Zero requirements supplied by the project owner.
 
 ### Base modules

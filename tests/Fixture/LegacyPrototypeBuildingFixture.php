@@ -23,6 +23,7 @@ final class LegacyPrototypeBuildingFixture
             ['canteen-alpha', BuildingType::CANTEEN, 7],
             ['mining-facility-alpha', BuildingType::MINING_FACILITY, 10],
             ['solar-array-alpha', BuildingType::SOLAR_ARRAY, 50],
+            ['airlock-alpha', BuildingType::AIRLOCK, 100],
         ];
 
         foreach ($buildings as [$key, $type, $priority]) {

@@ -23,6 +23,47 @@ use PHPUnit\Framework\TestCase;
 
 final class DeterministicTurnSimulatorTest extends TestCase
 {
+    public function testBuildingsStayInertUntilTheColonyHasAnAirlock(): void
+    {
+        $windTurbine = new BuildingState('wind-turbine-alpha', BuildingType::WIND_TURBINE, true, 100, 1, 1);
+        $waterExtractor = new BuildingState('water-extractor-alpha', BuildingType::WATER_EXTRACTOR, true, 100, 2, 1);
+        $waterTank = new BuildingState('water-tank-alpha', BuildingType::WATER_TANK, true, 100, 3, 1);
+        $colonists = [new ColonistState('worker-alpha', ColonistProfession::WORKER, 100, 75)];
+        $withoutAirlock = $this->emptyState(
+            [$windTurbine, $waterExtractor, $waterTank],
+            quantityOverrides: ['energy' => 20],
+            population: 1,
+            colonists: $colonists,
+            withAirlock: false,
+        );
+
+        $lockedOutcome = $this->simulator()->resolve($withoutAirlock, new TurnPlan(0));
+
+        self::assertSame(0, $lockedOutcome->produced(ResourceType::ENERGY));
+        self::assertSame(0, $lockedOutcome->produced(ResourceType::WATER));
+        self::assertSame(0, $lockedOutcome->consumed(ResourceType::ENERGY));
+        self::assertSame(20, $lockedOutcome->resource(ResourceType::ENERGY)->quantity);
+        self::assertSame(5000, $lockedOutcome->resource(ResourceType::WATER)->capacity);
+        self::assertSame([], $lockedOutcome->staffing['water-extractor-alpha']);
+        self::assertContains('wind-turbine-alpha', $lockedOutcome->unpoweredBuildingKeys);
+        self::assertSame(SimulationEventType::AIRLOCK_REQUIRED, $lockedOutcome->events[0]->type);
+        self::assertSame(3, $lockedOutcome->events[0]->amount);
+
+        $unlockedOutcome = $this->simulator()->resolve(
+            $this->emptyState(
+                [$windTurbine, $waterExtractor, $waterTank, new BuildingState('airlock-alpha', BuildingType::AIRLOCK, true, 100, 4, 1)],
+                quantityOverrides: ['energy' => 20],
+                population: 1,
+                colonists: $colonists,
+            ),
+            new TurnPlan(0),
+        );
+
+        self::assertSame(40, $unlockedOutcome->produced(ResourceType::WATER));
+        self::assertSame(7500, $unlockedOutcome->resource(ResourceType::WATER)->capacity);
+        self::assertContains('water-extractor-alpha', $unlockedOutcome->poweredBuildingKeys);
+    }
+
     public function testBalancedTurnResolvesAllProductionAndPopulationNeeds(): void
     {
         $state = $this->state();
@@ -34,9 +75,10 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(77, $outcome->morale);
         self::assertSame(120, $outcome->foodDemand);
         self::assertSame(120, $outcome->foodServed);
-        self::assertSame(['habitat-alpha', 'oxygen-generator-alpha', 'water-extractor-alpha', 'greenhouse-alpha', 'battery-alpha', 'maintenance-workshop-alpha', 'canteen-alpha', 'mining-facility-alpha', 'solar-array-alpha'], $outcome->poweredBuildingKeys);
+        self::assertSame(['habitat-alpha', 'oxygen-generator-alpha', 'water-extractor-alpha', 'greenhouse-alpha', 'battery-alpha', 'maintenance-workshop-alpha', 'canteen-alpha', 'mining-facility-alpha', 'solar-array-alpha', 'airlock-alpha'], $outcome->poweredBuildingKeys);
         self::assertSame([], $outcome->unpoweredBuildingKeys);
         self::assertSame(array_fill_keys([
+            'airlock-alpha',
             'battery-alpha',
             'canteen-alpha',
             'greenhouse-alpha',
@@ -538,6 +580,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
             ['canteen-alpha', BuildingType::CANTEEN, 7],
             ['mining-facility-alpha', BuildingType::MINING_FACILITY, 10],
             ['solar-array-alpha', BuildingType::SOLAR_ARRAY, 50],
+            ['airlock-alpha', BuildingType::AIRLOCK, 100],
         ];
         $buildings = array_map(
             static fn (array $definition): BuildingState => new BuildingState(
@@ -566,6 +609,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
         array $quantityOverrides = [],
         int $population = 0,
         array $colonists = [],
+        bool $withAirlock = true,
     ): ColonySimulationState {
         $resources = array_map(
             static fn (ResourceType $type): ResourceState => new ResourceState(
@@ -575,6 +619,10 @@ final class DeterministicTurnSimulatorTest extends TestCase
             ),
             ResourceType::cases(),
         );
+
+        if ($withAirlock && $buildings !== [] && !array_any($buildings, static fn (BuildingState $building): bool => $building->type === BuildingType::AIRLOCK)) {
+            $buildings[] = new BuildingState('airlock-alpha', BuildingType::AIRLOCK, true, 100, 100, 1);
+        }
 
         return new ColonySimulationState($population, 75, $resources, $buildings, $tick, $starDistanceMilliAu, $colonists);
     }

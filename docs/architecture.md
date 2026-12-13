@@ -63,6 +63,7 @@ sequenceDiagram
 - **Mission restart boundary:** starting a fresh mission is a local REST operation, not an MCP tool. The command center warns the player to stop running agents, clear their prior conversation or memory, and reconnect them to the new world. The player must explicitly confirm that warning in the request; the operation creates a new isolated world and preserves previous runs. Docker Compose binds the web port to loopback.
 - **Application:** command/query handlers coordinate validation, transactions, authorization, and shared use cases.
 - **Simulation:** pure deterministic rules calculate power, production, consumption, building condition, colonist health and psychological state, events, and campaign outcomes.
+- **Building access:** the shared simulator keeps all buildings inert until the colony has at least one constructed Airlock; REST, MCP, forecasts, and turn results therefore use the same access rule.
 - **Persistence:** Doctrine entities and repositories load/save PostgreSQL state and history.
 - **Infrastructure:** Docker services and PostgreSQL migrations.
 

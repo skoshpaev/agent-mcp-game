@@ -109,6 +109,45 @@ final class AdvanceTurnTest extends KernelTestCase
         self::assertSame(20, $events[0]->getAmount());
     }
 
+    public function testBuildingsStayInactiveUntilTheAirlockIsConstructed(): void
+    {
+        $world = self::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');
+        self::assertNotNull($world);
+        $colony = self::getContainer()->get(ColonyRepository::class)->findOneByWorldAndKey($world, 'outpost-7');
+        self::assertNotNull($colony);
+        $airlock = self::getContainer()->get(BuildingRepository::class)->findOneBy(['colony' => $colony, 'key' => 'airlock-alpha']);
+        self::assertInstanceOf(Building::class, $airlock);
+        $this->entityManager->remove($airlock);
+        $this->entityManager->flush();
+
+        $forecast = self::getContainer()->get(\App\Application\Query\ColonyForecastService::class)->nextTurn('peaceful-start', 'outpost-7', 120);
+        self::assertSame(0, $forecast['forecast']['resources']['energy']['production']);
+        self::assertSame(0, $forecast['forecast']['resources']['water']['production']);
+        self::assertSame('airlock_required', $forecast['forecast']['events'][0]['type']);
+        self::assertSame(0, $world->getCurrentTick());
+
+        $service = self::getContainer()->get(AdvanceTurn::class);
+        $locked = $service->advance('peaceful-start', 'outpost-7', 0, 'airlock-lock-1', new TurnPlan(120));
+
+        self::assertSame(0, $locked->toArray()['resources']['energy']['production']);
+        self::assertSame(0, $locked->toArray()['resources']['water']['production']);
+        self::assertSame(0, $locked->toArray()['resources']['food']['production']);
+        $events = self::getContainer()->get(SimulationEventRecordRepository::class)->findByColonyAndTick($colony, 1);
+        self::assertSame(SimulationEventType::AIRLOCK_REQUIRED, $events[0]->getType());
+
+        $unlocked = $service->advance(
+            'peaceful-start',
+            'outpost-7',
+            1,
+            'airlock-lock-2',
+            new TurnPlan(120, [new TurnBuildingCommand('airlock-alpha', constructionType: \App\Enum\BuildingType::AIRLOCK)]),
+        );
+
+        self::assertGreaterThan(0, $unlocked->toArray()['resources']['water']['production']);
+        self::assertGreaterThan(0, $unlocked->toArray()['resources']['food']['production']);
+        self::assertNotContains('water-extractor-alpha', $unlocked->toArray()['buildings']['unpowered']);
+    }
+
     public function testLifeSupportShortagePersistsIndividualHealthAndPsychologicalDamage(): void
     {
         $world = self::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');

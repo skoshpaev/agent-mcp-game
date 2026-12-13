@@ -6,6 +6,7 @@ namespace App\Simulation;
 
 enum SimulationEventType: string
 {
+    case AIRLOCK_REQUIRED = 'airlock_required';
     case POWER_SHORTAGE = 'power_shortage';
     case BUILDING_INPUT_SHORTAGE = 'building_input_shortage';
     case FOOD_SHORTAGE = 'food_shortage';
