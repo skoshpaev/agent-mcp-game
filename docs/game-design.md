@@ -137,7 +137,7 @@ Construction requires refined metal from the colony's resource stock. The intege
 
 ### Construction requirements and operating rates
 
-The required refined metal is removed from stock when a building is created. Operating rates are per building level per fictional hour and use integer units. Building condition scales production using the simulator's existing integer rule. These recipes describe a neutral-weather baseline; the later weather phase will add deterministic storm modifiers.
+The required refined metal is removed from stock when a building is created. Operating rates are per building level per fictional hour and use integer units. Building condition scales production using the simulator's existing integer rule. These recipes are the baseline for a new mission; an operator may override energy use, recipe inputs and outputs, and battery transfer before starting it. Construction costs and colonist profiles are not operator-editable.
 
 | Building | Metal required per level | Operating rate per level |
 | --- | ---: | --- |
@@ -216,9 +216,9 @@ The engine calculates production, consumption, shortages, spoilage, overflow, st
 
 ## Environment and damage
 
-Storms occur deterministically for six hours every 240 turns, beginning after turn 96. During storms, Wind Turbines generate three times their neutral-weather output, while Mines and Water Extractors stop operating. Repairs to exterior structures are rejected during storms. One lightning strike occurs during each storm; an operating Lightning Rod protects all exterior structures and routes up to 100 energy per level into available Power Collector capacity. Without a rod, lightning disables one exterior structure.
+By default, storms occur deterministically for six hours every 240 turns, beginning after turn 96. Before a mission starts, the operator can configure storm probability per period, period, start hour, duration, and Wind Turbine multiplier. During storms, Mines and Water Extractors stop operating and exterior repairs are rejected. One lightning strike occurs during each active storm; an operating Lightning Rod protects all exterior structures and routes up to 100 energy per level into available Power Collector capacity. Without a rod, lightning disables one exterior structure.
 
-One meteorite strike is scheduled every 720 turns, beginning on turn 360. It disables one exterior building until repaired and never harms colonists. An enabled, staffed, and powered Anti-Meteor Laser prevents the strike when an enabled, staffed, and powered Control Center is also present. Protection is colony-wide because the simulation has no coordinates. Weather, strike selection, and repairs are resolved by the server in a stable order. Colonists arrive only with the initial landing; no later arrivals occur.
+By default, one meteorite strike is scheduled every 720 turns, beginning on turn 360. Before a mission starts, the operator can configure meteorite probability per period, period, and first strike hour. Each event probability is resolved from a stable hash of the mission world key, event type, and cycle number; repeating the same world and settings repeats the same events. A meteorite disables one exterior building until repaired and never harms colonists. An enabled, staffed, and powered Anti-Meteor Laser prevents the strike when an enabled, staffed, and powered Control Center is also present. Protection is colony-wide because the simulation has no coordinates. Weather, strike selection, and repairs are resolved by the server in a stable order. Colonists arrive only with the initial landing; no later arrivals occur.
 
 ## Agent turn and security boundary
 

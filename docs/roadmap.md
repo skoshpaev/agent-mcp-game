@@ -760,6 +760,22 @@ Implement rare deterministic six-hour storms every 240 turns, with the first sto
 - Blockers: none.
 - Next: define the next campaign scope.
 
+## Phase 24 — Operator mission balance settings
+
+- Scope: after operator authentication, let a human configure building recipe rates and deterministic weather probabilities before creating a new mission. Save the configuration with that mission. Do not expose character editing or the controls to MCP agents.
+- Status: complete.
+- Progress: added a validated mission-settings value object and baseline configuration for every active building recipe and weather parameter. New worlds persist a normalized settings copy; existing worlds use the baseline. The turn simulator, weather resolver, forecasts, and colony status use the saved configuration. Event probabilities are resolved once per configured cycle from a stable hash of world key, event type, and cycle, so the same mission repeats the same schedule.
+- Progress: added an operator-authenticated `GET /api/v1/operator/settings` endpoint and extended `POST /api/v1/operator/missions` to accept validated settings. The command center now checks the operator token, opens the settings editor, and supports tuning building energy use, inputs, outputs, battery transfer, storm period/chance/start/duration/wind multiplier, and meteorite period/chance/first hour. Character profiles, professions, and starting population are not editable.
+- Progress: zero-valued recipe inputs and outputs are accepted, allowing operators to disable a particular rate. Added a migration to allow every active resource type in simulation event records; the full suite exposed this older check-constraint omission when a turn produced a medicinal-plant spoilage event.
+- Commits: `c25ca7e` settings schema; `0bc2de9` per-world persistence; `30c9547` deterministic simulation integration; `aeb4890` operator-only settings endpoint; `5a175fd` command-center editor; `2b6c503` zero rates; `d6efd2a` Doctrine JSON mapping correction; `1b1ff62` active resource types in event records; `c2a0da9` bounded settings payload; `d5b948b` editor bounds.
+- Verification: `docker compose exec -T php php bin/console doctrine:migrations:execute 'DoctrineMigrations\Version20261213140000' --down --no-interaction --env=test` followed by the corresponding test migration up passed; `docker compose exec -T php php bin/console doctrine:schema:validate --env=test` reported mappings correct and the test schema in sync.
+- Verification: `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction --env=test` applied the event-resource migration; `docker compose exec -T php php bin/phpunit tests/Integration/AdvanceTurnTest.php` passed, 12 tests and 117 assertions.
+- Verification: `docker compose exec -T php php bin/phpunit` passed, 119 tests and 1,025 assertions; `docker compose exec -T php composer analyse` passed with no errors; `docker compose exec -T php composer style:check` found 0 of 137 files needing changes; `npm run build --prefix frontend` passed with 17 modules transformed; `git diff --check` passed.
+- Verification: `docker compose build nginx` and `docker compose up -d --no-deps nginx` rebuilt and restarted the frontend service. `curl` returned the `/command-center/` page, the served JavaScript bundle contained the settings editor labels, and `/healthz` returned `ok`; Nginx, PHP, and PostgreSQL containers reported healthy.
+- Environment limitation: both migrations applied to the local development database, but development `doctrine:schema:validate` reports unrelated objects in its existing `n8n` schema as differences. No `n8n` tables were altered. The isolated test database schema validates cleanly.
+- Blockers: none for this phase.
+- Next: define the next campaign phase.
+
 ## Phase completion record
 
 At each phase boundary, update the phase status and evidence above with completed work, commands, actual results, commit hashes, limitations, blockers, and the next phase. Never infer completion from configuration alone.
