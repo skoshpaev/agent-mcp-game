@@ -42,9 +42,9 @@ final class BuildingStaffingBookTest extends TestCase
         $assignments = (new BuildingStaffingBook())->assign(
             [new BuildingState('generator-alpha', BuildingType::OXYGEN_GENERATOR, true, 100, 1, 3)],
             [
-                new ColonistState('critical-health', ColonistProfession::ENGINEER, 29, 90),
+                new ColonistState('low-health', ColonistProfession::ENGINEER, 39, 90),
                 new ColonistState('critical-psychology', ColonistProfession::ENGINEER, 90, 29),
-                new ColonistState('at-threshold', ColonistProfession::ENGINEER, 30, 30),
+                new ColonistState('at-threshold', ColonistProfession::ENGINEER, 40, 30),
             ],
         );
 

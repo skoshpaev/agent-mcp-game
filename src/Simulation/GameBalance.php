@@ -16,7 +16,7 @@ final class GameBalance
     public const int WATER_SHORTAGE_PSYCHOLOGICAL_DAMAGE = 5;
     public const int FOOD_SHORTAGE_PSYCHOLOGICAL_DAMAGE = 5;
     public const int PSYCHOLOGICAL_RECOVERY_PER_TURN = 1;
-    public const int MINIMUM_HEALTH_FOR_WORK = 30;
+    public const int MINIMUM_HEALTH_FOR_WORK = 40;
     public const int MINIMUM_PSYCHOLOGICAL_CONDITION_FOR_WORK = 30;
     public const int CANTEEN_PSYCHOLOGICAL_RECOVERY_PER_TURN = 1;
     public const int DORM_PSYCHOLOGICAL_RECOVERY_PER_TURN = 1;

@@ -607,6 +607,34 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(79, $outcome->colonists[0]->psychologicalCondition);
     }
 
+    public function testColonistBelowFortyHealthCannotStaffIngredientProduction(): void
+    {
+        $bioDome = new BuildingState('bio-dome-alpha', BuildingType::BIO_DOME, true, 100, 1, 1);
+        $turbine = new BuildingState('wind-turbine-alpha', BuildingType::WIND_TURBINE, true, 100, 2, 1);
+        $simulator = $this->simulator();
+        $unableToWork = $simulator->resolve(
+            $this->emptyState(
+                [$bioDome, $turbine],
+                quantityOverrides: ['water' => 20],
+                population: 1,
+                colonists: [new ColonistState('biologist-alpha', ColonistProfession::BIOLOGIST, 39, 75)],
+            ),
+            new TurnPlan(0),
+        );
+        $atThreshold = $simulator->resolve(
+            $this->emptyState(
+                [$bioDome, $turbine],
+                quantityOverrides: ['water' => 20],
+                population: 1,
+                colonists: [new ColonistState('biologist-alpha', ColonistProfession::BIOLOGIST, 40, 75)],
+            ),
+            new TurnPlan(0),
+        );
+
+        self::assertSame(0, $unableToWork->produced(ResourceType::VEGETABLES));
+        self::assertSame(20_000, $atThreshold->produced(ResourceType::VEGETABLES));
+    }
+
     /**
      * @param array<string, int> $quantityOverrides
      * @param array<string, bool> $enabledOverrides
