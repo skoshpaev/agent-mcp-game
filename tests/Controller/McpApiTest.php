@@ -7,8 +7,10 @@ namespace App\Tests\Controller;
 use App\Application\Scenario\InitialColonySeeder;
 use App\Enum\BuildingType;
 use App\Entity\Building;
+use App\Enum\ResourceType;
 use App\Repository\BuildingRepository;
 use App\Repository\ColonyRepository;
+use App\Repository\ResourceStockRepository;
 use App\Repository\WorldRepository;
 use App\Tests\Fixture\LegacyPrototypeBuildingFixture;
 use Doctrine\DBAL\Connection;
@@ -35,6 +37,10 @@ final class McpApiTest extends WebTestCase
         $colony = static::getContainer()->get(ColonyRepository::class)->findOneByWorldAndKey($world, 'outpost-7');
         self::assertNotNull($colony);
         LegacyPrototypeBuildingFixture::seed($entityManager, $colony);
+        $spareParts = static::getContainer()->get(ResourceStockRepository::class)->findOneByColonyAndType($colony, ResourceType::SPARE_PARTS);
+        self::assertNotNull($spareParts);
+        $spareParts->setBalance(10, $spareParts->getCapacity());
+        $entityManager->flush();
     }
 
     protected function tearDown(): void

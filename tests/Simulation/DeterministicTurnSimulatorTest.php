@@ -422,9 +422,10 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(8177, $outcome->resource(ResourceType::FOOD)->quantity);
     }
 
-    public function testRepairRestoresConditionAndChargesMetalsBeforeProduction(): void
+    public function testRepairRestoresConditionAndChargesSparePartsBeforeProduction(): void
     {
         $state = $this->state(
+            quantityOverrides: ['spare_parts' => 120],
             conditionOverrides: ['oxygen-generator-alpha' => 40],
             levelOverrides: ['oxygen-generator-alpha' => 2],
         );
@@ -435,8 +436,10 @@ final class DeterministicTurnSimulatorTest extends TestCase
         $outcome = $this->simulator()->resolve($state, $plan);
 
         self::assertSame(100, $outcome->buildingConditions['oxygen-generator-alpha']);
-        self::assertSame(120, $outcome->consumed(ResourceType::METALS));
-        self::assertSame(490, $outcome->resource(ResourceType::METALS)->quantity);
+        self::assertSame(0, $outcome->consumed(ResourceType::METALS));
+        self::assertSame(610, $outcome->resource(ResourceType::METALS)->quantity);
+        self::assertSame(120, $outcome->consumed(ResourceType::SPARE_PARTS));
+        self::assertSame(0, $outcome->resource(ResourceType::SPARE_PARTS)->quantity);
         self::assertSame(1828, $outcome->resource(ResourceType::OXYGEN)->quantity);
     }
 
@@ -464,22 +467,27 @@ final class DeterministicTurnSimulatorTest extends TestCase
 
     public function testRepairRestartsAZeroConditionBuildingForTheSameTurn(): void
     {
-        $state = $this->state(conditionOverrides: ['oxygen-generator-alpha' => 0]);
+        $state = $this->state(
+            quantityOverrides: ['spare_parts' => 100],
+            conditionOverrides: ['oxygen-generator-alpha' => 0],
+        );
         $plan = new TurnPlan(120, [new TurnBuildingCommand('oxygen-generator-alpha', repair: true)]);
 
         $outcome = $this->simulator()->resolve($state, $plan);
 
         self::assertContains('oxygen-generator-alpha', $outcome->poweredBuildingKeys);
         self::assertSame(100, $outcome->buildingConditions['oxygen-generator-alpha']);
-        self::assertSame(100, $outcome->consumed(ResourceType::METALS));
-        self::assertSame(510, $outcome->resource(ResourceType::METALS)->quantity);
+        self::assertSame(0, $outcome->consumed(ResourceType::METALS));
+        self::assertSame(610, $outcome->resource(ResourceType::METALS)->quantity);
+        self::assertSame(100, $outcome->consumed(ResourceType::SPARE_PARTS));
+        self::assertSame(0, $outcome->resource(ResourceType::SPARE_PARTS)->quantity);
         self::assertSame(1808, $outcome->resource(ResourceType::OXYGEN)->quantity);
     }
 
-    public function testCombinedRepairAndConstructionResourceRequirementsAreCheckedTogether(): void
+    public function testConstructionUsesMetalsAndRepairsUseSparePartsIndependently(): void
     {
         $state = $this->state(
-            quantityOverrides: ['metals' => 150],
+            quantityOverrides: ['metals' => 150, 'spare_parts' => 120],
             conditionOverrides: ['oxygen-generator-alpha' => 40],
             levelOverrides: ['oxygen-generator-alpha' => 2],
         );
@@ -488,8 +496,27 @@ final class DeterministicTurnSimulatorTest extends TestCase
             new TurnBuildingCommand('wind-turbine-beta', constructionType: BuildingType::WIND_TURBINE),
         ]);
 
-        $this->expectException(InvalidArgumentException::class);
-        $this->simulator()->resolve($state, $plan);
+        $outcome = $this->simulator()->resolve($state, $plan);
+
+        self::assertSame(150, $outcome->consumed(ResourceType::METALS));
+        self::assertSame(120, $outcome->consumed(ResourceType::SPARE_PARTS));
+        self::assertSame(10, $outcome->resource(ResourceType::METALS)->quantity);
+        self::assertSame(0, $outcome->resource(ResourceType::SPARE_PARTS)->quantity);
+    }
+
+    public function testRepairWithoutEnoughSparePartsIsRejectedEvenWhenMetalsAreAvailable(): void
+    {
+        $state = $this->state(
+            quantityOverrides: ['metals' => 600, 'spare_parts' => 119],
+            conditionOverrides: ['oxygen-generator-alpha' => 40],
+            levelOverrides: ['oxygen-generator-alpha' => 2],
+        );
+
+        $this->expectExceptionMessage('Building repairs exceed the available spare-parts stock.');
+        $this->simulator()->resolve(
+            $state,
+            new TurnPlan(120, [new TurnBuildingCommand('oxygen-generator-alpha', repair: true)]),
+        );
     }
 
     public function testShortagesReduceMoraleWithoutMakingStocksNegative(): void

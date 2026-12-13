@@ -614,19 +614,19 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 ### Work
 
 - Apply deterministic condition wear to powered buildings and persist it in the live state, turn result, and history.
-- Add authorized repairs with bounded targets, fixed metal costs, and transactional rollback on invalid or unaffordable actions.
+- Add authorized repairs with bounded targets, fixed spare-parts costs, and transactional rollback on invalid or unaffordable actions.
 
 ### Acceptance criteria
 
 - Each powered building loses one condition point after its operating turn; disabled and unpowered buildings do not wear.
-- Repair actions restore condition using server-calculated integer costs and cannot spend unavailable metals.
+- Repair actions restore condition using server-calculated integer spare-parts costs and cannot spend unavailable parts.
 - REST, MCP, Console, snapshots, forecasts, and retries remain consistent with the shared simulation rules.
 
 ### Progress and evidence
 
 - Status: complete.
 - Implemented one-point wear after each powered turn. Updated condition is returned by the simulation, applied to persisted building state, included in the turn result, and saved in the historical snapshot.
-- Added repairs through REST and MCP turn plans and the Console command. Repairs restore condition to 100 at `(100 - condition) × level` kg of metals; the simulator validates combined repair/construction costs, skips wear for repaired buildings that turn, and rolls back unaffordable actions.
+- Added repairs through REST and MCP turn plans and the Console command. Repairs restore condition to 100 at `(100 - condition) × level` spare parts; the simulator validates construction metal and repair spare-parts requirements independently, skips wear for repaired buildings that turn, and rolls back unaffordable actions.
 - Added resulting building condition to turn results and read-only forecasts, included repair state in new idempotency payloads while preserving the old serialization for existing non-repair requests, and persisted repair results in PostgreSQL and snapshots.
 - No migration was needed because building condition and historical building snapshots already persist in PostgreSQL.
 - `php bin/phpunit --testsuite Simulation`: passed; 12 tests and 51 assertions on host PHP 8.5.10.
@@ -639,6 +639,11 @@ PostgreSQL already provides durable state, row locking, version checks, idempote
 - Commits: `cdf23dc` `feat: apply building wear each turn`; `d1c8f20` `feat: add resource-costed building repairs`. Both are local; no push was performed.
 - Updated the MCP demonstration to rely on live forecasts because wear changes crisis outcomes turn by turn; its previous numeric values remain historical Phase 17 evidence.
 - Limitation: the maintenance workshop does not reduce wear or repair costs. Scheduled events and threshold-based alerts remain unimplemented.
+- Follow-up (2026-12-13): repairs now consume `(100 - condition) × level` spare parts before production; construction continues to consume refined metals. The simulator checks each resource pool independently and rolls back a turn if either is insufficient.
+- `docker compose exec -T php php bin/phpunit`: passed; 125 tests and 1,079 assertions on PHP 8.4.28, including simulator, REST, MCP, Console, persistence, idempotency, and rollback coverage.
+- `docker compose exec -T php composer analyse`: PHPStan passed with no errors.
+- `docker compose exec -T php composer style:check`: passed; 0 of 137 files needed changes.
+- `git diff --check`: passed.
 - Blockers: none.
 - Next at the time: prototype Phase 19, deterministic scheduled effects and transition-based alerts. After the ruleset pivot, the active Phase 19 is individual colonist records below.
 

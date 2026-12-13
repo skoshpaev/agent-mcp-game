@@ -37,7 +37,7 @@ final class DeterministicTurnSimulator
         }
 
         $repairedBuildingSet = [];
-        $repairMetalRequirement = 0;
+        $repairSparePartsRequirement = 0;
 
         foreach ($plan->buildingCommands as $command) {
             if (!$command->repair) {
@@ -58,7 +58,7 @@ final class DeterministicTurnSimulator
                 throw new InvalidArgumentException(sprintf('Exterior building "%s" cannot be repaired during a storm.', $command->key));
             }
 
-            $repairMetalRequirement += $command->repairMetalRequirement($building->condition, $building->level);
+            $repairSparePartsRequirement += $command->repairSparePartsRequirement($building->condition, $building->level);
             $repairedBuildingSet[$command->key] = true;
             $buildingMap[$command->key] = new BuildingState(
                 $building->key,
@@ -144,20 +144,34 @@ final class DeterministicTurnSimulator
         $batteryDischargeLimit = 0;
         $batteryChargeLimit = 0;
         $constructionMetalRequirement = $plan->constructionMetalRequirement();
-        $actionMetalRequirement = $constructionMetalRequirement + $repairMetalRequirement;
         $metalStock = $resources[ResourceType::METALS->value];
 
-        if ($actionMetalRequirement > $metalStock->quantity) {
-            throw new InvalidArgumentException('Building actions exceed the available metal stock.');
+        if ($constructionMetalRequirement > $metalStock->quantity) {
+            throw new InvalidArgumentException('Building construction exceeds the available metal stock.');
         }
 
-        if ($actionMetalRequirement > 0) {
+        if ($constructionMetalRequirement > 0) {
             $resources[ResourceType::METALS->value] = new ResourceState(
                 ResourceType::METALS,
-                $metalStock->quantity - $actionMetalRequirement,
+                $metalStock->quantity - $constructionMetalRequirement,
                 $metalStock->capacity,
             );
-            $consumption[ResourceType::METALS->value] = $actionMetalRequirement;
+            $consumption[ResourceType::METALS->value] = $constructionMetalRequirement;
+        }
+
+        $sparePartsStock = $resources[ResourceType::SPARE_PARTS->value];
+
+        if ($repairSparePartsRequirement > $sparePartsStock->quantity) {
+            throw new InvalidArgumentException('Building repairs exceed the available spare-parts stock.');
+        }
+
+        if ($repairSparePartsRequirement > 0) {
+            $resources[ResourceType::SPARE_PARTS->value] = new ResourceState(
+                ResourceType::SPARE_PARTS,
+                $sparePartsStock->quantity - $repairSparePartsRequirement,
+                $sparePartsStock->capacity,
+            );
+            $consumption[ResourceType::SPARE_PARTS->value] = $repairSparePartsRequirement;
         }
 
         foreach ($buildings as $building) {

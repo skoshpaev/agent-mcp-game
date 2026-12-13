@@ -315,6 +315,15 @@ final class AdvanceTurnTest extends KernelTestCase
         self::assertSame(1, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM buildings WHERE building_key = 'mining-facility-alpha' AND is_enabled = FALSE"));
         self::assertSame(0, (int) $this->connection->fetchOne("SELECT condition_percent FROM buildings WHERE building_key = 'mining-facility-alpha'"));
 
+        $world = self::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');
+        self::assertNotNull($world);
+        $colony = self::getContainer()->get(ColonyRepository::class)->findOneByWorldAndKey($world, 'outpost-7');
+        self::assertNotNull($colony);
+        $spareParts = self::getContainer()->get(ResourceStockRepository::class)->findOneByColonyAndType($colony, ResourceType::SPARE_PARTS);
+        self::assertNotNull($spareParts);
+        $spareParts->setBalance(100, $spareParts->getCapacity());
+        $this->entityManager->flush();
+
         $repair = $service->advance(
             'peaceful-start',
             'outpost-7',
@@ -351,6 +360,9 @@ final class AdvanceTurnTest extends KernelTestCase
         ]);
         self::assertInstanceOf(Building::class, $building);
         $building->setOperations(true, 40, $building->getPriority(), 2);
+        $spareParts = self::getContainer()->get(ResourceStockRepository::class)->findOneByColonyAndType($colony, ResourceType::SPARE_PARTS);
+        self::assertNotNull($spareParts);
+        $spareParts->setBalance(120, $spareParts->getCapacity());
         $this->entityManager->flush();
 
         $service = self::getContainer()->get(AdvanceTurn::class);
@@ -359,9 +371,9 @@ final class AdvanceTurnTest extends KernelTestCase
         $retry = $service->advance('peaceful-start', 'outpost-7', 0, 'repair-turn-1', $plan);
 
         self::assertSame($first->toArray(), $retry->toArray());
-        self::assertSame(120, $first->toArray()['resources']['metals']['consumption']);
-        self::assertSame(490, $first->toArray()['resources']['metals']['quantity']);
-        self::assertSame(100, $first->toArray()['buildings']['condition']['oxygen-generator-alpha']);
+        self::assertSame(0, $first->toArray()['resources']['metals']['consumption']);
+        self::assertSame(120, $first->toArray()['resources']['spare_parts']['consumption']);
+        self::assertSame(0, $first->toArray()['resources']['spare_parts']['quantity']);
 
         $this->entityManager->clear();
         $world = self::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');
@@ -382,10 +394,11 @@ final class AdvanceTurnTest extends KernelTestCase
             static fn (array $building): bool => $building['key'] === 'oxygen-generator-alpha',
         ))[0];
         self::assertSame(100, $oxygenGenerator['condition']);
-        self::assertSame(490, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'metals'"));
+        self::assertSame(610, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'metals'"));
+        self::assertSame(0, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'spare_parts'"));
     }
 
-    public function testUnaffordableRepairRollsBackBuildingAndTurnChanges(): void
+    public function testRepairWithoutEnoughSparePartsRollsBackBuildingAndTurnChanges(): void
     {
         $world = self::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');
         self::assertNotNull($world);
@@ -397,9 +410,9 @@ final class AdvanceTurnTest extends KernelTestCase
         ]);
         self::assertInstanceOf(Building::class, $building);
         $building->setOperations(true, 40, $building->getPriority(), 2);
-        $metals = self::getContainer()->get(ResourceStockRepository::class)->findOneByColonyAndType($colony, ResourceType::METALS);
-        self::assertNotNull($metals);
-        $metals->setBalance(100, $metals->getCapacity());
+        $spareParts = self::getContainer()->get(ResourceStockRepository::class)->findOneByColonyAndType($colony, ResourceType::SPARE_PARTS);
+        self::assertNotNull($spareParts);
+        $spareParts->setBalance(100, $spareParts->getCapacity());
         $this->entityManager->flush();
 
         try {
@@ -415,7 +428,7 @@ final class AdvanceTurnTest extends KernelTestCase
             self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
             self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_commands'));
             self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM turn_snapshots'));
-            self::assertSame(100, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'metals'"));
+            self::assertSame(100, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'spare_parts'"));
             self::assertSame(40, (int) $this->connection->fetchOne("SELECT condition_percent FROM buildings WHERE building_key = 'oxygen-generator-alpha'"));
         }
     }

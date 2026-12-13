@@ -14,8 +14,10 @@ use App\Command\MissionControlStatusCommand;
 use App\Command\ReplayScenarioCommand;
 use App\Command\SeedScenarioCommand;
 use App\Entity\Building;
+use App\Enum\ResourceType;
 use App\Repository\BuildingRepository;
 use App\Repository\ColonyRepository;
+use App\Repository\ResourceStockRepository;
 use App\Repository\WorldRepository;
 use App\Tests\Fixture\LegacyPrototypeBuildingFixture;
 use Doctrine\DBAL\Connection;
@@ -139,6 +141,9 @@ final class ScenarioWorkflowTest extends KernelTestCase
         ]);
         self::assertInstanceOf(Building::class, $building);
         $building->setOperations(true, 75, $building->getPriority(), $building->getLevel());
+        $spareParts = self::getContainer()->get(ResourceStockRepository::class)->findOneByColonyAndType($colony, ResourceType::SPARE_PARTS);
+        self::assertNotNull($spareParts);
+        $spareParts->setBalance(25, $spareParts->getCapacity());
         self::getContainer()->get(EntityManagerInterface::class)->flush();
 
         $command = new CommandTester(self::getContainer()->get(AdvanceTurnCommand::class));
@@ -153,7 +158,8 @@ final class ScenarioWorkflowTest extends KernelTestCase
 
         $result = json_decode($command->getDisplay(), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame(100, $result['buildings']['condition']['oxygen-generator-alpha']);
-        self::assertSame(25, $result['resources']['metals']['consumption']);
+        self::assertSame(0, $result['resources']['metals']['consumption']);
+        self::assertSame(25, $result['resources']['spare_parts']['consumption']);
         self::assertSame(1, $result['world']['tick']);
     }
 }
