@@ -5,10 +5,10 @@ const API = "/api/v1";
 const REFRESH_INTERVAL = 10000;
 const PAGE_SIZE = 25;
 const MISSION_PRESETS = [
-  { key: "standard", title: "Standard", description: "Current production and hazard rules." },
   { key: "easy", title: "Easy Start", description: "More production, no storms or meteorites, and no routine wear." },
-  { key: "storm", title: "Storm World", description: "Frequent long storms, stronger wind power, and regular meteorites." },
   { key: "harsh", title: "Harsh Frontier", description: "Low production, severe wear, frequent storms, and meteorites." },
+  { key: "standard", title: "Standard", description: "Current production and hazard rules." },
+  { key: "storm", title: "Storm World", description: "Frequent long storms, stronger wind power, and regular meteorites." },
 ];
 function missionSettingsForPreset(defaults, preset) {
   const settings = JSON.parse(JSON.stringify(defaults));
@@ -3494,7 +3494,9 @@ export default function App() {
                         onChange={(event) => updateBuildingWear(event.target.value)}
                       />
                     </div>
-                    {Object.entries(missionSettings.recipes).map(([building, recipe]) => (
+                    {Object.entries(missionSettings.recipes)
+                      .sort(([left], [right]) => humanize(left).localeCompare(humanize(right)))
+                      .map(([building, recipe]) => (
                       <details key={building}>
                         <summary>{humanize(building)}</summary>
                         <div className="settings-fields">
