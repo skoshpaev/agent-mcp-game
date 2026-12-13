@@ -4,6 +4,50 @@ import colonistAtlas from "./assets/colonist-portraits.webp";
 const API = "/api/v1";
 const REFRESH_INTERVAL = 10000;
 const PAGE_SIZE = 25;
+const MISSION_PRESETS = [
+  { key: "standard", title: "Standard", description: "Current production and hazard rules." },
+  { key: "easy", title: "Easy Start", description: "More production, no storms or meteorites, and no routine wear." },
+  { key: "storm", title: "Storm World", description: "Frequent long storms, stronger wind power, and regular meteorites." },
+  { key: "harsh", title: "Harsh Frontier", description: "Low production, severe wear, frequent storms, and meteorites." },
+];
+function missionSettingsForPreset(defaults, preset) {
+  const settings = JSON.parse(JSON.stringify(defaults));
+  if (preset === "easy") {
+    for (const recipe of Object.values(settings.recipes)) {
+      for (const [resource, amount] of Object.entries(recipe.outputs)) {
+        recipe.outputs[resource] = Math.floor(amount * 1.5);
+      }
+    }
+    settings.weather.storm_probability_percent = 0;
+    settings.weather.meteorite_probability_percent = 0;
+    settings.building_condition_loss_per_turn = 0;
+  } else if (preset === "storm") {
+    settings.weather.storm_probability_percent = 100;
+    settings.weather.storm_period_hours = 48;
+    settings.weather.storm_start_hour = 0;
+    settings.weather.storm_duration_hours = 24;
+    settings.weather.storm_wind_multiplier = 5;
+    settings.weather.meteorite_probability_percent = 100;
+    settings.weather.meteorite_period_hours = 96;
+    settings.weather.first_meteorite_hour = 96;
+    settings.building_condition_loss_per_turn = 2;
+  } else if (preset === "harsh") {
+    for (const recipe of Object.values(settings.recipes)) {
+      for (const [resource, amount] of Object.entries(recipe.outputs)) {
+        recipe.outputs[resource] = Math.floor(amount * 0.5);
+      }
+    }
+    settings.weather.storm_probability_percent = 100;
+    settings.weather.storm_period_hours = 72;
+    settings.weather.storm_start_hour = 0;
+    settings.weather.storm_duration_hours = 18;
+    settings.weather.meteorite_probability_percent = 100;
+    settings.weather.meteorite_period_hours = 72;
+    settings.weather.first_meteorite_hour = 72;
+    settings.building_condition_loss_per_turn = 8;
+  }
+  return settings;
+}
 const CSS = `
   * {
     box-sizing: border-box;
@@ -270,6 +314,34 @@ const CSS = `
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 12px;
+  }
+  .preset-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .preset-option {
+    min-height: 102px;
+    padding: 12px;
+    text-align: left;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #0c1622;
+    color: #dce7f3;
+  }
+  .preset-option[aria-pressed="true"] {
+    border-color: var(--cyan);
+    background: #102331;
+  }
+  .preset-option strong,
+  .preset-option span {
+    display: block;
+  }
+  .preset-option span {
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 14px;
   }
   .settings-card {
     padding: 14px;
@@ -2292,6 +2364,8 @@ export default function App() {
   const [details, setDetails] = useState(null);
   const [startDialogOpen, setStartDialogOpen] = useState(false);
   const [missionSettings, setMissionSettings] = useState(null);
+  const [missionSettingsDefaults, setMissionSettingsDefaults] = useState(null);
+  const [missionPreset, setMissionPreset] = useState("standard");
   const [missionSettingsLoading, setMissionSettingsLoading] = useState(false);
   const [startPending, setStartPending] = useState(false);
   const [startError, setStartError] = useState("");
@@ -2758,7 +2832,9 @@ export default function App() {
       if (!response.ok) {
         throw new Error(data?.error?.message ?? `HTTP ${response.status}`);
       }
+      setMissionSettingsDefaults(data.settings);
       setMissionSettings(data.settings);
+      setMissionPreset("standard");
     } catch (error) {
       setStartError(errorMessage(error));
     } finally {
@@ -2766,6 +2842,7 @@ export default function App() {
     }
   }
   function updateMissionRecipe(building, section, field, value) {
+    setMissionPreset("custom");
     setMissionSettings((current) => ({
       ...current,
       recipes: {
@@ -2780,9 +2857,22 @@ export default function App() {
     }));
   }
   function updateMissionWeather(field, value) {
+    setMissionPreset("custom");
     setMissionSettings((current) => ({
       ...current,
       weather: { ...current.weather, [field]: Number(value) },
+    }));
+  }
+  function applyMissionPreset(preset) {
+    if (!missionSettingsDefaults) return;
+    setMissionSettings(missionSettingsForPreset(missionSettingsDefaults, preset));
+    setMissionPreset(preset);
+  }
+  function updateBuildingWear(value) {
+    setMissionPreset("custom");
+    setMissionSettings((current) => ({
+      ...current,
+      building_condition_loss_per_turn: Number(value),
     }));
   }
   const stormTiming = missionSettings?.weather;
@@ -3320,6 +3410,24 @@ export default function App() {
               {missionSettings && (
                 <div className="mission-settings" style={{ marginTop: 18 }}>
                   <section className="settings-card">
+                    <h3>Colony profile</h3>
+                    <p>Choose a starting balance. You can adjust every value below before creating the mission.</p>
+                    <div className="preset-grid" role="group" aria-label="Mission presets">
+                      {MISSION_PRESETS.map((preset) => (
+                        <button
+                          className="preset-option"
+                          type="button"
+                          key={preset.key}
+                          aria-pressed={missionPreset === preset.key}
+                          onClick={() => applyMissionPreset(preset.key)}
+                        >
+                          <strong>{preset.title}</strong>
+                          <span>{preset.description}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                  <section className="settings-card">
                     <h3>Weather and hazards</h3>
                     <p className="storm-timing-note">
                       Storm start and duration are hours within each storm period. Leaving a timing field automatically adjusts the start or duration if they no longer fit.
@@ -3374,6 +3482,18 @@ export default function App() {
                   </section>
                   <section className="settings-card">
                     <h3>Building recipes</h3>
+                    <div className="field">
+                      <label htmlFor="building-condition-loss">Building condition loss per operating hour</label>
+                      <input
+                        id="building-condition-loss"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="1"
+                        value={missionSettings.building_condition_loss_per_turn}
+                        onChange={(event) => updateBuildingWear(event.target.value)}
+                      />
+                    </div>
                     {Object.entries(missionSettings.recipes).map(([building, recipe]) => (
                       <details key={building}>
                         <summary>{humanize(building)}</summary>
