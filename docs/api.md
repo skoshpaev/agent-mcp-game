@@ -13,26 +13,27 @@ The API is rooted at `/api/v1`. Observation calls read current state, events, an
 | `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/agent-actions` | Read recent MCP tool calls, including human-readable intent, outcome, and status. |
 | `GET /api/v1/worlds/{worldKey}/colonies/{colonyKey}/snapshots` | Read historical colony snapshots, including each resource's production, consumption, and resulting stock per turn. |
 | `POST /api/v1/worlds/{worldKey}/colonies/{colonyKey}/turns` | Submit one authorized management plan and resolve one turn. |
-| `GET /api/v1/operator/settings` | Read baseline mission settings using operator authorization. |
-| `POST /api/v1/operator/missions` | Start a fresh isolated mission using operator authorization. |
+| `GET /api/v1/operator/settings` | Read baseline mission settings for the local command center. |
+| `POST /api/v1/operator/missions` | Start a fresh isolated mission after explicit session-reset confirmation. |
 
-The command center is served at `/command-center/`. It reads colony data through the `GET` endpoints and can start a new isolated mission with the operator-only endpoint. It cannot advance a game turn.
+The command center is served at `/command-center/`. It reads colony data through the `GET` endpoints and can start a new isolated mission through the local mission endpoint. It cannot advance a game turn.
 
 ## Start a new mission
 
-The operator-only settings endpoint returns the baseline recipe and weather configuration. The command center asks for the operator token, loads these values, and lets the operator tune building energy use, resource inputs and outputs, battery transfer, and deterministic storm and meteorite schedules. It does not edit the starting colonists. The new mission request stores a validated copy of these settings on its world; future changes affect only new missions.
+The settings endpoint returns the baseline recipe and weather configuration. The command center loads these values and lets the player tune building energy use, resource inputs and outputs, battery transfer, and deterministic storm and meteorite schedules. It does not edit the starting colonists.
 
-The mission endpoint creates a new scenario run and never overwrites or deletes an existing save. Each run key must be unique; retrying the same request returns the existing run without changing it. The MCP server does not expose these operations, and `COLONY_COMMAND_TOKEN` is not accepted. Configure a separate `COLONY_OPERATOR_TOKEN`; the command center keeps it only in page memory.
+Before starting, the command center tells the player to stop agent workflows, clear their previous conversation or memory, and reconnect them to the new world and colony. It cannot clear memory held by n8n or an AI provider. The player confirms this by choosing “Yes, start new mission”; the REST request must include `agent_sessions_cleared: true`. This flag acknowledges the warning; it is not a credential and the server cannot verify external agent sessions. The MCP server does not expose these operations. Docker Compose binds the local web service to loopback.
+
+The mission endpoint creates a new scenario run and never overwrites or deletes an existing save. Each run key must be unique; retrying the same request returns the existing run without changing it. The new mission stores a validated copy of the submitted settings; future changes affect only new missions.
 
 ```sh
 curl --fail --silent --show-error \
-  -H "Authorization: Bearer ${COLONY_OPERATOR_TOKEN}" \
   -H 'Content-Type: application/json' \
-  --data '{"scenario":"peaceful-start","run_key":"operator-run-20261212-1","settings":{"recipes":{"greenhouse":{"outputs":{"food":123,"medicinal_plants":1}}},"weather":{"storm_probability_percent":25}}}' \
+  --data '{"scenario":"peaceful-start","run_key":"player-run-20261212-1","agent_sessions_cleared":true,"settings":{"recipes":{"greenhouse":{"outputs":{"food":123,"medicinal_plants":1}}},"weather":{"storm_probability_percent":25}}}' \
   http://127.0.0.1:8080/api/v1/operator/missions
 ```
 
-`scenario` must name a catalog scenario. `run_key` must be a lowercase slug of at most 32 characters. `settings` is optional; omitted settings use the baseline returned by `GET /api/v1/operator/settings`. The server rejects unknown recipe, resource, or weather fields, non-integer or out-of-range values, and invalid storm windows. Each probability is applied once per configured event cycle using a stable hash of the world key, event type, and cycle number. Mission requests are bounded to 16,384 bytes. The response returns the new world and colony keys; the initial state is seeded with that scenario's starting resources and buildings.
+`scenario` must name a catalog scenario. `run_key` must be a lowercase slug of at most 32 characters. `agent_sessions_cleared` must be `true`; otherwise, the mission is not created. `settings` is optional; omitted settings use the baseline returned by `GET /api/v1/operator/settings`. The server rejects unknown recipe, resource, or weather fields, non-integer or out-of-range values, and invalid storm windows. Each probability is applied once per configured event cycle using a stable hash of the world key, event type, and cycle number. Mission requests are bounded to 16,384 bytes. The response returns the new world and colony keys; the initial state is seeded with that scenario's starting resources and buildings.
 
 Example:
 

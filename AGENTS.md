@@ -36,7 +36,8 @@ Build a reproducible, open-source, headless space-colony simulation that any com
 ## Security boundaries
 
 - Keep local ports bound to loopback. Never commit credentials or use development secrets outside local development.
-- Public MCP access is read-only by default. Protect mutations with authentication, authorization, validation, transactions, and bounded inputs.
+- Public MCP access is read-only by default. Protect game-turn mutations with authentication, authorization, validation, transactions, and bounded inputs.
+- Local mission creation is a narrow exception: keep its REST endpoint on the loopback-bound command center, require an explicit acknowledgement to the agent-session reset warning, preserve all existing saves, and do not expose the operation through MCP or require a separate secret token.
 - Never expose arbitrary SQL, Redis commands, shell execution, filesystem access, or unrestricted HTTP requests through the game interfaces.
 - Do not add destructive database reset behavior to normal setup or seed commands.
 
