@@ -3314,22 +3314,22 @@ export default function App() {
                         <div className="settings-fields">
                           <div className="field">
                             <label htmlFor={`${building}-energy`}>Energy use per level</label>
-                            <input id={`${building}-energy`} type="number" min="0" step="1" value={recipe.energy_per_level} onChange={(event) => updateMissionRecipe(building, "energy_per_level", null, event.target.value)} />
+                            <input id={`${building}-energy`} type="number" min="0" max="1000000" step="1" value={recipe.energy_per_level} onChange={(event) => updateMissionRecipe(building, "energy_per_level", null, event.target.value)} />
                           </div>
                           <div className="field">
                             <label htmlFor={`${building}-battery`}>Battery transfer per level</label>
-                            <input id={`${building}-battery`} type="number" min="0" step="1" value={recipe.battery_transfer_per_level} onChange={(event) => updateMissionRecipe(building, "battery_transfer_per_level", null, event.target.value)} />
+                            <input id={`${building}-battery`} type="number" min="0" max="1000000" step="1" value={recipe.battery_transfer_per_level} onChange={(event) => updateMissionRecipe(building, "battery_transfer_per_level", null, event.target.value)} />
                           </div>
                           {Object.entries(recipe.inputs).map(([resource, amount]) => (
                             <div className="field" key={`input-${resource}`}>
                               <label htmlFor={`${building}-input-${resource}`}>Input: {humanize(resource)}</label>
-                              <input id={`${building}-input-${resource}`} type="number" min="0" step="1" value={amount} onChange={(event) => updateMissionRecipe(building, "inputs", resource, event.target.value)} />
+                              <input id={`${building}-input-${resource}`} type="number" min="0" max="1000000" step="1" value={amount} onChange={(event) => updateMissionRecipe(building, "inputs", resource, event.target.value)} />
                             </div>
                           ))}
                           {Object.entries(recipe.outputs).map(([resource, amount]) => (
                             <div className="field" key={`output-${resource}`}>
                               <label htmlFor={`${building}-output-${resource}`}>Output: {humanize(resource)}</label>
-                              <input id={`${building}-output-${resource}`} type="number" min="0" step="1" value={amount} onChange={(event) => updateMissionRecipe(building, "outputs", resource, event.target.value)} />
+                              <input id={`${building}-output-${resource}`} type="number" min="0" max="1000000" step="1" value={amount} onChange={(event) => updateMissionRecipe(building, "outputs", resource, event.target.value)} />
                             </div>
                           ))}
                         </div>
