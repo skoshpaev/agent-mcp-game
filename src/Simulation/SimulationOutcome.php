@@ -21,6 +21,7 @@ final readonly class SimulationOutcome
      * @param array<string, list<string>> $staffing
      * @param list<string> $unstaffedBuildingKeys
      * @param list<string> $disabledBuildingKeys
+     * @param list<string> $destroyedBuildingKeys
      */
     public function __construct(
         public int $morale,
@@ -40,6 +41,7 @@ final readonly class SimulationOutcome
         public array $staffing,
         public array $unstaffedBuildingKeys,
         public array $disabledBuildingKeys,
+        public array $destroyedBuildingKeys,
     ) {
     }
 

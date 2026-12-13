@@ -51,6 +51,10 @@ final class DeterministicTurnSimulator
                 throw new InvalidArgumentException(sprintf('Building "%s" does not exist and cannot be repaired.', $command->key));
             }
 
+            if ($building->condition === 0) {
+                throw new InvalidArgumentException(sprintf('Building "%s" has been destroyed and cannot be repaired.', $command->key));
+            }
+
             if ($building->condition === 100) {
                 throw new InvalidArgumentException(sprintf('Building "%s" is already at full condition.', $command->key));
             }
@@ -72,8 +76,9 @@ final class DeterministicTurnSimulator
         }
 
         $buildings = array_values($buildingMap);
-        $hasAirlock = array_any($buildings, static fn (BuildingState $building): bool => $building->type === BuildingType::AIRLOCK);
-        $capacityAdditions = $this->capacities->additionalCapacity($hasAirlock ? $buildings : []);
+        $intactBuildings = array_values(array_filter($buildings, static fn (BuildingState $building): bool => $building->condition > 0));
+        $hasAirlock = array_any($intactBuildings, static fn (BuildingState $building): bool => $building->type === BuildingType::AIRLOCK);
+        $capacityAdditions = $this->capacities->additionalCapacity($hasAirlock ? $intactBuildings : []);
 
         foreach ($resources as $resourceKey => $resource) {
             $resources[$resourceKey] = new ResourceState(
@@ -464,6 +469,21 @@ final class DeterministicTurnSimulator
                     : $building->condition);
         }
         ksort($buildingConditions, SORT_STRING);
+        $destroyedBuildingKeys = [];
+
+        foreach ($buildingConditions as $key => $condition) {
+            if ($condition !== 0) {
+                continue;
+            }
+
+            $destroyedBuildingKeys[] = $key;
+            $events[] = new SimulationEvent(
+                SimulationEventType::BUILDING_DESTROYED,
+                SimulationSeverity::CRITICAL,
+                1,
+                buildingKey: $key,
+            );
+        }
 
         $survival = $this->survivalResolver->resolve(
             $state,
@@ -546,7 +566,8 @@ final class DeterministicTurnSimulator
             $services->population,
             $staffing->assignments,
             $staffing->unstaffedBuildingKeys,
-            $hazards->disabledBuildingKeys,
+            array_values(array_diff($hazards->disabledBuildingKeys, $destroyedBuildingKeys)),
+            $destroyedBuildingKeys,
         );
     }
 

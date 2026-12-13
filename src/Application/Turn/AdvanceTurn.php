@@ -143,17 +143,20 @@ final class AdvanceTurn
 
                 foreach ($outcome->buildingConditions as $key => $condition) {
                     $building = $buildingMap[$key];
+
+                    if ($condition === 0) {
+                        $this->entityManager->remove($building);
+                        unset($buildingMap[$key]);
+
+                        continue;
+                    }
+
                     $building->setOperations(
                         $building->isEnabled(),
                         $condition,
                         $building->getPriority(),
                         $building->getLevel(),
                     );
-                }
-
-                foreach ($outcome->disabledBuildingKeys as $key) {
-                    $building = $buildingMap[$key];
-                    $building->setOperations(false, 0, $building->getPriority(), $building->getLevel());
                 }
 
                 foreach ($outcome->colonists as $colonistState) {
@@ -227,6 +230,7 @@ final class AdvanceTurn
                         'staffing' => $outcome->staffing,
                         'unstaffed' => $outcome->unstaffedBuildingKeys,
                         'disabled' => $outcome->disabledBuildingKeys,
+                        'destroyed' => $outcome->destroyedBuildingKeys,
                     ],
                     'events' => array_map(static fn (SimulationEvent $event): array => [
                         'type' => $event->type->value,
