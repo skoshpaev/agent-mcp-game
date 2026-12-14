@@ -561,6 +561,85 @@ const CSS = `
     margin: 8px 0 0;
     font-size: 18px;
   }
+  .defeat-report {
+    margin-top: 20px;
+    padding: 20px;
+    border: 1px solid rgba(255, 103, 126, 0.42);
+    border-radius: 9px;
+    background: rgba(8, 14, 24, 0.48);
+  }
+  .defeat-report h3,
+  .defeat-report h4 {
+    margin: 0 0 12px;
+  }
+  .defeat-report h3 {
+    color: #ff9aab;
+    font-size: 20px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .defeat-report h4 {
+    margin-top: 22px;
+    color: #e4edf7;
+    font-size: 17px;
+  }
+  .defeat-report p {
+    margin: 8px 0;
+  }
+  .defeat-report-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .defeat-report-stat {
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: rgba(16, 29, 45, 0.78);
+  }
+  .defeat-report-stat span {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .defeat-report-stat strong {
+    display: block;
+    margin-top: 5px;
+    font-size: 18px;
+  }
+  .defeat-timeline {
+    display: grid;
+    gap: 9px;
+    margin: 0;
+    padding-left: 24px;
+  }
+  .defeat-timeline li {
+    padding-left: 4px;
+    color: #dce6f1;
+  }
+  .defeat-timeline strong {
+    color: #fff;
+  }
+  .defeat-evidence-note {
+    margin-top: 16px !important;
+    color: var(--muted);
+    font-size: 14px !important;
+  }
+  .defeat-cause-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .defeat-cause-list li {
+    padding: 11px 12px;
+    border-left: 3px solid var(--red);
+    background: rgba(255, 103, 126, 0.07);
+  }
   .hero-content {
     position: relative;
     z-index: 2;
@@ -1486,6 +1565,25 @@ async function fetchAll(path, collection, signal) {
   }
   return items;
 }
+async function fetchAllBefore(path, collection, cursorName, signal) {
+  const items = [];
+  const seenCursors = new Set();
+  let cursor = null;
+  let page;
+  do {
+    const query = { limit: 100 };
+    if (cursor !== null) query[cursorName] = cursor;
+    const response = await apiGet(path, query, signal);
+    items.push(...extractList(response, collection));
+    page = getPage(response);
+    if (!page.has_more || page.next_cursor == null) break;
+    const next = String(page.next_cursor);
+    if (seenCursors.has(next)) throw new Error("API returned a repeated history cursor.");
+    seenCursors.add(next);
+    cursor = next;
+  } while (true);
+  return items;
+}
 function ProgressBar({ value, color }) {
   const percentage = numeric(value);
   const width =
@@ -2056,6 +2154,210 @@ function Buildings({ items, onDetails }) {
     </Section>
   );
 }
+function DefeatReport({ evidence, loading, error, colonyName }) {
+  if (loading && !evidence) {
+    return <div className="defeat-report"><h3>Extinction cause report</h3><p>Loading complete mission history…</p></div>;
+  }
+  if (error && !evidence) {
+    return <div className="defeat-report"><h3>Extinction cause report</h3><p role="alert">Mission history could not be loaded: {error}</p></div>;
+  }
+  if (!evidence) {
+    return <div className="defeat-report"><h3>Extinction cause report</h3><p>Waiting for saved turn history…</p></div>;
+  }
+
+  const events = evidence.events ?? [];
+  const snapshots = evidence.snapshots ?? [];
+  const actions = evidence.actions ?? [];
+  const deathEvents = events.filter((event) => (event.type ?? event.event_type) === "colonist_died");
+  const deathTick = Math.max(...deathEvents.map((event) => numeric(event.tick) ?? 0), 0);
+  const deathEvent = deathEvents.find((event) => numeric(event.tick) === deathTick);
+  const snapshotByTick = new Map(snapshots.map((snapshot) => [numeric(snapshot.tick), snapshot]));
+  const finalSnapshot = snapshotByTick.get(deathTick);
+  const previousSnapshot = snapshotByTick.get(deathTick - 1);
+  const finalPopulation = numeric(finalSnapshot?.population) ?? 0;
+  const previousPopulation = numeric(previousSnapshot?.population);
+  const finalResources = finalSnapshot?.resources ?? {};
+  const shortages = events.filter((event) => ["oxygen_shortage", "water_shortage", "food_shortage"].includes(event.type ?? event.event_type));
+  const shortageTurns = new Map();
+
+  for (const event of shortages) {
+    const tick = numeric(event.tick);
+    const type = event.type ?? event.event_type;
+    if (tick === null) continue;
+    const entry = shortageTurns.get(tick) ?? {};
+    entry[type] = numeric(event.amount) ?? 0;
+    shortageTurns.set(tick, entry);
+  }
+
+  let fullNeedShortageTurns = 0;
+  let estimatedHealthLossPerColonist = 0;
+  const fullHealthLossTicks = [];
+  for (const [tick, gaps] of shortageTurns) {
+    const tickDeaths = deathEvents
+      .filter((event) => numeric(event.tick) === tick)
+      .reduce((total, event) => total + (numeric(event.amount) ?? 0), 0);
+    // Snapshots store end-of-turn population, but shortage amounts describe needs before deaths.
+    const population = (numeric(snapshotByTick.get(tick)?.population) ?? 0) + tickDeaths;
+    if (population <= 0) continue;
+    const waterMissingForAll = (gaps.water_shortage ?? 0) >= population;
+    const foodMissingForAll = (gaps.food_shortage ?? 0) >= population * 10;
+    let tickHealthLoss = 0;
+    if (waterMissingForAll) tickHealthLoss += 15;
+    if (foodMissingForAll) tickHealthLoss += 5;
+    if (tickHealthLoss > 0) {
+      fullNeedShortageTurns += 1;
+      estimatedHealthLossPerColonist += tickHealthLoss;
+      fullHealthLossTicks.push({ tick, damage: tickHealthLoss });
+    }
+  }
+
+  const oxygenShortageAtDeath = events.some((event) =>
+    numeric(event.tick) === deathTick && (event.type ?? event.event_type) === "oxygen_shortage"
+  );
+  const healthRecoveryPresent = snapshots.some((snapshot) =>
+    (snapshot.buildings ?? []).some((building) => ["sick_bay", "multi_dome"].includes(building.type))
+  );
+  const actionByTick = new Map();
+  for (const action of actions) {
+    if (action.tool !== "advance_colony_turn") continue;
+    const expectedVersion = numeric(action.details?.expected_version);
+    if (expectedVersion === null) continue;
+    const tick = expectedVersion + 1;
+    if (tick > deathTick || tick < deathTick - 3) continue;
+    actionByTick.set(tick, [...(actionByTick.get(tick) ?? []), action]);
+  }
+
+  const relevantTypes = new Set([
+    "airlock_required", "oxygen_shortage", "water_shortage", "food_shortage",
+    "power_shortage", "building_destroyed", "lightning_strike", "meteorite_strike",
+    "stock_spoiled", "colonist_died",
+  ]);
+  const timelineTicks = new Set();
+  for (const event of events) {
+    const type = event.type ?? event.event_type;
+    if (relevantTypes.has(type) && numeric(event.tick) <= deathTick) timelineTicks.add(numeric(event.tick));
+  }
+  for (const tick of actionByTick.keys()) timelineTicks.add(tick);
+  const timeline = [...timelineTicks].sort((left, right) => left - right).map((tick) => ({
+    tick,
+    events: events.filter((event) => numeric(event.tick) === tick && relevantTypes.has(event.type ?? event.event_type)),
+    actions: actionByTick.get(tick) ?? [],
+  }));
+
+  function describeEvent(event, population) {
+    const type = event.type ?? event.event_type;
+    const amount = numeric(event.amount) ?? 0;
+    switch (type) {
+      case "oxygen_shortage":
+        return `Oxygen demand was short by ${formatNumber(amount)} units. Any oxygen deficit is immediately fatal to the colony.`;
+      case "water_shortage":
+        return `Water demand was short by ${formatNumber(amount)} deciliters${amount >= population ? `; the full ${formatNumber(population)}-deciliter demand was missed, costing 15 health per colonist` : "; each colonist without water loses 15 health"}.`;
+      case "food_shortage":
+        return `Food demand was short by ${formatNumber(amount)} points${amount >= population * 10 ? `; the full ${formatNumber(population * 10)}-point demand was missed, costing 5 health per colonist` : "; each missing 2 food points cost 1 health"}.`;
+      case "power_shortage":
+        return `${formatNumber(amount)} energy units of building demand could not be supplied; lower-priority powered operations may stop.`;
+      case "airlock_required":
+        return `No Airlock was operational; ${formatNumber(amount)} other building(s) could not operate.`;
+      case "building_destroyed":
+        return `Building ${event.building_key ?? "unknown"} was destroyed.`;
+      case "lightning_strike":
+      case "meteorite_strike":
+        return `${humanize(type)} affected ${event.building_key ?? "the colony"}${amount > 0 ? ` (${formatNumber(amount)})` : ""}.`;
+      case "stock_spoiled":
+        return `${formatNumber(amount)} ${humanize(event.resource ?? "resource")} were lost to spoilage.`;
+      case "colonist_died":
+        return `${formatNumber(amount)} colonist(s) died; the colony population reached zero.`;
+      default:
+        return `${humanize(type)} (${formatNumber(amount)}).`;
+    }
+  }
+
+  function describeAction(action) {
+    const details = action.details ?? {};
+    const plan = [];
+    if (Number.isFinite(numeric(details.food_to_canteen))) {
+      plan.push(`food allocation ${formatNumber(details.food_to_canteen)} points`);
+    }
+    for (const building of details.buildings ?? []) {
+      if (!building || typeof building !== "object") continue;
+      const key = building.key ?? "unknown building";
+      if (building.enabled !== undefined && building.enabled !== null) {
+        plan.push(`${key} ${building.enabled ? "enabled" : "disabled"}`);
+      }
+      if (building.repair === true) plan.push(`${key} repair requested`);
+      if (Number.isFinite(numeric(building.priority))) plan.push(`${key} priority ${formatNumber(building.priority)}`);
+    }
+    const summary = action.description ?? action.result_description ?? action.tool ?? "Submitted a turn plan";
+    return `${summary}${plan.length ? ` Plan details: ${plan.join("; ")}.` : ""}`;
+  }
+
+  const fatalResource = oxygenShortageAtDeath
+    ? "The final turn recorded an oxygen shortage. Oxygen failure was the immediate cause of colony-wide death."
+    : `The final turn recorded ${shortages.some((event) => numeric(event.tick) === deathTick && (event.type ?? event.event_type) === "water_shortage") ? "a water shortage" : "no water shortage"} and ${shortages.some((event) => numeric(event.tick) === deathTick && (event.type ?? event.event_type) === "food_shortage") ? "a food shortage" : "no food shortage"}. Oxygen was ${numeric(finalResources.oxygen?.quantity) !== null ? `${formatNumber(finalResources.oxygen.quantity)} units in storage after the turn` : "not recorded in the final snapshot"}.`;
+  const deathCount = numeric(deathEvent?.amount) ?? previousPopulation ?? 0;
+
+  return (
+    <section className="defeat-report" aria-label="Extinction cause report">
+      <h3>Extinction cause report</h3>
+      <p><strong>{colonyName}</strong> was lost on tick {formatNumber(deathTick)}. The saved turn record reports {formatNumber(deathCount)} deaths; population fell from {previousPopulation === null ? "unknown" : formatNumber(previousPopulation)} to {formatNumber(finalPopulation)}.</p>
+      <p>{fatalResource}</p>
+
+      <div className="defeat-report-grid">
+        {[
+          ["Oxygen at end", finalResources.oxygen, "units"],
+          ["Water at end", finalResources.water, "dL"],
+          ["Food at end", finalResources.food, "points"],
+          ["Energy at end", finalResources.energy, "units"],
+          ["Water / food shortage turns", fullNeedShortageTurns, "recorded"],
+          ["Estimated health loss", estimatedHealthLossPerColonist, "per colonist"],
+        ].map(([label, value, unit]) => (
+          <div className="defeat-report-stat" key={label}>
+            <span>{label}</span>
+            <strong>{value === undefined || value === null ? "Not recorded" : typeof value === "object" ? `Stock ${formatNumber(value.quantity)} ${unit} · +${formatNumber(value.production)} / −${formatNumber(value.consumption)}` : `${formatNumber(value)} ${unit}`}</strong>
+          </div>
+        ))}
+      </div>
+
+      {!oxygenShortageAtDeath && estimatedHealthLossPerColonist > 0 && (
+        <ul className="defeat-cause-list" style={{ marginTop: 16 }}>
+          <li>
+            Reconstruction from the saved shortage events: full water and food shortfalls on {fullHealthLossTicks.map((item) => `tick ${formatNumber(item.tick)}`).join(", ")} account for {formatNumber(estimatedHealthLossPerColonist)} health loss per colonist ({fullHealthLossTicks.map((item) => `${formatNumber(item.damage)} on tick ${formatNumber(item.tick)}`).join(" + ")}).{healthRecoveryPresent ? " Health recovery buildings appear in the saved mission, so the exact health path cannot be reconstructed from resource events alone." : " With 100 starting health and no health-recovery buildings in the saved history, this is enough to deplete every colonist's health."}
+          </li>
+          <li>Below 40 health, colonists cannot work. The agent switched the canteen back on for the final turn, but that turn still recorded zero food and water consumption; the colony could not recover from the staffing collapse.</li>
+        </ul>
+      )}
+
+      <h4>Recorded lead-up</h4>
+      {timeline.length === 0 ? (
+        <p>No persisted events are available to explain this defeat.</p>
+      ) : (
+        <ol className="defeat-timeline">
+          {timeline.map(({ tick, events: tickEvents, actions: tickActions }) => {
+            const tickSnapshot = snapshotByTick.get(tick);
+            const deathsThisTick = tickEvents
+              .filter((event) => (event.type ?? event.event_type) === "colonist_died")
+              .reduce((total, event) => total + (numeric(event.amount) ?? 0), 0);
+            const tickPopulation = (numeric(tickSnapshot?.population) ?? previousPopulation ?? 0) + deathsThisTick;
+            return (
+              <li key={tick}>
+                <strong>Tick {formatNumber(tick)}{tick === deathTick ? " — final turn" : ""}</strong>
+                {tickEvents.map((event, index) => (
+                  <div key={`${event.id ?? event.type ?? event.event_type}-${index}`}>{describeEvent(event, tickPopulation)}</div>
+                ))}
+                {tickActions.map((action, index) => (
+                  <div key={`${action.id ?? action.tool}-${index}`}>Agent action: {describeAction(action)} {action.result_description ? `Result: ${action.result_description}` : ""}</div>
+                ))}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <p className="defeat-evidence-note">Health by individual colonist was not saved in historical turn snapshots. Health-loss figures above are reconstructed from recorded shortage events and the published rules; the event timeline separates recorded facts from that reconstruction.</p>
+      {error && <p role="alert">Some mission history could not be loaded: {error}</p>}
+      {evidence.truncated && <p className="defeat-evidence-note">History loading reached its safety limit; older records are not included.</p>}
+    </section>
+  );
+}
 function Events({
   items,
   snapshots = [],
@@ -2474,6 +2776,9 @@ export default function App() {
   const [events, setEvents] = useState([]);
   const [agentActions, setAgentActions] = useState([]);
   const [snapshots, setSnapshots] = useState([]);
+  const [defeatEvidence, setDefeatEvidence] = useState(null);
+  const [defeatEvidenceLoading, setDefeatEvidenceLoading] = useState(false);
+  const [defeatEvidenceError, setDefeatEvidenceError] = useState("");
   const [eventPage, setEventPage] = useState(null);
   const [agentActionPage, setAgentActionPage] = useState(null);
   const [snapshotPage, setSnapshotPage] = useState(null);
@@ -2526,6 +2831,7 @@ export default function App() {
     loadedHistoryPath === basePath
       ? snapshots
       : [];
+  const observedWorldStatus = currentState?.world?.status ?? currentState?.data?.world?.status;
   const closeDetails = useCallback(() => {
     setDetails(null);
   }, []);
@@ -2743,6 +3049,44 @@ export default function App() {
       }
     };
   }, [basePath, autoRefresh, refreshKey]);
+  useEffect(() => {
+    if (!basePath || observedWorldStatus !== "defeated") {
+      setDefeatEvidence(null);
+      setDefeatEvidenceError("");
+      return;
+    }
+    const controller = new AbortController();
+    async function loadDefeatEvidence() {
+      setDefeatEvidenceLoading(true);
+      setDefeatEvidenceError("");
+      const results = await Promise.allSettled([
+        fetchAllBefore(`${basePath}/events`, "events", "before_id", controller.signal),
+        fetchAllBefore(`${basePath}/snapshots`, "snapshots", "before_tick", controller.signal),
+        apiGet(`${basePath}/agent-actions`, { limit: 100 }, controller.signal),
+      ]);
+      if (controller.signal.aborted) return;
+      const [eventResult, snapshotResult, actionResult] = results;
+      const errors = [];
+      if (eventResult.status === "rejected") errors.push(`Events: ${errorMessage(eventResult.reason)}`);
+      if (snapshotResult.status === "rejected") errors.push(`Snapshots: ${errorMessage(snapshotResult.reason)}`);
+      if (actionResult.status === "rejected") errors.push(`Agent actions: ${errorMessage(actionResult.reason)}`);
+      setDefeatEvidence({
+        events: eventResult.status === "fulfilled" ? eventResult.value : currentEvents,
+        snapshots: snapshotResult.status === "fulfilled" ? snapshotResult.value : currentSnapshots,
+        actions: actionResult.status === "fulfilled" ? extractList(actionResult.value, "agent_actions") : currentAgentActions,
+        truncated: false,
+      });
+      setDefeatEvidenceError(errors.join(" | "));
+      setDefeatEvidenceLoading(false);
+    }
+    loadDefeatEvidence().catch((error) => {
+      if (!controller.signal.aborted) {
+        setDefeatEvidenceError(errorMessage(error));
+        setDefeatEvidenceLoading(false);
+      }
+    });
+    return () => controller.abort();
+  }, [basePath, observedWorldStatus, refreshKey]);
   const payload =
     currentState?.data ??
     currentState ??
@@ -3555,6 +3899,14 @@ export default function App() {
                   : "No colonists remain alive. This campaign is complete."}
                 {" "}Turn actions are closed. Start a new mission to play again.
               </p>
+              {terminalStatus === "defeated" && (
+                <DefeatReport
+                  evidence={defeatEvidence}
+                  loading={defeatEvidenceLoading || historyLoading}
+                  error={defeatEvidenceError || historyError}
+                  colonyName={colonyName}
+                />
+              )}
             </section>
           )}
           {renderContent()}

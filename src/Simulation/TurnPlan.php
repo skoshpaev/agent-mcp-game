@@ -55,6 +55,20 @@ final readonly class TurnPlan
         return array_sum(array_map(static fn (TurnBuildingCommand $command): int => $command->constructionMetalRequirement(), $this->buildingCommands));
     }
 
+    /** @return array<string, int> */
+    public function constructionResourceRequirements(): array
+    {
+        $requirements = [];
+
+        foreach ($this->buildingCommands as $command) {
+            foreach ($command->constructionResourceRequirements() as $resource => $quantity) {
+                $requirements[$resource] = ($requirements[$resource] ?? 0) + $quantity;
+            }
+        }
+
+        return $requirements;
+    }
+
     /** @return array{food_to_canteen: int, buildings: list<array{key: string, enabled: ?bool, priority: ?int, type: ?string, level: int, repair?: true}>} */
     public function toArray(): array
     {

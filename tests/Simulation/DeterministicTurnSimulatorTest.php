@@ -95,7 +95,8 @@ final class DeterministicTurnSimulatorTest extends TestCase
         self::assertSame(2998, $outcome->resource(ResourceType::WATER)->quantity);
         self::assertSame(7880, $outcome->resource(ResourceType::FOOD)->quantity);
         self::assertSame(100, $outcome->produced(ResourceType::MEDICINAL_PLANTS));
-        self::assertSame(610, $outcome->resource(ResourceType::METALS)->quantity);
+        self::assertSame(600, $outcome->resource(ResourceType::METALS)->quantity);
+        self::assertSame(10, $outcome->produced(ResourceType::IRON_ORE));
         self::assertSame(120, $outcome->produced(ResourceType::ENERGY));
         self::assertSame(115, $outcome->consumed(ResourceType::ENERGY));
         self::assertSame(42, $outcome->consumed(ResourceType::WATER));
@@ -352,9 +353,10 @@ final class DeterministicTurnSimulatorTest extends TestCase
     public function testStorageBuildingsAddPersistentPerResourceCapacityWithoutStacking(): void
     {
         $state = $this->emptyState([
-            new BuildingState('power-collector-disabled', BuildingType::POWER_COLLECTOR, false, 0, 1, 2),
-            new BuildingState('storage-damaged', BuildingType::STORAGE, true, 0, 2, 1),
-            new BuildingState('water-tank-disabled', BuildingType::WATER_TANK, false, 0, 3, 3),
+            new BuildingState('airlock-alpha', BuildingType::AIRLOCK, true, 100, 1, 1),
+            new BuildingState('power-collector-disabled', BuildingType::POWER_COLLECTOR, false, 100, 2, 2),
+            new BuildingState('storage-damaged', BuildingType::STORAGE, true, 50, 3, 1),
+            new BuildingState('water-tank-disabled', BuildingType::WATER_TANK, false, 100, 4, 3),
         ]);
         $simulator = $this->simulator();
 
@@ -445,7 +447,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
 
         self::assertSame(100, $outcome->buildingConditions['oxygen-generator-alpha']);
         self::assertSame(0, $outcome->consumed(ResourceType::METALS));
-        self::assertSame(610, $outcome->resource(ResourceType::METALS)->quantity);
+        self::assertSame(600, $outcome->resource(ResourceType::METALS)->quantity);
         self::assertSame(120, $outcome->consumed(ResourceType::SPARE_PARTS));
         self::assertSame(0, $outcome->resource(ResourceType::SPARE_PARTS)->quantity);
         self::assertSame(1828, $outcome->resource(ResourceType::OXYGEN)->quantity);
@@ -473,7 +475,7 @@ final class DeterministicTurnSimulatorTest extends TestCase
         );
     }
 
-    public function testRepairRestartsAZeroConditionBuildingForTheSameTurn(): void
+    public function testDestroyedZeroConditionBuildingCannotBeRepaired(): void
     {
         $state = $this->state(
             quantityOverrides: ['spare_parts' => 100],
@@ -481,15 +483,9 @@ final class DeterministicTurnSimulatorTest extends TestCase
         );
         $plan = new TurnPlan(120, [new TurnBuildingCommand('oxygen-generator-alpha', repair: true)]);
 
-        $outcome = $this->simulator()->resolve($state, $plan);
-
-        self::assertContains('oxygen-generator-alpha', $outcome->poweredBuildingKeys);
-        self::assertSame(100, $outcome->buildingConditions['oxygen-generator-alpha']);
-        self::assertSame(0, $outcome->consumed(ResourceType::METALS));
-        self::assertSame(610, $outcome->resource(ResourceType::METALS)->quantity);
-        self::assertSame(100, $outcome->consumed(ResourceType::SPARE_PARTS));
-        self::assertSame(0, $outcome->resource(ResourceType::SPARE_PARTS)->quantity);
-        self::assertSame(1808, $outcome->resource(ResourceType::OXYGEN)->quantity);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('has been destroyed and cannot be repaired');
+        $this->simulator()->resolve($state, $plan);
     }
 
     public function testConstructionUsesMetalsAndRepairsUseSparePartsIndependently(): void
@@ -508,8 +504,21 @@ final class DeterministicTurnSimulatorTest extends TestCase
 
         self::assertSame(150, $outcome->consumed(ResourceType::METALS));
         self::assertSame(120, $outcome->consumed(ResourceType::SPARE_PARTS));
-        self::assertSame(10, $outcome->resource(ResourceType::METALS)->quantity);
+        self::assertSame(0, $outcome->resource(ResourceType::METALS)->quantity);
         self::assertSame(0, $outcome->resource(ResourceType::SPARE_PARTS)->quantity);
+    }
+
+    public function testStarportConstructionCannotUseMetalsInPlaceOfBioplastic(): void
+    {
+        $state = $this->state(quantityOverrides: [
+            'metals' => 5000,
+            'bioplastic' => 999,
+        ]);
+
+        $this->expectExceptionMessage('Building construction exceeds the available bioplastic stock.');
+        $this->simulator()->resolve($state, new TurnPlan(0, [
+            new TurnBuildingCommand('starport-alpha', constructionType: BuildingType::STARPORT),
+        ]));
     }
 
     public function testRepairWithoutEnoughSparePartsIsRejectedEvenWhenMetalsAreAvailable(): void
@@ -539,10 +548,11 @@ final class DeterministicTurnSimulatorTest extends TestCase
         );
         $outcome = $this->simulator()->resolve($state, new TurnPlan(foodToCanteen: 0));
 
-        self::assertSame(46, $outcome->morale);
-        self::assertSame(30, $outcome->colonists[0]->health);
-        self::assertSame(46, $outcome->colonists[0]->psychologicalCondition);
-        self::assertSame(12, $outcome->population);
+        self::assertSame(0, $outcome->morale);
+        self::assertSame(0, $outcome->colonists[0]->health);
+        self::assertSame(45, $outcome->colonists[0]->psychologicalCondition);
+        self::assertSame(0, $outcome->population);
+        self::assertSame(12, count(array_filter($outcome->colonists, static fn (ColonistState $colonist): bool => $colonist->health === 0)));
         self::assertSame(0, $outcome->resource(ResourceType::OXYGEN)->quantity);
         self::assertSame(0, $outcome->resource(ResourceType::WATER)->quantity);
         self::assertSame(0, $outcome->resource(ResourceType::FOOD)->quantity);
@@ -632,7 +642,19 @@ final class DeterministicTurnSimulatorTest extends TestCase
         );
 
         self::assertSame(0, $unableToWork->produced(ResourceType::VEGETABLES));
-        self::assertSame(20_000, $atThreshold->produced(ResourceType::VEGETABLES));
+        self::assertSame(8_000, $atThreshold->produced(ResourceType::VEGETABLES));
+
+        $atSixtyHealth = $simulator->resolve(
+            $this->emptyState(
+                [$bioDome, $turbine],
+                quantityOverrides: ['water' => 20],
+                population: 1,
+                colonists: [new ColonistState('biologist-alpha', ColonistProfession::BIOLOGIST, 60, 75)],
+            ),
+            new TurnPlan(0),
+        );
+
+        self::assertSame(12_000, $atSixtyHealth->produced(ResourceType::VEGETABLES));
     }
 
     /**

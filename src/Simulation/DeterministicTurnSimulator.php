@@ -149,20 +149,27 @@ final class DeterministicTurnSimulator
         $powerGeneration = 0;
         $batteryDischargeLimit = 0;
         $batteryChargeLimit = 0;
-        $constructionMetalRequirement = $plan->constructionMetalRequirement();
-        $metalStock = $resources[ResourceType::METALS->value];
+        foreach ($plan->constructionResourceRequirements() as $resourceKey => $requirement) {
+            $stock = $resources[$resourceKey];
 
-        if ($constructionMetalRequirement > $metalStock->quantity) {
-            throw new InvalidArgumentException('Building construction exceeds the available metal stock.');
+            if ($requirement > $stock->quantity) {
+                throw new InvalidArgumentException(sprintf('Building construction exceeds the available %s stock.', str_replace('_', '-', $resourceKey)));
+            }
         }
 
-        if ($constructionMetalRequirement > 0) {
-            $resources[ResourceType::METALS->value] = new ResourceState(
-                ResourceType::METALS,
-                $metalStock->quantity - $constructionMetalRequirement,
-                $metalStock->capacity,
+        foreach ($plan->constructionResourceRequirements() as $resourceKey => $requirement) {
+            if ($requirement === 0) {
+                continue;
+            }
+
+            $resourceType = ResourceType::from($resourceKey);
+            $stock = $resources[$resourceKey];
+            $resources[$resourceKey] = new ResourceState(
+                $resourceType,
+                $stock->quantity - $requirement,
+                $stock->capacity,
             );
-            $consumption[ResourceType::METALS->value] = $constructionMetalRequirement;
+            $consumption[$resourceKey] = $requirement;
         }
 
         $sparePartsStock = $resources[ResourceType::SPARE_PARTS->value];

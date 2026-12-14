@@ -54,7 +54,8 @@ The owner replaced the original eight-building, aggregate-population prototype r
 - Kept the existing minimum health threshold of 40. For eligible staffed work, each worker's resource production contribution is health / 100; recipe inputs scale proportionally and round up, while operating energy demand and service effects are unchanged.
 - Health productivity combines with building condition using integer arithmetic. Renewable power generation and buildings without staffing requirements are not affected.
 - Psychological condition remains an eligibility threshold at 30; it does not currently scale productivity continuously.
-- Verification: `git diff --check` and `php -l` passed for all changed PHP files. Automated tests were not run.
+- Oxygen is critical: if end-of-turn production and stocks cannot cover total colonist oxygen demand, all colonists die that turn. A store reaching zero after fully serving demand is safe until the following turn.
+- Verification: after CI exposed stale expectations in health production, storage capacity, generated scenario names, zero-condition repairs, and meteorite destruction, the test fixtures and assertions were updated to match current game rules. Applied pending migrations to the isolated test database with `docker compose exec -T php php bin/console doctrine:migrations:migrate --no-interaction --env=test`. `docker compose exec -T php vendor/bin/phpunit` passed (132 tests, 1,093 assertions); `docker compose exec -T php composer analyse` and `docker compose exec -T php composer style:check` passed after the critical oxygen rule was added.
 
 ## Phase 24 — Agent action audit log — 2026-12-12
 
@@ -874,3 +875,21 @@ At each phase boundary, update the phase status and evidence above with complete
 - Limitations: older saves that already contain zero-condition buildings will remove them on the next accepted turn.
 - Blockers: none.
 - Next: verify the migration and turn persistence against isolated test data.
+
+## Phase 30 — Peaceful Start bootstrap supplies and Starport costs
+
+- Scope: keep the starting colony empty, provide enough stocks for a three-day bootstrap, and make Starport construction require resources produced by the colony.
+- Progress: new Peaceful Start worlds now begin with 864 oxygen, 1,000 deciliters of water, 8,640 stored food points, 1,000 energy, and 1,300 kg refined metal; no buildings or other resource stocks are pre-seeded. The metal reserve equals the cost of the Airlock, Solar Array, Canteen, Oxygen Generator, Water Extractor, Bio-Dome, Greenhouse, Lab, Mining Facility, and Processing Plant.
+- Progress: Starport construction now costs 2,000 kg refined metal and 1,000 kg bioplastic per level. Construction requirements are validated and deducted independently for each resource; an insufficient stock rejects the turn before any change is persisted. This makes the starting inventory insufficient for immediate victory and requires metal and bioplastic production from iron ore and starch.
+- Verification: `php vendor/bin/phpunit tests/Unit/BuildingTypeTest.php` passed (3 tests, 36 assertions); `php vendor/bin/phpunit tests/Simulation/DeterministicTurnSimulatorTest.php` passed (32 tests, 147 assertions); `docker compose exec -T php php vendor/bin/phpunit tests/Integration/AdvanceTurnTest.php` passed (14 tests, 148 assertions); `docker compose exec -T php php vendor/bin/phpunit tests/Integration/InitialColonySeederTest.php` passed (2 tests, 20 assertions); `docker compose exec -T php php vendor/bin/phpunit tests/Controller/ColonyApiTest.php` passed (27 tests, 245 assertions). The first full suite found one stale console assertion for the previous oxygen reserve; after correcting it, `docker compose exec -T php php vendor/bin/phpunit` passed (136 tests, 1,114 assertions). `docker compose exec -T php composer analyse` passed with no errors; `docker compose exec -T php composer style:check` found 0 of 148 files needing changes; `git diff --check` passed.
+- Limitations: only newly created worlds use the revised startup package; existing saves remain unchanged.
+- Blockers: none.
+- Next: start a fresh mission and assess whether the bootstrap reserve and Starport production time feel balanced during play.
+
+## GitHub Actions failure review — 2026-12-14
+
+- The latest completed `main` workflow before this review was run #23 at `cf0c3e8`; it failed in `Run PHPUnit` after 44 seconds. PHPUnit reported 132 tests, 1 error, and 4 failures. The detailed log showed: a test still expecting repair of a zero-condition building; a rejected-turn test expecting a destroyed-building result even though the turn rolled back; a replay equality check comparing randomly generated world and colony display names; and stale storage-capacity and health-scaled production expectations.
+- Updated the repair test to assert rejection, the rejected-turn test to assert no destruction, and replay comparisons to ignore generated display names while still comparing simulation state. Refreshed capacity and worker-health production expectations to the current Airlock/storage and scaling rules.
+- Local verification on the current working tree: `docker compose exec -T php php bin/phpunit` passed (136 tests, 1,114 assertions); `docker compose exec -T php composer analyse` passed; `docker compose exec -T php composer style:check` found 0 of 148 files needing changes; `php bin/console lint:container` and `php bin/console lint:yaml config` passed; `npm run build --prefix frontend` passed; `docker compose config --quiet` and `git diff --check` passed.
+- Environment limitation: `composer audit` could not reach Packagist because DNS/network access to `repo.packagist.org` was unavailable. The Actions run also emitted a Node.js 20 deprecation warning for `actions/setup-node@v4`; this was a warning, not the failing step.
+- Status: the fixes are present in the local working tree and have not yet been pushed, so GitHub Actions remains red on the currently published commit. Re-run CI after the verified changes are committed and pushed.

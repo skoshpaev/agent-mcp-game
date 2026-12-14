@@ -63,4 +63,24 @@ final class BuildingTypeTest extends TestCase
         )]))->constructionMetalRequirement());
     }
 
+    public function testStarportConstructionRequiresMetalAndBioplasticPerLevel(): void
+    {
+        self::assertSame([
+            'metals' => 2000,
+            'bioplastic' => 1000,
+        ], (new TurnPlan(0, [new TurnBuildingCommand(
+            'starport-alpha',
+            constructionType: BuildingType::STARPORT,
+        )]))->constructionResourceRequirements());
+
+        self::assertSame([
+            'metals' => 4000,
+            'bioplastic' => 2000,
+        ], (new TurnPlan(0, [new TurnBuildingCommand(
+            'starport-alpha',
+            constructionType: BuildingType::STARPORT,
+            level: 2,
+        )]))->constructionResourceRequirements());
+    }
+
 }

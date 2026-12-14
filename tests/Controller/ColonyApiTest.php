@@ -407,7 +407,7 @@ final class ColonyApiTest extends WebTestCase
         self::assertResponseIsSuccessful();
         $result = $this->responseData();
         self::assertSame(200, $result['resources']['metals']['consumption']);
-        self::assertSame(410, $result['resources']['metals']['quantity']);
+        self::assertSame(1100, $result['resources']['metals']['quantity']);
         self::assertSame(11, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM buildings'));
 
         $this->client->request('GET', '/api/v1/worlds/peaceful-start/colonies/outpost-7/snapshots');

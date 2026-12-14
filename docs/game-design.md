@@ -18,7 +18,7 @@ The simulation is deterministic. PostgreSQL stores the authoritative world, colo
 
 ## Initial colony
 
-A new `Peaceful Start` save begins with 12 colonists and no buildings. The colony has 1,800 oxygen units, 3,000 deciliters of water, 8,640 food points, 1,000 energy units, and 600 kilograms of refined metal. Other resource stocks start empty.
+A new `Peaceful Start` save begins with 12 colonists and no buildings. The colony has 864 oxygen units, 1,000 deciliters of water, 8,640 food points, 1,000 energy units, and 1,300 kilograms of refined metal. All other resource stocks, including iron ore and bioplastic, start empty. Oxygen, water, and food provide roughly three days of survival without production. The refined-metal starter reserve covers a complete bootstrap chain—Airlock, Solar Array, Canteen, Oxygen Generator, Water Extractor, Bio-Dome, Greenhouse, Lab, Mining Facility, and Processing Plant—if spent only on those buildings. Each turn can construct at most one building.
 
 At 10 points per colonist per turn, 8,640 stored food points cover 72 turns for 12 colonists if the full demand is allocated. Stored food is an emergency supply of standard rations. A turn is one fictional hour. Existing seeded saves are preserved; the empty state applies to newly created worlds.
 
@@ -34,7 +34,7 @@ Each living colonist needs 1 oxygen unit, 1 deciliter of water, and 10 food poin
 
 When oxygen, water, and the full food demand are met, colonists recover the usual psychological-condition points plus a diet-diversity bonus: meals using one ingredient add 0, two ingredients add 1, and all three add 2 points for that turn. The bonus is averaged across food served and truncated down, so mixed meals or stored rations can reduce it. The existing 100-point psychological-condition ceiling still applies.
 
-Missing oxygen costs 50 health and 20 psychological-condition points in that turn. Missing water costs 15 health and 5 psychological-condition points. Each missing food point costs 1 health for every 2 missing points, rounded up; any food deficit also costs 5 psychological-condition points. A colonist with all three needs met regains 1 psychological-condition point. Health and psychological condition never fall below zero. A colonist dies at zero health and remains in the colony record. Death events are recorded. Colony morale is the integer average psychological condition among living colonists, or zero when none remain.
+Oxygen is critical: if the colony cannot serve the full oxygen demand for a turn, every colonist dies immediately, even if the shortage is only one unit. If the full demand is served, colonists survive that turn even when the oxygen store reaches zero afterward. Missing water costs 15 health and 5 psychological-condition points. Each missing food point costs 1 health for every 2 missing points, rounded up; any food deficit also costs 5 psychological-condition points. A colonist with all needs met regains 1 psychological-condition point. Health and psychological condition never fall below zero. A colonist who dies remains in the colony record. Death events are recorded. Colony morale is the integer average psychological condition among living colonists, or zero when none remain.
 
 The campaign is defeated when no colonists remain alive. Constructing a Starport wins the campaign. Starport victory takes precedence if it is constructed on the same turn the final colonist dies. A terminal world rejects further turn commands.
 
@@ -89,7 +89,7 @@ The command schema also accepts several compatibility building types in addition
 | Habitat | 100 kg | Consumes 15 energy per hour; does not add living capacity or provide a service. |
 | Solar Array | 100 kg | Produces 120 energy per level every hour; unlike Solar Panel, it does not follow the daylight cycle. |
 | Battery Storage | 100 kg | Transfers up to 100 energy per level between the energy stock and buildings; does not add storage capacity. |
-| Mining Facility | 100 kg | Consumes 20 energy and produces 10 kg refined metal per level per hour without ore input or Worker staffing. |
+| Mining Facility | 100 kg | Consumes 20 energy and produces 10 kg iron ore per level per hour without Worker staffing. It does not produce refined metal. |
 | Maintenance Workshop | 100 kg | Consumes 10 energy per hour; has no production or repair effect. Repairs are turn actions and spend spare parts. |
 | Greenhouse | 100 kg | Consumes 30 energy and 20 deciliters of water; produces 100 g medicinal plants (0.1 kg) per hour without a profession assignment. |
 
@@ -120,9 +120,9 @@ New raw-material and manufactured-resource stocks start empty with a capacity of
 
 ### Construction resource requirements
 
-Construction requires refined metal from the colony's resource stock. The integer amounts below define building requirements; there is no currency or exchange with other parties.
+Construction consumes the listed resources from the colony's stock. All buildings require refined metal; the Starport also requires bioplastic. Requirements scale with building level. There is no currency or exchange with other parties.
 
-| Building | Refined metal required per level |
+| Building | Construction resources required per level |
 | --- | ---: |
 | Airlock | 100 kg metal |
 | Connection | 50 kg metal |
@@ -146,14 +146,14 @@ Construction requires refined metal from the colony's resource stock. The intege
 | Water Tank | 100 kg metal |
 | Mine | 150 kg metal |
 | Landing Pad | 300 kg metal |
-| Starport | 600 kg metal |
+| Starport | 2,000 kg metal and 1,000 kg bioplastic |
 | Radio Antenna | 100 kg metal |
 | Anti-Meteor Laser | 350 kg metal |
 | Lightning Rod | 100 kg metal |
 
 ### Construction requirements and operating rates
 
-The required refined metal is removed from stock when a building is created. Repairs consume `(100 - condition) × level` spare parts before production and restore the building to full condition; construction continues to consume refined metals. A building whose condition reaches zero is destroyed, removed from the colony, and recorded as a `building_destroyed` event; zero-condition buildings cannot be repaired. Operating rates are per building level per fictional hour and use integer units. Building condition scales production using the simulator's existing integer rule. These recipes are the baseline for a new mission; an operator may override energy use, recipe inputs and outputs, battery transfer, and condition loss before starting it. Powered buildings lose the configured number of condition points per operating hour (default 1); disabled or unpowered buildings do not wear, and repairs skip wear for that turn. Condition loss is an integer from 0 to 100. Construction costs and colonist profiles are not operator-editable.
+Construction resources are removed from stock when a building is created. The Starport is deliberately a late-game objective: its metal and bioplastic costs exceed the Peaceful Start reserve, so the colony must first establish production from iron ore and starch. A failed construction does not consume resources or advance the turn. Repairs consume `(100 - condition) × level` spare parts before production and restore the building to full condition; construction continues to consume refined metals. A building whose condition reaches zero is destroyed, removed from the colony, and recorded as a `building_destroyed` event; zero-condition buildings cannot be repaired. Operating rates are per building level per fictional hour and use integer units. Building condition scales production using the simulator's existing integer rule. These recipes are the baseline for a new mission; an operator may override energy use, recipe inputs and outputs, battery transfer, and condition loss before starting it. Powered buildings lose the configured number of condition points per operating hour (default 1); disabled or unpowered buildings do not wear, and repairs skip wear for that turn. Condition loss is an integer from 0 to 100. Construction costs and colonist profiles are not operator-editable.
 
 ### Mission presets
 
@@ -249,7 +249,7 @@ The engine calculates production, consumption, shortages, spoilage, overflow, st
 Each accepted command resolves one hour. The simulator applies the following rules in order:
 
 1. Determine the weather and hazards for the next tick from the saved mission settings and world key.
-2. Validate and pay construction costs in refined metal and repair costs in spare parts. Repairs restore the selected building to condition 100 before it operates. Exterior repairs are rejected during a storm.
+2. Validate and pay all construction resources and repair costs in spare parts. Repairs restore the selected building to condition 100 before it operates. Exterior repairs are rejected during a storm.
 3. Check for an Airlock. Without one, every other building is blocked for this tick: it has no staff, power use, production, services, storage capacity, or spoilage protection.
 4. Assign available colonists to enabled, nonzero-condition, staffed buildings by ascending priority, then building key. A colonist can fill one level of work. Health must be at least 40 and psychological condition at least 30 to work.
 5. Generate energy, including solar output and storm-adjusted wind output. Solar Panels generate from 06:00 through 17:59 and scale by the inverse square of star distance. Allocate available energy to buildings in ascending priority and then building-key order. Batteries discharge to cover deficits and charge from surplus within their transfer and storage limits.

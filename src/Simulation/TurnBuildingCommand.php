@@ -58,6 +58,22 @@ final readonly class TurnBuildingCommand
         return $this->constructionType === null ? 0 : $this->level * $this->constructionType->constructionMetalRequirementPerLevel();
     }
 
+    /** @return array<string, int> */
+    public function constructionResourceRequirements(): array
+    {
+        if ($this->constructionType === null) {
+            return [];
+        }
+
+        $requirements = [];
+
+        foreach ($this->constructionType->constructionResourceRequirementsPerLevel() as $resource => $quantity) {
+            $requirements[$resource] = $this->level * $quantity;
+        }
+
+        return $requirements;
+    }
+
     public function repairSparePartsRequirement(int $condition, int $level): int
     {
         return $this->repair ? (100 - $condition) * $level : 0;

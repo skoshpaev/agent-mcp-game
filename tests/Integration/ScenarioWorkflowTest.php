@@ -53,28 +53,37 @@ final class ScenarioWorkflowTest extends KernelTestCase
 
         self::assertSame(3, $first['state']['world']['tick']);
         self::assertSame(3, $second['state']['world']['tick']);
+        $firstTurnsForRetry = $first['turns'];
         $firstTurns = $first['turns'];
         $secondTurns = $second['turns'];
         foreach ($firstTurns as &$turn) {
-            unset($turn['world']['key']);
+            unset($turn['world']['key'], $turn['world']['name'], $turn['colony']['name']);
         }
         unset($turn);
         foreach ($secondTurns as &$turn) {
-            unset($turn['world']['key']);
+            unset($turn['world']['key'], $turn['world']['name'], $turn['colony']['name']);
         }
         unset($turn);
         self::assertSame($firstTurns, $secondTurns);
-        unset($first['state']['world']['key'], $second['state']['world']['key']);
-        self::assertSame($first['state'], $second['state']);
+        $firstState = $first['state'];
+        $secondState = $second['state'];
+        unset($firstState['world']['key'], $firstState['world']['name'], $firstState['colony']['name']);
+        unset($secondState['world']['key'], $secondState['world']['name'], $secondState['colony']['name']);
+        self::assertSame($firstState, $secondState);
 
         $retry = $replays->replay('peaceful-start', 'replay-one', 3);
         self::assertFalse($retry['seeded']);
         self::assertSame(3, $retry['state']['world']['tick']);
-        foreach ($retry['turns'] as &$turn) {
+        $retryTurns = $retry['turns'];
+        foreach ($retryTurns as &$turn) {
             unset($turn['world']['key']);
         }
         unset($turn);
-        self::assertSame($firstTurns, $retry['turns']);
+        foreach ($firstTurnsForRetry as &$turn) {
+            unset($turn['world']['key']);
+        }
+        unset($turn);
+        self::assertSame($firstTurnsForRetry, $retryTurns);
     }
 
     public function testEvaluationForecastsCrisisWithoutChangingPersistedTick(): void
@@ -96,7 +105,8 @@ final class ScenarioWorkflowTest extends KernelTestCase
         self::assertSame(0, $statusCommand->execute(['world-key' => $seed->worldKey, 'colony-key' => $seed->colonyKey]));
         self::assertStringContainsString('MISSION CONTROL', strtoupper($statusCommand->getDisplay()));
         self::assertStringContainsString('peaceful-start-console', $statusCommand->getDisplay());
-        self::assertStringContainsString('1800', $statusCommand->getDisplay());
+        self::assertStringContainsString('864', $statusCommand->getDisplay());
+        self::assertStringContainsString('1300', $statusCommand->getDisplay());
 
         $replayCommand = new CommandTester(self::getContainer()->get(ReplayScenarioCommand::class));
         self::assertSame(0, $replayCommand->execute([

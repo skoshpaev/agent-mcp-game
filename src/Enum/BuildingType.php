@@ -35,10 +35,14 @@ enum BuildingType: string
         'water_tank' => 100,
         'mine' => 150,
         'landing_pad' => 300,
-        'starport' => 600,
+        'starport' => 2000,
         'radio_antenna' => 100,
         'anti_meteor_laser' => 350,
         'lightning_rod' => 100,
+    ];
+
+    private const array CONSTRUCTION_BIOPLASTIC_REQUIREMENTS = [
+        'starport' => 1000,
     ];
 
     case HABITAT = 'habitat';
@@ -110,6 +114,19 @@ enum BuildingType: string
     public function constructionMetalRequirementPerLevel(): int
     {
         return self::CONSTRUCTION_METAL_REQUIREMENTS[$this->value];
+    }
+
+    /** @return array<string, int> */
+    public function constructionResourceRequirementsPerLevel(): array
+    {
+        $requirements = [ResourceType::METALS->value => $this->constructionMetalRequirementPerLevel()];
+        $bioplastic = self::CONSTRUCTION_BIOPLASTIC_REQUIREMENTS[$this->value] ?? 0;
+
+        if ($bioplastic > 0) {
+            $requirements[ResourceType::BIOPLASTIC->value] = $bioplastic;
+        }
+
+        return $requirements;
     }
 
     public function isExterior(): bool

@@ -10,26 +10,24 @@ final class ColonistSurvivalResolver
     {
         $colonists = $state->colonists();
         $count = count($colonists);
-        $oxygenByColonist = $this->allocate($oxygenServed, $count, GameBalance::OXYGEN_UNITS_PER_COLONIST_PER_TURN, $state->tick);
         $waterByColonist = $this->allocate($waterServed, $count, GameBalance::WATER_DECILITERS_PER_COLONIST_PER_TURN, $state->tick);
         $foodByColonist = $this->allocate($foodServed, $count, GameBalance::FOOD_POINTS_PER_COLONIST_PER_TURN, $state->tick);
+        $oxygenShortage = $oxygenServed < $count * GameBalance::OXYGEN_UNITS_PER_COLONIST_PER_TURN;
         $nextStates = [];
         $deaths = 0;
 
         foreach ($colonists as $index => $colonist) {
-            $oxygenMissing = $oxygenByColonist[$index] === 0;
             $waterMissing = $waterByColonist[$index] === 0;
             $foodDeficit = GameBalance::FOOD_POINTS_PER_COLONIST_PER_TURN - $foodByColonist[$index];
-            $healthLoss = ($oxygenMissing ? GameBalance::OXYGEN_SHORTAGE_HEALTH_DAMAGE : 0)
-                + ($waterMissing ? GameBalance::WATER_SHORTAGE_HEALTH_DAMAGE : 0)
+            $healthLoss = ($waterMissing ? GameBalance::WATER_SHORTAGE_HEALTH_DAMAGE : 0)
                 + intdiv($foodDeficit + GameBalance::FOOD_HEALTH_DAMAGE_PER_MISSING_POINT_DIVISOR - 1, GameBalance::FOOD_HEALTH_DAMAGE_PER_MISSING_POINT_DIVISOR);
-            $psychologicalLoss = ($oxygenMissing ? GameBalance::OXYGEN_SHORTAGE_PSYCHOLOGICAL_DAMAGE : 0)
+            $psychologicalLoss = ($oxygenShortage ? GameBalance::OXYGEN_SHORTAGE_PSYCHOLOGICAL_DAMAGE : 0)
                 + ($waterMissing ? GameBalance::WATER_SHORTAGE_PSYCHOLOGICAL_DAMAGE : 0)
                 + ($foodDeficit > 0 ? GameBalance::FOOD_SHORTAGE_PSYCHOLOGICAL_DAMAGE : 0);
-            $psychologicalCondition = $healthLoss === 0
+            $psychologicalCondition = !$oxygenShortage && $healthLoss === 0
                 ? min(100, $colonist->psychologicalCondition + GameBalance::PSYCHOLOGICAL_RECOVERY_PER_TURN + $foodDiversityBonus)
                 : max(0, $colonist->psychologicalCondition - $psychologicalLoss);
-            $health = max(0, $colonist->health - $healthLoss);
+            $health = $oxygenShortage ? 0 : max(0, $colonist->health - $healthLoss);
             $deaths += $health === 0 ? 1 : 0;
             $nextStates[] = new ColonistState(
                 $colonist->key,

@@ -71,6 +71,15 @@ final class BuildingRecipeTest extends TestCase
         );
     }
 
+    public function testMiningFacilityProducesIronOreInsteadOfRefinedMetal(): void
+    {
+        $recipe = (new BuildingRecipeBook())->for(BuildingType::MINING_FACILITY);
+
+        self::assertSame(20, $recipe->energyPerLevel);
+        self::assertSame([], $recipe->inputs);
+        self::assertSame([ResourceType::IRON_ORE->value => 10], $recipe->outputs);
+    }
+
     public function testEveryBuildingTypeHasARecipe(): void
     {
         $recipes = new BuildingRecipeBook();

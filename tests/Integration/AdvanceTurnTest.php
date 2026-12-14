@@ -148,7 +148,7 @@ final class AdvanceTurnTest extends KernelTestCase
         self::assertNotContains('water-extractor-alpha', $unlocked->toArray()['buildings']['unpowered']);
     }
 
-    public function testLifeSupportShortagePersistsIndividualHealthAndPsychologicalDamage(): void
+    public function testOxygenShortageImmediatelyKillsTheColony(): void
     {
         $world = self::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');
         self::assertNotNull($world);
@@ -162,7 +162,7 @@ final class AdvanceTurnTest extends KernelTestCase
         $generator->setOperations(false, $generator->getCondition(), $generator->getPriority(), $generator->getLevel());
         $this->entityManager->flush();
 
-        self::getContainer()->get(AdvanceTurn::class)->advance(
+        $result = self::getContainer()->get(AdvanceTurn::class)->advance(
             'peaceful-start',
             'outpost-7',
             0,
@@ -174,13 +174,27 @@ final class AdvanceTurnTest extends KernelTestCase
         $colonist = $this->entityManager->getRepository(Colonist::class)->findOneBy(['key' => 'ava-chen']);
 
         self::assertNotNull($colonist);
-        self::assertSame(50, $colonist->getHealth());
-        self::assertSame(64, $colonist->getPsychologicalCondition());
-        self::assertSame(12, (int) $this->connection->fetchOne("SELECT population FROM colonies WHERE colony_key = 'outpost-7'"));
+        self::assertSame(0, $colonist->getHealth());
+        self::assertSame(63, $colonist->getPsychologicalCondition());
+        self::assertSame(0, (int) $this->connection->fetchOne("SELECT population FROM colonies WHERE colony_key = 'outpost-7'"));
+        self::assertSame('defeated', $result->toArray()['world']['status']);
+        self::assertSame(12, (int) $this->connection->fetchOne("SELECT amount FROM simulation_events WHERE event_type = 'colonist_died'"));
     }
 
     public function testStarportConstructionWinsAndTerminalWorldRejectsNewTurns(): void
     {
+        $world = self::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');
+        self::assertNotNull($world);
+        $colony = self::getContainer()->get(ColonyRepository::class)->findOneByWorldAndKey($world, 'outpost-7');
+        self::assertNotNull($colony);
+        $metals = self::getContainer()->get(ResourceStockRepository::class)->findOneByColonyAndType($colony, ResourceType::METALS);
+        $bioplastic = self::getContainer()->get(ResourceStockRepository::class)->findOneByColonyAndType($colony, ResourceType::BIOPLASTIC);
+        self::assertNotNull($metals);
+        self::assertNotNull($bioplastic);
+        $metals->setBalance(2000, $metals->getCapacity());
+        $bioplastic->setBalance(1000, $bioplastic->getCapacity());
+        $this->entityManager->flush();
+
         $service = self::getContainer()->get(AdvanceTurn::class);
         $result = $service->advance(
             'peaceful-start',
@@ -191,9 +205,33 @@ final class AdvanceTurnTest extends KernelTestCase
         );
 
         self::assertSame('completed', $result->toArray()['world']['status']);
+        self::assertSame(2000, $result->toArray()['resources']['metals']['consumption']);
+        self::assertSame(1000, $result->toArray()['resources']['bioplastic']['consumption']);
 
         $this->expectException(\App\Application\Turn\TurnException\WorldNotRunning::class);
         $service->advance('peaceful-start', 'outpost-7', 1, 'agent-after-victory', new TurnPlan(120));
+    }
+
+    public function testFreshMissionCannotWinWithItsStartingResourceReserve(): void
+    {
+        $service = self::getContainer()->get(AdvanceTurn::class);
+
+        try {
+            $service->advance(
+                'peaceful-start',
+                'outpost-7',
+                0,
+                'agent-early-starport',
+                new TurnPlan(0, [new TurnBuildingCommand('starport-alpha', constructionType: \App\Enum\BuildingType::STARPORT)]),
+            );
+            self::fail('A fresh mission must not have enough resources to construct a Starport.');
+        } catch (InvalidArgumentException $exception) {
+            self::assertSame('Building construction exceeds the available metals stock.', $exception->getMessage());
+        }
+
+        self::assertSame(0, (int) $this->connection->fetchOne("SELECT current_tick FROM worlds WHERE world_key = 'peaceful-start'"));
+        self::assertSame(0, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM buildings WHERE building_key = 'starport-alpha'"));
+        self::assertSame(1300, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'metals'"));
     }
 
     public function testColonyDefeatIsPersistedWhenTheLastColonistsDie(): void
@@ -308,30 +346,11 @@ final class AdvanceTurnTest extends KernelTestCase
         $retry = $service->advance('peaceful-start', 'outpost-7', 0, 'meteorite-retry', new TurnPlan(0));
 
         self::assertSame($result->toArray(), $retry->toArray());
-        self::assertSame(['mining-facility-alpha'], $result->toArray()['buildings']['disabled']);
+        self::assertSame([], $result->toArray()['buildings']['disabled']);
+        self::assertSame(['mining-facility-alpha'], $result->toArray()['buildings']['destroyed']);
         self::assertSame(1, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM simulation_events WHERE tick = 360 AND event_type = 'meteorite_strike'"));
-        self::assertSame(1, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM buildings WHERE building_key = 'mining-facility-alpha' AND is_enabled = FALSE"));
-        self::assertSame(0, (int) $this->connection->fetchOne("SELECT condition_percent FROM buildings WHERE building_key = 'mining-facility-alpha'"));
-
-        $world = self::getContainer()->get(WorldRepository::class)->findOneByKey('peaceful-start');
-        self::assertNotNull($world);
-        $colony = self::getContainer()->get(ColonyRepository::class)->findOneByWorldAndKey($world, 'outpost-7');
-        self::assertNotNull($colony);
-        $spareParts = self::getContainer()->get(ResourceStockRepository::class)->findOneByColonyAndType($colony, ResourceType::SPARE_PARTS);
-        self::assertNotNull($spareParts);
-        $spareParts->setBalance(100, $spareParts->getCapacity());
-        $this->entityManager->flush();
-
-        $repair = $service->advance(
-            'peaceful-start',
-            'outpost-7',
-            1,
-            'meteorite-repair',
-            new TurnPlan(0, [new TurnBuildingCommand('mining-facility-alpha', enabled: true, repair: true)]),
-        );
-
-        self::assertSame([], $repair->toArray()['buildings']['disabled']);
-        self::assertSame(1, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM buildings WHERE building_key = 'mining-facility-alpha' AND is_enabled = TRUE AND condition_percent = 100"));
+        self::assertSame(1, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM simulation_events WHERE tick = 360 AND event_type = 'building_destroyed' AND building_key = 'mining-facility-alpha'"));
+        self::assertSame(0, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM buildings WHERE building_key = 'mining-facility-alpha'"));
     }
 
     public function testNextFreshTurnCanUseTheIncrementedVersion(): void
@@ -392,7 +411,8 @@ final class AdvanceTurnTest extends KernelTestCase
             static fn (array $building): bool => $building['key'] === 'oxygen-generator-alpha',
         ))[0];
         self::assertSame(100, $oxygenGenerator['condition']);
-        self::assertSame(610, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'metals'"));
+        self::assertSame(1300, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'metals'"));
+        self::assertSame(10, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'iron_ore'"));
         self::assertSame(0, (int) $this->connection->fetchOne("SELECT quantity FROM resource_stocks WHERE resource_type = 'spare_parts'"));
     }
 

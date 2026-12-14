@@ -17,7 +17,7 @@ final class BuildingRecipeBook
         'oxygen_generator' => ['energy' => 15, 'inputs' => ['water' => 10], 'outputs' => ['oxygen' => 20], 'battery' => 0],
         'water_extractor' => ['energy' => 15, 'inputs' => [], 'outputs' => ['water' => 40], 'battery' => 0],
         'greenhouse' => ['energy' => 30, 'inputs' => ['water' => 20], 'outputs' => ['medicinal_plants' => 100], 'battery' => 0],
-        'mining_facility' => ['energy' => 20, 'inputs' => [], 'outputs' => ['metals' => 10], 'battery' => 0],
+        'mining_facility' => ['energy' => 20, 'inputs' => [], 'outputs' => ['iron_ore' => 10], 'battery' => 0],
         'maintenance_workshop' => ['energy' => 10, 'inputs' => [], 'outputs' => [], 'battery' => 0],
         'airlock' => ['energy' => 0, 'inputs' => [], 'outputs' => [], 'battery' => 0],
         'connection' => ['energy' => 0, 'inputs' => [], 'outputs' => [], 'battery' => 0],
